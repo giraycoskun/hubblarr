@@ -1,0 +1,106 @@
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance, InjectOptions } from 'fastify';
+import { buildApp } from '../src/server/app';
+import type { Config } from '../src/server/config';
+import { Db } from '../src/server/db';
+
+export const TEST_SETUP_TOKEN = 'test-setup-token';
+export const TEST_PASSWORD = 'correct-horse-battery';
+
+export interface TestApp {
+  app: FastifyInstance;
+  db: Db;
+  config: Config;
+  dataDir: string;
+  cleanup: () => Promise<void>;
+}
+
+export async function createTestApp(): Promise<TestApp> {
+  const dataDir = mkdtempSync(join(tmpdir(), 'dasharr-test-'));
+  const config: Config = {
+    host: '127.0.0.1',
+    port: 0,
+    dataDir,
+    databasePath: join(dataDir, 'dasharr.db'),
+    masterKey: randomBytes(32),
+    setupToken: TEST_SETUP_TOKEN,
+    secureCookies: false,
+    serveStatic: false,
+    staticDir: join(dataDir, 'web'),
+    sessionTtlDays: 30,
+    isProduction: false,
+    logLevel: 'silent'
+  };
+  const db = new Db(':memory:');
+  const { app } = await buildApp(config, db, { logger: false });
+  return {
+    app,
+    db,
+    config,
+    dataDir,
+    cleanup: async () => {
+      await app.close();
+      db.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  };
+}
+
+export async function setupOwner(
+  app: FastifyInstance,
+  username = 'owner',
+  password = TEST_PASSWORD
+): Promise<string> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/auth/setup',
+    payload: {
+      token: TEST_SETUP_TOKEN,
+      username,
+      displayName: 'Owner',
+      password
+    }
+  });
+  if (response.statusCode !== 200) throw new Error(`Setup failed: ${response.statusCode} ${response.body}`);
+  const cookie = response.cookies.find((item) => item.name === 'dasharr_session');
+  if (!cookie) throw new Error('Setup did not set a session cookie');
+  return cookie.value;
+}
+
+export async function login(app: FastifyInstance, username: string, password: string): Promise<string> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    payload: { username, password }
+  });
+  if (response.statusCode !== 200) throw new Error(`Login failed: ${response.statusCode} ${response.body}`);
+  const cookie = response.cookies.find((item) => item.name === 'dasharr_session');
+  if (!cookie) throw new Error('Login did not set a session cookie');
+  return cookie.value;
+}
+
+export function authed(
+  app: FastifyInstance,
+  cookie: string,
+  options: Omit<InjectOptions, 'cookies'> & { excludeCookie?: boolean } = {}
+) {
+  return app.inject({ ...options, cookies: { dasharr_session: cookie } });
+}
+
+export async function createService(
+  app: FastifyInstance,
+  cookie: string,
+  input: Record<string, unknown>
+): Promise<{ id: string; name: string; type: string; baseUrl: string }> {
+  const response = await authed(app, cookie, { method: 'POST', url: '/api/services', payload: input });
+  if (response.statusCode !== 200) throw new Error(`Create service failed: ${response.statusCode} ${response.body}`);
+  return response.json();
+}
+
+export function apiJson<T>(response: { statusCode: number; body: string }): T {
+  if (response.statusCode >= 400) throw new Error(`HTTP ${response.statusCode}: ${response.body}`);
+  return JSON.parse(response.body) as T;
+}

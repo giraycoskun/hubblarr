@@ -1,0 +1,436 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { MockUpstream } from '../src/server/testing/mock-upstream';
+import { startMockUpstream } from '../src/server/testing/mock-upstream';
+import {
+  authed,
+  createService,
+  createTestApp,
+  login,
+  setupOwner,
+  TEST_PASSWORD,
+  type TestApp
+} from './helpers';
+
+let test: TestApp;
+let mock: MockUpstream;
+let cookie: string;
+let sonarr: { id: string };
+let radarr: { id: string };
+let qbittorrent: { id: string };
+let sabnzbd: { id: string };
+
+beforeEach(async () => {
+  mock = await startMockUpstream();
+  test = await createTestApp();
+  cookie = await setupOwner(test.app);
+  sonarr = await createService(test.app, cookie, {
+    name: 'Sonarr',
+    type: 'sonarr',
+    baseUrl: `${mock.url}/sonarr`,
+    apiKey: 'test-api-key'
+  });
+  radarr = await createService(test.app, cookie, {
+    name: 'Radarr',
+    type: 'radarr',
+    baseUrl: `${mock.url}/radarr`,
+    apiKey: 'test-api-key'
+  });
+  qbittorrent = await createService(test.app, cookie, {
+    name: 'qBittorrent',
+    type: 'qbittorrent',
+    baseUrl: `${mock.url}/qbit`,
+    username: 'admin',
+    password: 'adminadmin'
+  });
+  sabnzbd = await createService(test.app, cookie, {
+    name: 'SABnzbd',
+    type: 'sabnzbd',
+    baseUrl: `${mock.url}/sab`,
+    apiKey: 'test-api-key'
+  });
+});
+
+afterEach(async () => {
+  await test.cleanup();
+  await mock.close();
+});
+
+describe('service configuration', () => {
+  it('creates services without leaking credentials and encrypts secrets at rest', async () => {
+    const list = await authed(test.app, cookie, { method: 'GET', url: '/api/services' });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toHaveLength(4);
+    expect(list.body).not.toContain('test-api-key');
+    expect(list.body).not.toContain('adminadmin');
+
+    const raw = test.db.all<{ value: string }>('SELECT value FROM service_secrets');
+    expect(raw.length).toBeGreaterThan(0);
+    expect(raw.every((row) => !row.value.includes('test-api-key') && !row.value.includes('adminadmin'))).toBe(true);
+
+    const bad = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/services',
+      payload: { name: 'Broken', type: 'sonarr', baseUrl: `${mock.url}/sonarr` }
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const detail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}` });
+    expect(detail.statusCode).toBe(200);
+    const webhookUrl = detail.json().webhookUrl as string;
+    expect(webhookUrl).toContain(`/api/hooks/${sonarr.id}/`);
+    const token = webhookUrl.split('/').pop()!;
+
+    const wrongHook = await test.app.inject({
+      method: 'POST',
+      url: `/api/hooks/${sonarr.id}/wrong-token`,
+      payload: { eventType: 'Test' }
+    });
+    expect(wrongHook.statusCode).toBe(404);
+    const hook = await test.app.inject({
+      method: 'POST',
+      url: `/api/hooks/${sonarr.id}/${token}`,
+      payload: { eventType: 'Test' }
+    });
+    expect(hook.statusCode).toBe(200);
+    expect(hook.json()).toEqual({ ok: true, sent: 0 });
+    expect(
+      test.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'webhook.report'")?.count
+    ).toBe(1);
+
+    const metadata = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/services',
+      payload: { name: 'Metadata', type: 'sonarr', baseUrl: 'http://169.254.169.254', apiKey: 'x' }
+    });
+    expect(metadata.statusCode).toBe(400);
+    expect(metadata.json().error.message).toMatch(/not allowed/i);
+  });
+
+  it('tests connections, updates names and deletes a service', async () => {
+    const tested = await authed(test.app, cookie, { method: 'POST', url: `/api/services/${sonarr.id}/test` });
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json()).toMatchObject({ ok: true, appName: 'Sonarr', version: '4.0.12.2822' });
+
+    const updated = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${sonarr.id}`,
+      payload: { name: 'TV automation' }
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json().name).toBe('TV automation');
+
+    const deleted = await authed(test.app, cookie, { method: 'DELETE', url: `/api/services/${sabnzbd.id}` });
+    expect(deleted.statusCode).toBe(200);
+    const list = await authed(test.app, cookie, { method: 'GET', url: '/api/services' });
+    expect(list.json().some((service: { id: string }) => service.id === sabnzbd.id)).toBe(false);
+  });
+
+  it('returns a structured failure for an unreachable service', async () => {
+    const dead = await createService(test.app, cookie, {
+      name: 'Offline',
+      type: 'sonarr',
+      baseUrl: 'http://127.0.0.1:9',
+      apiKey: 'test-api-key'
+    });
+    const tested = await authed(test.app, cookie, { method: 'POST', url: `/api/services/${dead.id}/test` });
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json().ok).toBe(false);
+    expect(tested.json().message).toMatch(/Could not reach|did not respond/);
+  });
+});
+
+describe('dashboard, library and calendar', () => {
+  it('aggregates real values across services', async () => {
+    const dashboard = await authed(test.app, cookie, { method: 'GET', url: '/api/dashboard' });
+    expect(dashboard.statusCode).toBe(200);
+    const data = dashboard.json();
+    expect(data.services).toHaveLength(4);
+    expect(data.services.every((service: { health: { status: string } }) => service.health.status === 'ok')).toBe(true);
+    expect(data.library).toEqual({ total: 33, have: 29, missing: 4 });
+    expect(data.downloads).toHaveLength(2);
+    expect(data.upcoming.length).toBeGreaterThanOrEqual(2);
+
+    const library = await authed(test.app, cookie, { method: 'GET', url: '/api/library?pageSize=10' });
+    expect(library.statusCode).toBe(200);
+    expect(library.json().total).toBe(4);
+    expect(library.json().items).toHaveLength(4);
+    expect(library.json().errors).toEqual([]);
+
+    const series = await authed(test.app, cookie, { method: 'GET', url: '/api/library?type=series' });
+    expect(series.json().total).toBe(2);
+    const search = await authed(test.app, cookie, { method: 'GET', url: '/api/library?q=dune' });
+    expect(search.json().total).toBe(1);
+    expect(search.json().items[0].title).toBe('Dune: Part Two');
+    const paged = await authed(test.app, cookie, { method: 'GET', url: '/api/library?page=2&pageSize=2' });
+    expect(paged.json().items).toHaveLength(2);
+  });
+
+  it('returns item details and a sorted combined calendar', async () => {
+    const detail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}/library/1` });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().seasons).toHaveLength(2);
+    expect(detail.json().network).toBe('Apple TV+');
+
+    const calendar = await authed(test.app, cookie, { method: 'GET', url: '/api/calendar' });
+    expect(calendar.statusCode).toBe(200);
+    const entries = calendar.json().entries as { date: string }[];
+    expect(entries.length).toBeGreaterThanOrEqual(4);
+    const times = entries.map((entry) => new Date(entry.date).getTime());
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+
+    const badRange = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/calendar?from=2026-12-31&to=2026-01-01'
+    });
+    expect(badRange.statusCode).toBe(400);
+  });
+
+  it('proxies authenticated artwork', async () => {
+    const image = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/image?path=${encodeURIComponent('/MediaCover/1/poster.jpg')}`
+    });
+    expect(image.statusCode).toBe(200);
+    expect(image.headers['content-type']).toContain('image/png');
+    const anonymous = await test.app.inject({
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/image?path=${encodeURIComponent('/MediaCover/1/poster.jpg')}`
+    });
+    expect(anonymous.statusCode).toBe(401);
+  });
+});
+
+describe('library actions', () => {
+  it('monitors, searches, grabs and removes media with observable upstream changes', async () => {
+    const monitor = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/library/2/monitor`,
+      payload: { monitored: true }
+    });
+    expect(monitor.statusCode).toBe(200);
+    expect(mock.state.series.find((series) => series.id === 2)!.monitored).toBe(true);
+
+    const season = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/library/1/monitor`,
+      payload: { monitored: false, seasonNumber: 2 }
+    });
+    expect(season.statusCode).toBe(200);
+    const updated = mock.state.series.find((series) => series.id === 1)!;
+    expect((updated.seasons as { monitored: boolean }[])[1]!.monitored).toBe(false);
+
+    const search = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/library/1/search`,
+      payload: { seasonNumber: 2 }
+    });
+    expect(search.statusCode).toBe(200);
+    expect(mock.state.commands.at(-1)).toMatchObject({ name: 'SeasonSearch', seasonNumber: 2 });
+
+    const releases = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/releases?seriesId=1`
+    });
+    expect(releases.statusCode).toBe(200);
+    expect(releases.json()).toHaveLength(2);
+    const grab = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/releases/grab`,
+      payload: { guid: 'release-1', indexerId: 1 }
+    });
+    expect(grab.statusCode).toBe(200);
+    expect(mock.state.grabs.at(-1)).toMatchObject({ guid: 'release-1' });
+
+    const removed = await authed(test.app, cookie, {
+      method: 'DELETE',
+      url: `/api/services/${sonarr.id}/library/2?deleteFiles=true`
+    });
+    expect(removed.statusCode).toBe(200);
+    expect(mock.state.series.some((series) => series.id === 2)).toBe(false);
+  });
+
+  it('looks up, adds and invalidates the cached library', async () => {
+    const before = await authed(test.app, cookie, { method: 'GET', url: `/api/library?serviceId=${sonarr.id}` });
+    expect(before.json().total).toBe(2);
+
+    const lookup = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/lookup?term=severance`
+    });
+    expect(lookup.statusCode).toBe(200);
+    const candidate = lookup.json().find((result: { alreadyAdded: boolean }) => !result.alreadyAdded);
+    expect(candidate).toBeTruthy();
+
+    const options = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}/options` });
+    expect(options.json().qualityProfiles).toHaveLength(2);
+
+    const add = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/add`,
+      payload: {
+        lookupId: candidate.lookupId,
+        qualityProfileId: 1,
+        rootFolderPath: '/mnt/media/tv',
+        monitored: true,
+        search: true,
+        seasonNumbers: [1]
+      }
+    });
+    expect(add.statusCode).toBe(200);
+    expect(add.json().message).toContain('Added series');
+
+    const after = await authed(test.app, cookie, { method: 'GET', url: `/api/library?serviceId=${sonarr.id}` });
+    expect(after.json().total).toBe(3);
+  });
+
+  it('rejects library actions on a download client', async () => {
+    const response = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${qbittorrent.id}/library/1`
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('not_library_service');
+  });
+});
+
+describe('downloads', () => {
+  it('aggregates torrent and Usenet queues and applies actions upstream', async () => {
+    const downloads = await authed(test.app, cookie, { method: 'GET', url: '/api/downloads' });
+    expect(downloads.statusCode).toBe(200);
+    const data = downloads.json();
+    expect(data.clients).toHaveLength(2);
+    expect(data.items).toHaveLength(5);
+    expect(data.errors).toEqual([]);
+
+    const pause = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${qbittorrent.id}/downloads`,
+      payload: { action: 'pause', hashes: ['abc123'] }
+    });
+    expect(pause.statusCode).toBe(200);
+    expect(mock.state.torrents.find((torrent) => torrent.hash === 'abc123')!.state).toBe('pausedDL');
+
+    const remove = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sabnzbd.id}/downloads`,
+      payload: { action: 'delete', hashes: ['SABnzbd_nzo_2'], deleteFiles: true }
+    });
+    expect(remove.statusCode).toBe(200);
+    expect(mock.state.sabSlots).toHaveLength(1);
+
+    const unsupported = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sabnzbd.id}/downloads`,
+      payload: { action: 'recheck', hashes: ['SABnzbd_nzo_1'] }
+    });
+    expect(unsupported.statusCode).toBe(400);
+  });
+});
+
+describe('household access control', () => {
+  it('grants members only their services and blocks owner-only settings', async () => {
+    const created = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'alex', displayName: 'Alex', password: 'another-good-password' }
+    });
+    expect(created.statusCode).toBe(200);
+    const memberId = created.json().user.id as string;
+
+    const grants = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [sonarr.id] }
+    });
+    expect(grants.statusCode).toBe(200);
+
+    const memberCookie = await login(test.app, 'alex', 'another-good-password');
+    const services = await authed(test.app, memberCookie, { method: 'GET', url: '/api/services' });
+    expect(services.json()).toHaveLength(1);
+    expect(services.json()[0].id).toBe(sonarr.id);
+
+    const library = await authed(test.app, memberCookie, { method: 'GET', url: '/api/library' });
+    expect(library.json().total).toBe(2);
+    expect(library.json().items.every((item: { serviceType: string }) => item.serviceType === 'sonarr')).toBe(true);
+
+    const dashboard = await authed(test.app, memberCookie, { method: 'GET', url: '/api/dashboard' });
+    expect(dashboard.json().services).toHaveLength(1);
+
+    const forbidden = await authed(test.app, memberCookie, {
+      method: 'POST',
+      url: '/api/services',
+      payload: { name: 'Nope', type: 'sonarr', baseUrl: `${mock.url}/sonarr`, apiKey: 'x' }
+    });
+    expect(forbidden.statusCode).toBe(403);
+
+    const hidden = await authed(test.app, memberCookie, {
+      method: 'GET',
+      url: `/api/services/${radarr.id}/library/1`
+    });
+    expect(hidden.statusCode).toBe(404);
+  });
+
+  it('revokes all access when grants are cleared', async () => {
+    const created = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'sam', displayName: 'Sam', password: 'another-good-password' }
+    });
+    const memberId = created.json().user.id as string;
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [sonarr.id, radarr.id] }
+    });
+    const memberCookie = await login(test.app, 'sam', 'another-good-password');
+    expect((await authed(test.app, memberCookie, { method: 'GET', url: '/api/services' })).json()).toHaveLength(2);
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [] }
+    });
+    expect((await authed(test.app, memberCookie, { method: 'GET', url: '/api/services' })).json()).toHaveLength(0);
+  });
+});
+
+describe('push subscriptions', () => {
+  it('stores and removes a device subscription without requiring a real push service', async () => {
+    const config = await authed(test.app, cookie, { method: 'GET', url: '/api/push' });
+    expect(config.statusCode).toBe(200);
+    expect(config.json().publicKey.length).toBeGreaterThan(20);
+    expect(config.json().subscriptions).toBe(0);
+
+    const testPush = await authed(test.app, cookie, { method: 'POST', url: '/api/push/test' });
+    expect(testPush.statusCode).toBe(400);
+    expect(testPush.json().error.code).toBe('no_subscription');
+
+    const privatePush = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/push/subscribe',
+      payload: {
+        endpoint: 'https://169.254.169.254/latest/meta-data',
+        keys: { p256dh: 'p256dh-key', auth: 'auth-key' }
+      }
+    });
+    expect(privatePush.statusCode).toBe(400);
+
+    const subscribe = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/push/subscribe',
+      payload: {
+        endpoint: 'https://push.example.test/subscription/1',
+        keys: { p256dh: 'p256dh-key', auth: 'auth-key' }
+      }
+    });
+    expect(subscribe.statusCode).toBe(200);
+    expect((await authed(test.app, cookie, { method: 'GET', url: '/api/push' })).json().subscriptions).toBe(1);
+
+    const unsubscribe = await authed(test.app, cookie, {
+      method: 'DELETE',
+      url: '/api/push/subscribe',
+      payload: { endpoint: 'https://push.example.test/subscription/1' }
+    });
+    expect(unsubscribe.statusCode).toBe(200);
+    expect((await authed(test.app, cookie, { method: 'GET', url: '/api/push' })).json().subscriptions).toBe(0);
+  });
+});

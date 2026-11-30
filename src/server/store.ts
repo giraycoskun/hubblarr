@@ -1,0 +1,448 @@
+import { randomUUID } from 'node:crypto';
+import { Db, nowIso } from './db';
+import { randomToken, SecretBox } from './crypto';
+import type {
+  PublicUser,
+  Role,
+  ServiceInput,
+  ServiceSummary,
+  ServiceType
+} from '../shared/types';
+
+export interface UserRow {
+  id: string;
+  username: string;
+  display_name: string;
+  password_hash: string;
+  role: Role;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionRow {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  created_at: string;
+  expires_at: string;
+  last_seen_at: string;
+}
+
+export interface ServiceRecord {
+  id: string;
+  name: string;
+  type: ServiceType;
+  baseUrl: string;
+  username?: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceSecrets {
+  apiKey?: string;
+  password?: string;
+  headers?: Record<string, string>;
+  webhookSecret?: string;
+}
+
+interface ServiceRow {
+  id: string;
+  name: string;
+  type: ServiceType;
+  base_url: string;
+  config_json: string;
+  enabled: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SecretRow {
+  service_id: string;
+  name: string;
+  value: string;
+}
+
+interface PushRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export function toPublicUser(row: UserRow): PublicUser {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    role: row.role
+  };
+}
+
+export function normalizeBaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  const url = new URL(withScheme);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('Only http and https URLs are supported');
+  }
+  if (url.username || url.password) throw new Error('Do not put credentials in the server URL');
+  const host = url.hostname.toLowerCase();
+  const blocked = new Set([
+    'metadata.google.internal',
+    'metadata.goog',
+    'instance-data',
+    '169.254.169.254',
+    '100.100.100.200',
+    'fd00:ec2::254'
+  ]);
+  if (blocked.has(host)) throw new Error('This host is not allowed');
+  url.hash = '';
+  url.search = '';
+  return url.toString().replace(/\/$/, '');
+}
+
+function rowToService(row: ServiceRow): ServiceRecord {
+  let config: { username?: string } = {};
+  try {
+    config = JSON.parse(row.config_json) as { username?: string };
+  } catch {
+    config = {};
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    baseUrl: row.base_url,
+    username: config.username,
+    enabled: row.enabled === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+export function toServiceSummary(service: ServiceRecord): ServiceSummary {
+  return {
+    id: service.id,
+    name: service.name,
+    type: service.type,
+    baseUrl: service.baseUrl,
+    username: service.username,
+    enabled: service.enabled,
+    createdAt: service.createdAt,
+    updatedAt: service.updatedAt
+  };
+}
+
+export class Store {
+  readonly box: SecretBox;
+
+  constructor(
+    readonly db: Db,
+    masterKey: Buffer
+  ) {
+    this.box = new SecretBox(masterKey);
+  }
+
+  getSetting(key: string): string | undefined {
+    return this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key)?.value;
+  }
+
+  setSetting(key: string, value: string): void {
+    this.db.run(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      key,
+      value
+    );
+  }
+
+  deleteSetting(key: string): void {
+    this.db.run('DELETE FROM settings WHERE key = ?', key);
+  }
+
+  countUsers(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users')?.count ?? 0;
+  }
+
+  createUser(input: {
+    username: string;
+    displayName: string;
+    passwordHash: string;
+    role: Role;
+  }): UserRow {
+    const id = randomUUID();
+    const timestamp = nowIso();
+    this.db.run(
+      `INSERT INTO users (id, username, display_name, password_hash, role, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.username,
+      input.displayName,
+      input.passwordHash,
+      input.role,
+      timestamp,
+      timestamp
+    );
+    return this.findUserById(id)!;
+  }
+
+  findUserById(id: string): UserRow | undefined {
+    return this.db.get<UserRow>('SELECT * FROM users WHERE id = ?', id);
+  }
+
+  findUserByUsername(username: string): UserRow | undefined {
+    return this.db.get<UserRow>('SELECT * FROM users WHERE username = ? COLLATE NOCASE', username);
+  }
+
+  listUsers(): UserRow[] {
+    return this.db.all<UserRow>('SELECT * FROM users ORDER BY created_at ASC');
+  }
+
+  updatePassword(userId: string, passwordHash: string): void {
+    this.db.run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', passwordHash, nowIso(), userId);
+  }
+
+  deleteUser(userId: string): void {
+    this.db.run('DELETE FROM users WHERE id = ?', userId);
+  }
+
+  createSession(input: { userId: string; tokenHash: string; expiresAt: string }): void {
+    const timestamp = nowIso();
+    this.db.run(
+      `INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      randomUUID(),
+      input.userId,
+      input.tokenHash,
+      timestamp,
+      input.expiresAt,
+      timestamp
+    );
+  }
+
+  findSession(tokenHash: string): { session: SessionRow; user: UserRow } | undefined {
+    const session = this.db.get<SessionRow>('SELECT * FROM sessions WHERE token_hash = ?', tokenHash);
+    if (!session) return undefined;
+    if (new Date(session.expires_at).getTime() <= Date.now()) {
+      this.deleteSessionByHash(tokenHash);
+      return undefined;
+    }
+    const user = this.findUserById(session.user_id);
+    return user ? { session, user } : undefined;
+  }
+
+  touchSession(sessionId: string): void {
+    this.db.run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', nowIso(), sessionId);
+  }
+
+  deleteSessionByHash(tokenHash: string): void {
+    this.db.run('DELETE FROM sessions WHERE token_hash = ?', tokenHash);
+  }
+
+  deleteSessionsForUser(userId: string): void {
+    this.db.run('DELETE FROM sessions WHERE user_id = ?', userId);
+  }
+
+  listServices(): ServiceRecord[] {
+    return this.db
+      .all<ServiceRow>('SELECT * FROM services ORDER BY created_at ASC')
+      .map(rowToService);
+  }
+
+  listServicesForUser(user: PublicUser): ServiceRecord[] {
+    if (user.role === 'owner') return this.listServices();
+    return this.db
+      .all<ServiceRow>(
+        `SELECT s.* FROM services s
+         JOIN service_grants g ON g.service_id = s.id
+         WHERE g.user_id = ?
+         ORDER BY s.created_at ASC`,
+        user.id
+      )
+      .map(rowToService);
+  }
+
+  getService(id: string): ServiceRecord | undefined {
+    const row = this.db.get<ServiceRow>('SELECT * FROM services WHERE id = ?', id);
+    return row ? rowToService(row) : undefined;
+  }
+
+  createService(input: ServiceInput): ServiceRecord {
+    const id = randomUUID();
+    const timestamp = nowIso();
+    const baseUrl = normalizeBaseUrl(input.baseUrl);
+    const config = JSON.stringify({ username: input.username });
+    this.db.sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.run(
+        `INSERT INTO services (id, name, type, base_url, config_json, enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        input.name,
+        input.type,
+        baseUrl,
+        config,
+        input.enabled === false ? 0 : 1,
+        timestamp,
+        timestamp
+      );
+      this.writeSecrets(id, input);
+      this.db.sqlite.exec('COMMIT');
+    } catch (error) {
+      this.db.sqlite.exec('ROLLBACK');
+      throw error;
+    }
+    return this.getService(id)!;
+  }
+
+  updateService(id: string, input: Partial<ServiceInput>): ServiceRecord {
+    const current = this.getService(id);
+    if (!current) throw new Error('Service not found');
+    const baseUrl = input.baseUrl !== undefined ? normalizeBaseUrl(input.baseUrl) : current.baseUrl;
+    const config = JSON.stringify({
+      username: input.username !== undefined ? input.username : current.username
+    });
+    this.db.sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.run(
+        `UPDATE services SET name = ?, base_url = ?, config_json = ?, enabled = ?, updated_at = ? WHERE id = ?`,
+        input.name ?? current.name,
+        baseUrl,
+        config,
+        input.enabled !== undefined ? (input.enabled ? 1 : 0) : current.enabled ? 1 : 0,
+        nowIso(),
+        id
+      );
+      if (input.apiKey) this.writeSecret(id, 'api_key', input.apiKey);
+      if (input.password) this.writeSecret(id, 'password', input.password);
+      if (input.headers) {
+        this.writeSecret(id, 'headers', JSON.stringify(input.headers));
+      }
+      this.db.sqlite.exec('COMMIT');
+    } catch (error) {
+      this.db.sqlite.exec('ROLLBACK');
+      throw error;
+    }
+    return this.getService(id)!;
+  }
+
+  private writeSecrets(serviceId: string, input: ServiceInput): void {
+    if (input.apiKey) this.writeSecret(serviceId, 'api_key', input.apiKey);
+    if (input.password) this.writeSecret(serviceId, 'password', input.password);
+    if (input.headers) this.writeSecret(serviceId, 'headers', JSON.stringify(input.headers));
+  }
+
+  private writeSecret(serviceId: string, name: string, value: string): void {
+    const encrypted = this.box.encrypt(value, `${serviceId}:${name}`);
+    this.db.run(
+      `INSERT INTO service_secrets (service_id, name, value) VALUES (?, ?, ?)
+       ON CONFLICT(service_id, name) DO UPDATE SET value = excluded.value`,
+      serviceId,
+      name,
+      encrypted
+    );
+  }
+
+  getServiceSecrets(serviceId: string): ServiceSecrets {
+    const rows = this.db.all<SecretRow>('SELECT * FROM service_secrets WHERE service_id = ?', serviceId);
+    const secret: ServiceSecrets = {};
+    for (const row of rows) {
+      const value = this.box.decrypt(row.value, `${serviceId}:${row.name}`);
+      if (row.name === 'api_key') secret.apiKey = value;
+      if (row.name === 'password') secret.password = value;
+      if (row.name === 'webhook_secret') secret.webhookSecret = value;
+      if (row.name === 'headers') {
+        try {
+          secret.headers = JSON.parse(value) as Record<string, string>;
+        } catch {
+          secret.headers = {};
+        }
+      }
+    }
+    return secret;
+  }
+
+  ensureWebhookSecret(serviceId: string): string {
+    const existing = this.getServiceSecrets(serviceId).webhookSecret;
+    if (existing) return existing;
+    const token = randomToken(24);
+    this.writeSecret(serviceId, 'webhook_secret', token);
+    return token;
+  }
+
+  deleteService(id: string): void {
+    this.db.run('DELETE FROM services WHERE id = ?', id);
+  }
+
+  canAccessService(user: PublicUser, serviceId: string): boolean {
+    if (user.role === 'owner') return true;
+    return Boolean(
+      this.db.get<{ ok: number }>(
+        'SELECT 1 AS ok FROM service_grants WHERE user_id = ? AND service_id = ?',
+        user.id,
+        serviceId
+      )
+    );
+  }
+
+  setGrants(userId: string, serviceIds: string[]): void {
+    this.db.sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.run('DELETE FROM service_grants WHERE user_id = ?', userId);
+      for (const serviceId of serviceIds) {
+        this.db.run('INSERT INTO service_grants (user_id, service_id) VALUES (?, ?)', userId, serviceId);
+      }
+      this.db.sqlite.exec('COMMIT');
+    } catch (error) {
+      this.db.sqlite.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  listGrantedServiceIds(userId: string): string[] {
+    return this.db
+      .all<{ service_id: string }>('SELECT service_id FROM service_grants WHERE user_id = ?', userId)
+      .map((row) => row.service_id);
+  }
+
+  savePushSubscription(input: { userId: string; endpoint: string; p256dh: string; auth: string }): void {
+    this.db.run(
+      `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+      randomUUID(),
+      input.userId,
+      input.endpoint,
+      input.p256dh,
+      input.auth,
+      nowIso()
+    );
+  }
+
+  listPushSubscriptions(userId: string): PushRow[] {
+    return this.db.all<PushRow>('SELECT * FROM push_subscriptions WHERE user_id = ?', userId);
+  }
+
+  deletePushSubscription(userId: string, endpoint: string): void {
+    this.db.run('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?', userId, endpoint);
+  }
+
+  touchPushSubscription(endpoint: string): void {
+    this.db.run('UPDATE push_subscriptions SET last_used_at = ? WHERE endpoint = ?', nowIso(), endpoint);
+  }
+
+  audit(input: { userId?: string; action: string; target?: string; result: string }): void {
+    this.db.run(
+      'INSERT INTO audit_log (id, user_id, action, target, result, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      randomUUID(),
+      input.userId ?? null,
+      input.action,
+      input.target ?? null,
+      input.result,
+      nowIso()
+    );
+  }
+}

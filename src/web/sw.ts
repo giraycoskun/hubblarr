@@ -1,0 +1,72 @@
+/// <reference lib="webworker" />
+import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute, type PrecacheEntry } from 'workbox-precaching';
+import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { NetworkOnly } from 'workbox-strategies';
+
+declare const self: ServiceWorkerGlobalScope & {
+  __WB_MANIFEST: (string | PrecacheEntry)[];
+};
+
+interface PushPayload {
+  title?: string;
+  body?: string;
+  url?: string;
+  tag?: string;
+}
+
+precacheAndRoute(self.__WB_MANIFEST);
+cleanupOutdatedCaches();
+
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL('index.html'), {
+    denylist: [/^\/api\//]
+  })
+);
+registerRoute(({ url }) => url.pathname.startsWith('/api/'), new NetworkOnly());
+
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: string } | undefined;
+  if (data?.type === 'SKIP_WAITING') void self.skipWaiting();
+});
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      let payload: PushPayload = {
+        title: 'Dasharr',
+        body: 'You have a new update from your media stack.',
+        url: '/'
+      };
+      try {
+        payload = { ...payload, ...(event.data?.json() as PushPayload) };
+      } catch {
+        if (event.data?.text()) payload.body = event.data.text();
+      }
+      await self.registration.showNotification(payload.title ?? 'Dasharr', {
+        body: payload.body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: payload.tag,
+        data: { url: payload.url ?? '/' }
+      });
+    })()
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(
+    (event.notification.data as { url?: string } | undefined)?.url ?? '/',
+    self.location.origin
+  ).href;
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientList) {
+        if ('navigate' in client) await client.navigate(target);
+        if ('focus' in client) return client.focus();
+      }
+      return self.clients.openWindow(target);
+    })()
+  );
+});

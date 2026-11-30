@@ -1,0 +1,555 @@
+import type {
+  ActionOutcome,
+  AddOptions,
+  CalendarEntry,
+  LibraryItem,
+  LibraryItemDetail,
+  LibrarySeason,
+  LookupResult,
+  OverviewStat,
+  Release
+} from '../../shared/types';
+import { formatBytes } from '../../shared/format';
+import { cache, invalidateServiceCache, serviceCacheKey } from '../cache';
+import { UpstreamError } from '../errors';
+import { rememberLookup, recallLookup } from './lookup-cache';
+import type { AddMediaInput, AdapterPing, ServiceAdapter } from './types';
+import type { ServiceRecord, ServiceSecrets } from '../store';
+import { requestJson, upstreamHttpError, upstreamRequest, withQuery } from './http';
+
+interface ArrImage {
+  coverType?: string;
+  remoteUrl?: string;
+  url?: string;
+}
+
+interface SeasonStats {
+  episodeCount?: number;
+  episodeFileCount?: number;
+  totalEpisodeCount?: number;
+  sizeOnDisk?: number;
+}
+
+interface RawSeason {
+  seasonNumber: number;
+  monitored: boolean;
+  statistics?: SeasonStats;
+}
+
+interface RawSeries {
+  id: number;
+  title: string;
+  year?: number;
+  overview?: string;
+  status?: string;
+  monitored: boolean;
+  seasons?: RawSeason[];
+  statistics?: SeasonStats & { seasonCount?: number };
+  images?: ArrImage[];
+  network?: string;
+  genres?: string[];
+  added?: string;
+  runtime?: number;
+  tvdbId?: number;
+  titleSlug?: string;
+  [key: string]: unknown;
+}
+
+interface RawMovie {
+  id: number;
+  title: string;
+  year?: number;
+  overview?: string;
+  monitored: boolean;
+  hasFile?: boolean;
+  status?: string;
+  images?: ArrImage[];
+  studio?: string;
+  genres?: string[];
+  added?: string;
+  runtime?: number;
+  tmdbId?: number;
+  sizeOnDisk?: number;
+  movieFile?: { size?: number; quality?: { quality?: { name?: string } } };
+  [key: string]: unknown;
+}
+
+interface RawCalendarEpisode {
+  id: number;
+  seriesId: number;
+  seasonNumber?: number;
+  episodeNumber?: number;
+  title?: string;
+  airDate?: string;
+  airDateUtc?: string;
+  hasFile?: boolean;
+  monitored?: boolean;
+  series?: { title?: string; images?: ArrImage[] };
+}
+
+interface RawCalendarMovie {
+  id: number;
+  title: string;
+  year?: number;
+  overview?: string;
+  hasFile?: boolean;
+  monitored?: boolean;
+  digitalRelease?: string;
+  physicalRelease?: string;
+  inCinemas?: string;
+  images?: ArrImage[];
+}
+
+interface RawRelease {
+  guid?: string;
+  indexerId?: number;
+  indexer?: string;
+  title?: string;
+  size?: number;
+  age?: number;
+  seeders?: number;
+  leechers?: number;
+  protocol?: string;
+  rejected?: boolean;
+  rejections?: string[];
+  quality?: { quality?: { name?: string } };
+}
+
+const LIBRARY_TTL_MS = 20_000;
+const CALENDAR_TTL_MS = 60_000;
+const OPTIONS_TTL_MS = 5 * 60_000;
+
+function numberOrUndefined(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function sanitizeHeaders(headers: Record<string, string> | undefined): Record<string, string> {
+  if (!headers) return {};
+  const blocked = new Set(['host', 'content-length', 'connection', 'transfer-encoding']);
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key]) => !blocked.has(key.toLowerCase()))
+  );
+}
+
+export class ArrAdapter implements ServiceAdapter {
+  readonly type: 'sonarr' | 'radarr';
+  private readonly apiBase: string;
+
+  constructor(
+    private readonly service: ServiceRecord,
+    private readonly secrets: ServiceSecrets
+  ) {
+    this.type = service.type as 'sonarr' | 'radarr';
+    if (!secrets.apiKey) throw new UpstreamError(service.name, undefined, 'API key is missing', 'auth');
+    const base = service.baseUrl.replace(/\/+$/, '');
+    this.apiBase = base.endsWith('/api/v3') ? base : `${base}/api/v3`;
+  }
+
+  private headers(): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      'X-Api-Key': this.secrets.apiKey!,
+      ...sanitizeHeaders(this.secrets.headers)
+    };
+  }
+
+  private url(path: string, params?: Record<string, string | number | boolean | undefined>): string {
+    const target = `${this.apiBase}${path}`;
+    return params ? withQuery(target, params) : target;
+  }
+
+  private async get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
+    return requestJson<T>(this.service.name, { url: this.url(path, params), headers: this.headers() });
+  }
+
+  private async send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+    const response = await requestJson<T>(this.service.name, {
+      url: this.url(path),
+      method,
+      headers: { ...this.headers(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+    return response;
+  }
+
+  async ping(): Promise<AdapterPing> {
+    const started = Date.now();
+    const status = await this.get<{ appName?: string; version?: string }>('/system/status');
+    if (Date.now() - started > 10_000) throw new UpstreamError(this.service.name, undefined, 'The server took too long', 'timeout');
+    return { appName: status.appName ?? this.service.type, version: status.version ?? 'unknown' };
+  }
+
+  private async rawLibrary(): Promise<RawSeries[] | RawMovie[]> {
+    return cache.getOrSet(
+      serviceCacheKey(this.service.id, 'raw-library'),
+      LIBRARY_TTL_MS,
+      () => this.get<RawSeries[] | RawMovie[]>(this.type === 'sonarr' ? '/series' : '/movie')
+    );
+  }
+
+  async library(): Promise<LibraryItem[]> {
+    const raw = await this.rawLibrary();
+    if (this.type === 'sonarr') {
+      return (raw as RawSeries[])
+        .map((series) => this.normalizeSeries(series))
+        .sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return (raw as RawMovie[])
+      .map((movie) => this.normalizeMovie(movie))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  async overview(): Promise<OverviewStat[]> {
+    const items = await this.library();
+    const missing = items.reduce((sum, item) => sum + (item.stats.missing ?? 0), 0);
+    const monitored = items.filter((item) => item.monitored).length;
+    const size = items.reduce((sum, item) => sum + (item.stats.sizeBytes ?? 0), 0);
+    return [
+      { label: this.type === 'sonarr' ? 'Series' : 'Movies', value: String(items.length) },
+      { label: 'Missing', value: String(missing) },
+      { label: 'Monitored', value: String(monitored) },
+      { label: 'On disk', value: formatBytes(size) }
+    ];
+  }
+
+  private poster(images: ArrImage[] | undefined): string | undefined {
+    if (!Array.isArray(images) || images.length === 0) return undefined;
+    const poster = images.find((image) => image.coverType === 'poster') ?? images[0];
+    if (!poster) return undefined;
+    if (poster.remoteUrl?.startsWith('https://')) return poster.remoteUrl;
+    if (poster.url?.startsWith('/')) {
+      return `/api/services/${this.service.id}/image?path=${encodeURIComponent(poster.url)}`;
+    }
+    return undefined;
+  }
+
+  private normalizeSeries(raw: RawSeries): LibraryItem {
+    const episodeCount = raw.statistics?.episodeCount ?? 0;
+    const episodeFileCount = raw.statistics?.episodeFileCount ?? 0;
+    return {
+      key: `${this.service.id}:series:${raw.id}`,
+      serviceId: this.service.id,
+      serviceName: this.service.name,
+      serviceType: 'sonarr',
+      upstreamId: raw.id,
+      kind: 'series',
+      title: raw.title,
+      year: numberOrUndefined(raw.year),
+      overview: raw.overview,
+      poster: this.poster(raw.images),
+      monitored: Boolean(raw.monitored),
+      hasFile: episodeFileCount > 0,
+      status: raw.status,
+      addedAt: raw.added,
+      genres: raw.genres,
+      runtime: numberOrUndefined(raw.runtime),
+      stats: {
+        total: episodeCount,
+        have: episodeFileCount,
+        missing: Math.max(0, episodeCount - episodeFileCount),
+        sizeBytes: numberOrUndefined(raw.statistics?.sizeOnDisk)
+      }
+    };
+  }
+
+  private normalizeMovie(raw: RawMovie): LibraryItem {
+    return {
+      key: `${this.service.id}:movie:${raw.id}`,
+      serviceId: this.service.id,
+      serviceName: this.service.name,
+      serviceType: 'radarr',
+      upstreamId: raw.id,
+      kind: 'movie',
+      title: raw.title,
+      year: numberOrUndefined(raw.year),
+      overview: raw.overview,
+      poster: this.poster(raw.images),
+      monitored: Boolean(raw.monitored),
+      hasFile: Boolean(raw.hasFile),
+      status: raw.status,
+      quality: raw.movieFile?.quality?.quality?.name,
+      addedAt: raw.added,
+      genres: raw.genres,
+      runtime: numberOrUndefined(raw.runtime),
+      stats: {
+        total: 1,
+        have: raw.hasFile ? 1 : 0,
+        missing: raw.hasFile ? 0 : 1,
+        sizeBytes: numberOrUndefined(raw.movieFile?.size ?? raw.sizeOnDisk)
+      }
+    };
+  }
+
+  async item(id: number): Promise<LibraryItemDetail> {
+    if (this.type === 'sonarr') {
+      const raw = await this.get<RawSeries>(`/series/${id}`);
+      const base = this.normalizeSeries(raw);
+      const seasons: LibrarySeason[] = (raw.seasons ?? []).map((season) => ({
+        seasonNumber: season.seasonNumber,
+        monitored: Boolean(season.monitored),
+        episodeCount: season.statistics?.episodeCount ?? 0,
+        episodeFileCount: season.statistics?.episodeFileCount ?? 0,
+        totalEpisodeCount: season.statistics?.totalEpisodeCount ?? 0
+      }));
+      return { ...base, seasons, network: raw.network };
+    }
+    const raw = await this.get<RawMovie>(`/movie/${id}`);
+    return { ...this.normalizeMovie(raw), studio: raw.studio };
+  }
+
+  async calendar(from: string, to: string): Promise<CalendarEntry[]> {
+    return cache.getOrSet(
+      serviceCacheKey(this.service.id, `calendar:${from}:${to}`),
+      CALENDAR_TTL_MS,
+      async () => {
+        if (this.type === 'sonarr') {
+          const episodes = await this.get<RawCalendarEpisode[]>('/calendar', {
+            start: from,
+            end: to,
+            includeSeries: true
+          });
+          return episodes
+            .map((episode): CalendarEntry => {
+              const series = episode.series;
+              return {
+                key: `${this.service.id}:episode:${episode.id}`,
+                serviceId: this.service.id,
+                serviceName: this.service.name,
+                serviceType: 'sonarr',
+                kind: 'series',
+                upstreamId: episode.seriesId,
+                title: series?.title ?? 'Unknown series',
+                subtitle: episode.title,
+                date: episode.airDate ?? episode.airDateUtc ?? '',
+                hasFile: Boolean(episode.hasFile),
+                monitored: Boolean(episode.monitored),
+                poster: this.poster(series?.images),
+                seasonNumber: episode.seasonNumber,
+                episodeNumber: episode.episodeNumber
+              };
+            })
+            .filter((entry) => entry.date);
+        }
+        const movies = await this.get<RawCalendarMovie[]>('/calendar', { start: from, end: to });
+        return movies
+          .map((movie): CalendarEntry => ({
+            key: `${this.service.id}:movie:${movie.id}`,
+            serviceId: this.service.id,
+            serviceName: this.service.name,
+            serviceType: 'radarr',
+            kind: 'movie',
+            upstreamId: movie.id,
+            title: movie.title,
+            date: movie.digitalRelease ?? movie.physicalRelease ?? movie.inCinemas ?? '',
+            hasFile: Boolean(movie.hasFile),
+            monitored: Boolean(movie.monitored),
+            poster: this.poster(movie.images),
+            overview: movie.overview
+          }))
+          .filter((entry) => entry.date);
+      }
+    );
+  }
+
+  async lookup(term: string): Promise<LookupResult[]> {
+    const results = await this.get<Record<string, unknown>[]>(
+      this.type === 'sonarr' ? '/series/lookup' : '/movie/lookup',
+      { term }
+    );
+    const existing = await this.rawLibrary();
+    const existingIds =
+      this.type === 'sonarr'
+        ? new Set((existing as RawSeries[]).map((item) => item.tvdbId).filter(Boolean))
+        : new Set((existing as RawMovie[]).map((item) => item.tmdbId).filter(Boolean));
+    return results.slice(0, 20).map((raw) => {
+      const title = typeof raw.title === 'string' ? raw.title : 'Untitled';
+      const year = numberOrUndefined(raw.year);
+      const poster = this.poster(Array.isArray(raw.images) ? (raw.images as ArrImage[]) : undefined);
+      const remoteId = this.type === 'sonarr' ? numberOrUndefined(raw.tvdbId) : numberOrUndefined(raw.tmdbId);
+      const lookupId = rememberLookup(this.service.id, this.type === 'sonarr' ? 'series' : 'movie', raw);
+      return {
+        lookupId,
+        title,
+        year,
+        overview: typeof raw.overview === 'string' ? raw.overview : undefined,
+        poster,
+        kind: this.type === 'sonarr' ? ('series' as const) : ('movie' as const),
+        alreadyAdded: Boolean(remoteId && existingIds.has(remoteId)),
+        network: typeof raw.network === 'string' ? raw.network : typeof raw.studio === 'string' ? raw.studio : undefined,
+        runtime: numberOrUndefined(raw.runtime)
+      };
+    });
+  }
+
+  async addOptions(): Promise<AddOptions> {
+    return cache.getOrSet(serviceCacheKey(this.service.id, 'add-options'), OPTIONS_TTL_MS, async () => {
+      const [rootFolders, qualityProfiles] = await Promise.all([
+        this.get<{ path: string; freeSpace?: number }[]>('/rootfolder'),
+        this.get<{ id: number; name: string }[]>('/qualityprofile')
+      ]);
+      let languageProfiles: { id: number; name: string }[] | undefined;
+      if (this.type === 'sonarr') {
+        try {
+          languageProfiles = await this.get<{ id: number; name: string }[]>('/languageprofile');
+        } catch {
+          languageProfiles = undefined;
+        }
+      }
+      return {
+        rootFolders: rootFolders.map((folder) => ({ path: folder.path, freeSpace: folder.freeSpace })),
+        qualityProfiles: qualityProfiles.map((profile) => ({ id: profile.id, name: profile.name })),
+        ...(languageProfiles ? { languageProfiles } : {})
+      };
+    });
+  }
+
+  async add(input: AddMediaInput): Promise<ActionOutcome> {
+    const { kind, raw } = recallLookup(input.lookupId, this.service.id);
+    if ((this.type === 'sonarr' && kind !== 'series') || (this.type === 'radarr' && kind !== 'movie')) {
+      throw new UpstreamError(this.service.name, 400, 'That result is not compatible with this service', 'invalid');
+    }
+    const { id: _id, ...clean } = raw;
+    if (this.type === 'sonarr') {
+      const seasons = Array.isArray(clean.seasons) ? (clean.seasons as RawSeason[]) : [];
+      const wantedSeasons = input.seasonNumbers;
+      const body = {
+        ...clean,
+        qualityProfileId: input.qualityProfileId,
+        rootFolderPath: input.rootFolderPath,
+        monitored: input.monitored,
+        seasonFolder: true,
+        seasons: seasons.map((season) => ({
+          ...season,
+          monitored: wantedSeasons?.length ? wantedSeasons.includes(season.seasonNumber) : input.monitored
+        })),
+        addOptions: {
+          monitor: wantedSeasons?.length ? 'none' : input.monitored ? 'all' : 'none',
+          searchForMissingEpisodes: input.search
+        }
+      };
+      const created = await this.send<{ id?: number }>('POST', '/series', body);
+      invalidateServiceCache(this.service.id);
+      return { message: created.id ? `Added series #${created.id}` : 'Series added' };
+    }
+    const body = {
+      ...clean,
+      qualityProfileId: input.qualityProfileId,
+      rootFolderPath: input.rootFolderPath,
+      monitored: input.monitored,
+      minimumAvailability: raw.minimumAvailability ?? 'released',
+      addOptions: { searchForMovie: input.search }
+    };
+    const created = await this.send<{ id?: number }>('POST', '/movie', body);
+    invalidateServiceCache(this.service.id);
+    return { message: created.id ? `Added movie #${created.id}` : 'Movie added' };
+  }
+
+  async releases(scope: { seriesId?: number; movieId?: number }): Promise<Release[]> {
+    const params =
+      this.type === 'sonarr'
+        ? { seriesId: scope.seriesId }
+        : { movieId: scope.movieId };
+    if (this.type === 'sonarr' && scope.seriesId === undefined) {
+      throw new UpstreamError(this.service.name, 400, 'A series is required', 'invalid');
+    }
+    if (this.type === 'radarr' && scope.movieId === undefined) {
+      throw new UpstreamError(this.service.name, 400, 'A movie is required', 'invalid');
+    }
+    const releases = await this.get<RawRelease[]>('/release', params);
+    return releases
+      .filter((release): release is RawRelease & { guid: string; indexerId: number } =>
+        typeof release.guid === 'string' && typeof release.indexerId === 'number'
+      )
+      .map((release) => ({
+        guid: release.guid,
+        indexerId: release.indexerId,
+        indexer: release.indexer ?? 'Indexer',
+        title: release.title ?? 'Untitled release',
+        size: numberOrUndefined(release.size),
+        quality: release.quality?.quality?.name,
+        protocol: release.protocol,
+        age: numberOrUndefined(release.age),
+        seeders: numberOrUndefined(release.seeders),
+        leechers: numberOrUndefined(release.leechers),
+        rejected: Boolean(release.rejected),
+        rejections: Array.isArray(release.rejections) ? release.rejections : []
+      }));
+  }
+
+  async grab(input: { guid: string; indexerId: number }): Promise<ActionOutcome> {
+    const response = await upstreamRequest(this.service.name, {
+      url: this.url('/release'),
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ guid: input.guid, indexerId: input.indexerId })
+    });
+    if (!response.ok) throw upstreamHttpError(this.service.name, response.status);
+    invalidateServiceCache(this.service.id);
+    return { message: 'Release sent to the downloader' };
+  }
+
+  async setMonitored(id: number, monitored: boolean, seasonNumber?: number): Promise<ActionOutcome> {
+    if (this.type === 'sonarr') {
+      const raw = await this.get<RawSeries>(`/series/${id}`);
+      if (seasonNumber !== undefined) {
+        const seasons = (raw.seasons ?? []).map((season) =>
+          season.seasonNumber === seasonNumber ? { ...season, monitored } : season
+        );
+        await this.send('PUT', `/series/${id}`, {
+          ...raw,
+          seasons,
+          monitored: seasons.some((season) => season.monitored)
+        });
+        invalidateServiceCache(this.service.id);
+        return { message: `Season ${seasonNumber} ${monitored ? 'monitored' : 'unmonitored'}` };
+      }
+      await this.send('PUT', `/series/${id}`, { ...raw, monitored });
+      invalidateServiceCache(this.service.id);
+      return { message: monitored ? 'Series monitored' : 'Series unmonitored' };
+    }
+    const raw = await this.get<RawMovie>(`/movie/${id}`);
+    await this.send('PUT', `/movie/${id}`, { ...raw, monitored });
+    invalidateServiceCache(this.service.id);
+    return { message: monitored ? 'Movie monitored' : 'Movie unmonitored' };
+  }
+
+  async searchMissing(id: number, seasonNumber?: number): Promise<ActionOutcome> {
+    if (this.type === 'sonarr') {
+      const body =
+        seasonNumber !== undefined
+          ? { name: 'SeasonSearch', seriesId: id, seasonNumber }
+          : { name: 'SeriesSearch', seriesId: id };
+      await this.send('POST', '/command', body);
+      return { message: seasonNumber !== undefined ? `Search started for season ${seasonNumber}` : 'Search started for series' };
+    }
+    await this.send('POST', '/command', { name: 'MoviesSearch', movieIds: [id] });
+    return { message: 'Search started for movie' };
+  }
+
+  async remove(id: number, deleteFiles: boolean): Promise<ActionOutcome> {
+    const path = this.type === 'sonarr' ? `/series/${id}` : `/movie/${id}`;
+    const response = await upstreamRequest(this.service.name, {
+      url: withQuery(this.url(path), { deleteFiles }),
+      method: 'DELETE',
+      headers: this.headers()
+    });
+    if (!response.ok) throw upstreamHttpError(this.service.name, response.status);
+    invalidateServiceCache(this.service.id);
+    return { message: deleteFiles ? 'Removed with files' : 'Removed from the library' };
+  }
+
+  async imagePath(path: string): Promise<{ url: string; headers: Record<string, string> }> {
+    if (!path.startsWith('/') || path.includes('..')) {
+      throw new UpstreamError(this.service.name, 400, 'Invalid image path', 'invalid');
+    }
+    return { url: `${this.service.baseUrl.replace(/\/+$/, '')}${path}`, headers: this.headers() };
+  }
+}
+
+export function arrAdapter(service: ServiceRecord, secrets: ServiceSecrets): ArrAdapter {
+  if (service.type !== 'sonarr' && service.type !== 'radarr') {
+    throw new UpstreamError(service.name, 400, 'Not an arr service', 'invalid');
+  }
+  return new ArrAdapter(service, secrets);
+}
+

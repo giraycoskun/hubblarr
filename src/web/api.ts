@@ -1,0 +1,182 @@
+import type {
+  ActionOutcome,
+  AddOptions,
+  AuthStatus,
+  CalendarResponse,
+  DashboardData,
+  DownloadsData,
+  LibraryItemDetail,
+  LibraryResponse,
+  LookupResult,
+  PublicUser,
+  PushConfig,
+  Release,
+  ServiceInput,
+  ServiceSummary,
+  ServiceTestResult,
+  UserWithGrants
+} from '../shared/types';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const init: RequestInit = {
+    method: options.method ?? 'GET',
+    credentials: 'same-origin',
+    headers
+  };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(options.body);
+  }
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch {
+    throw new ApiError('Could not reach Dasharr. Check your connection.', 0, 'network');
+  }
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+  if (!response.ok) {
+    const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
+    if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/setup')) {
+      window.dispatchEvent(new CustomEvent('dasharr:unauthorized'));
+    }
+    throw new ApiError(
+      error?.message ?? `Request failed (${response.status})`,
+      response.status,
+      error?.code ?? 'request_failed'
+    );
+  }
+  return payload as T;
+}
+
+function query(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const value = search.toString();
+  return value ? `?${value}` : '';
+}
+
+export interface LibraryQuery {
+  q?: string;
+  type?: 'all' | 'series' | 'movie';
+  serviceId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export const api = {
+  authStatus: () => request<AuthStatus>('/api/auth/status'),
+  setup: (body: { token: string; username: string; displayName: string; password: string }) =>
+    request<{ user: PublicUser }>('/api/auth/setup', { method: 'POST', body }),
+  login: (body: { username: string; password: string }) =>
+    request<{ user: PublicUser }>('/api/auth/login', { method: 'POST', body }),
+  logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: true }>('/api/auth/password', { method: 'POST', body }),
+
+  dashboard: () => request<DashboardData>('/api/dashboard'),
+  services: () => request<ServiceSummary[]>('/api/services'),
+  service: (id: string) => request<ServiceSummary>(`/api/services/${id}`),
+  createService: (body: ServiceInput) => request<ServiceSummary>('/api/services', { method: 'POST', body }),
+  updateService: (id: string, body: Partial<ServiceInput>) =>
+    request<ServiceSummary>(`/api/services/${id}`, { method: 'PUT', body }),
+  deleteService: (id: string) => request<{ ok: true }>(`/api/services/${id}`, { method: 'DELETE' }),
+  testService: (id: string) => request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST' }),
+
+  library: (params: LibraryQuery = {}) =>
+    request<LibraryResponse>(
+      `/api/library${query({
+        q: params.q,
+        type: params.type,
+        serviceId: params.serviceId,
+        page: params.page,
+        pageSize: params.pageSize
+      })}`
+    ),
+  item: (serviceId: string, itemId: number) =>
+    request<LibraryItemDetail>(`/api/services/${serviceId}/library/${itemId}`),
+  monitor: (serviceId: string, itemId: number, monitored: boolean, seasonNumber?: number) =>
+    request<ActionOutcome>(`/api/services/${serviceId}/library/${itemId}/monitor`, {
+      method: 'POST',
+      body: { monitored, seasonNumber }
+    }),
+  searchItem: (serviceId: string, itemId: number, seasonNumber?: number) =>
+    request<ActionOutcome>(`/api/services/${serviceId}/library/${itemId}/search`, {
+      method: 'POST',
+      body: { seasonNumber }
+    }),
+  removeItem: (serviceId: string, itemId: number, deleteFiles: boolean) =>
+    request<ActionOutcome>(`/api/services/${serviceId}/library/${itemId}?deleteFiles=${deleteFiles}`, {
+      method: 'DELETE'
+    }),
+  lookup: (serviceId: string, term: string) =>
+    request<LookupResult[]>(`/api/services/${serviceId}/lookup${query({ term })}`),
+  addOptions: (serviceId: string) => request<AddOptions>(`/api/services/${serviceId}/options`),
+  addMedia: (
+    serviceId: string,
+    body: {
+      lookupId: string;
+      qualityProfileId: number;
+      rootFolderPath: string;
+      monitored: boolean;
+      search: boolean;
+      seasonNumbers?: number[];
+    }
+  ) => request<ActionOutcome>(`/api/services/${serviceId}/add`, { method: 'POST', body }),
+  releases: (serviceId: string, scope: { seriesId?: number; movieId?: number }) =>
+    request<Release[]>(
+      `/api/services/${serviceId}/releases${query({ seriesId: scope.seriesId, movieId: scope.movieId })}`
+    ),
+  grab: (serviceId: string, body: { guid: string; indexerId: number }) =>
+    request<ActionOutcome>(`/api/services/${serviceId}/releases/grab`, { method: 'POST', body }),
+
+  calendar: (from?: string, to?: string) =>
+    request<CalendarResponse>(`/api/calendar${query({ from, to })}`),
+  downloads: () => request<DownloadsData>('/api/downloads'),
+  downloadAction: (
+    serviceId: string,
+    body: { action: 'pause' | 'resume' | 'delete' | 'recheck' | 'reannounce'; hashes?: string[]; all?: boolean; deleteFiles?: boolean }
+  ) => request<ActionOutcome>(`/api/services/${serviceId}/downloads`, { method: 'POST', body }),
+
+  users: () => request<UserWithGrants[]>('/api/users'),
+  createUser: (body: { username: string; displayName: string; password: string }) =>
+    request<UserWithGrants>('/api/users', { method: 'POST', body }),
+  setGrants: (userId: string, serviceIds: string[]) =>
+    request<UserWithGrants>(`/api/users/${userId}/grants`, { method: 'PUT', body: { serviceIds } }),
+  resetUserPassword: (userId: string, newPassword: string) =>
+    request<{ ok: true }>(`/api/users/${userId}/password`, { method: 'POST', body: { newPassword } }),
+  deleteUser: (userId: string) => request<{ ok: true }>(`/api/users/${userId}`, { method: 'DELETE' }),
+
+  pushConfig: () => request<PushConfig>('/api/push'),
+  subscribePush: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ ok: true }>('/api/push/subscribe', { method: 'POST', body }),
+  unsubscribePush: (endpoint: string) =>
+    request<{ ok: true }>('/api/push/subscribe', { method: 'DELETE', body: { endpoint } }),
+  testPush: () => request<{ sent: number; failed: number }>('/api/push/test', { method: 'POST' })
+};

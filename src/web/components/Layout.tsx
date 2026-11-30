@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  Activity,
+  CalendarDays,
+  Download,
+  House,
+  LibraryBig,
+  Settings,
+  Sparkles
+} from 'lucide-react';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+import { Logo } from './Logo';
+import { Button } from './ui';
+
+const TABS = [
+  { to: '/', label: 'Home', icon: House },
+  { to: '/library', label: 'Library', icon: LibraryBig },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/downloads', label: 'Activity', icon: Activity },
+  { to: '/settings', label: 'Settings', icon: Settings }
+];
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+  return online;
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function UpdateBanner({ online }: { online: boolean }) {
+  const {
+    needRefresh: [needRefresh],
+    updateServiceWorker
+  } = useRegisterSW();
+  if (!needRefresh || !online) return null;
+  return (
+    <div className="update-banner" role="status">
+      <Sparkles size={17} aria-hidden="true" />
+      <span>A new Dasharr version is ready.</span>
+      <Button size="sm" variant="primary" onClick={() => void updateServiceWorker(true)}>
+        Update
+      </Button>
+    </div>
+  );
+}
+
+export function Layout() {
+  const online = useOnline();
+  return (
+    <div className="shell">
+      <ScrollToTop />
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="app-bar">
+        <NavLink to="/" className="brand" aria-label="Dasharr home">
+          <Logo size={30} />
+          <span>Dasharr</span>
+        </NavLink>
+        <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
+          <span className="connection-dot" aria-hidden="true" />
+          {online ? 'Self-hosted' : 'Offline'}
+        </span>
+      </header>
+
+      {!online ? (
+        <div className="offline-banner" role="status">
+          You are offline. Showing cached data; changes may fail until you reconnect.
+        </div>
+      ) : null}
+
+      <main className="app-main" id="main">
+        <Outlet />
+      </main>
+
+      <nav className="tab-bar" aria-label="Primary">
+        {TABS.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `tab ${isActive ? 'tab-active' : ''}`}>
+            <Icon size={21} strokeWidth={2} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <UpdateBanner online={online} />
+    </div>
+  );
+}
+
+export function OfflineActionNote() {
+  return (
+    <p className="offline-note">
+      <Download size={15} aria-hidden="true" /> Actions are unavailable while offline.
+    </p>
+  );
+}

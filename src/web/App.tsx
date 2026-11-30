@@ -1,0 +1,100 @@
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Route, Routes } from 'react-router-dom';
+import { api, ApiError } from './api';
+import { Layout } from './components/Layout';
+import { Logo } from './components/Logo';
+import { Button, EmptyState } from './components/ui';
+import { AuthUnavailable, LoginScreen, SetupScreen } from './pages/AuthScreens';
+import { AuthProvider } from './hooks';
+import { Dashboard } from './pages/Dashboard';
+import { LibraryPage } from './pages/Library';
+import { MediaDetail } from './pages/MediaDetail';
+import { CalendarPage } from './pages/Calendar';
+import { DownloadsPage } from './pages/Downloads';
+import { SettingsPage } from './pages/Settings';
+import { ServiceForm } from './pages/ServiceForm';
+import { MembersPage } from './pages/Members';
+import { NotificationsPage } from './pages/Notifications';
+import { Compass } from 'lucide-react';
+
+function Splash() {
+  return (
+    <div className="splash">
+      <Logo size={66} />
+      <div className="splash-dots" aria-label="Loading Dasharr">
+        <span />
+        <span />
+        <span />
+      </div>
+    </div>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <EmptyState
+      icon={<Compass size={30} />}
+      title="Page not found"
+      message="That screen does not exist. Head back to your dashboard."
+      action={
+        <Button variant="primary" onClick={() => (window.location.href = '/')}>
+          Go home
+        </Button>
+      }
+    />
+  );
+}
+
+export default function App() {
+  const queryClient = useQueryClient();
+  const auth = useQuery({
+    queryKey: ['auth'],
+    queryFn: api.authStatus,
+    staleTime: 30_000,
+    retry: false
+  });
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      queryClient.setQueryData(['auth'], (current: typeof auth.data) =>
+        current ? { ...current, user: null } : { setupRequired: false, user: null, pushEnabled: true }
+      );
+    };
+    window.addEventListener('dasharr:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('dasharr:unauthorized', onUnauthorized);
+  }, [queryClient, auth.data]);
+
+  if (auth.isPending) return <Splash />;
+  if (auth.isError) {
+    return <AuthUnavailable onRetry={() => void auth.refetch()} />;
+  }
+  if (auth.data.setupRequired) {
+    return <SetupScreen onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })} />;
+  }
+  if (!auth.data.user) {
+    return <LoginScreen onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })} />;
+  }
+
+  return (
+    <AuthProvider user={auth.data.user}>
+      <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="library" element={<LibraryPage />} />
+        <Route path="library/:serviceId/:itemId" element={<MediaDetail />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="downloads" element={<DownloadsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/services/new" element={<ServiceForm />} />
+        <Route path="settings/services/:id" element={<ServiceForm />} />
+        <Route path="settings/members" element={<MembersPage />} />
+        <Route path="settings/notifications" element={<NotificationsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      </Routes>
+    </AuthProvider>
+  );
+}
+
+export { ApiError };

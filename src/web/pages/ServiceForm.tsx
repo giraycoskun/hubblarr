@@ -1,0 +1,367 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, FlaskConical, Save, Trash2, Webhook } from 'lucide-react';
+import type { ServiceInput, ServiceTestResult, ServiceType } from '../../shared/types';
+import { SERVICE_META } from '../../shared/types';
+import { api } from '../api';
+import { errorText } from '../lib';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useToast } from '../components/Toast';
+import {
+  Button,
+  ErrorBanner,
+  PageHeader,
+  ServiceIcon,
+  Skeleton,
+  Switch
+} from '../components/ui';
+
+const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd'];
+
+export function ServiceForm() {
+  const { id } = useParams();
+  const editing = Boolean(id);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const service = useQuery({
+    queryKey: ['service', id],
+    queryFn: () => api.service(id!),
+    enabled: editing
+  });
+
+  const [type, setType] = useState<ServiceType>('sonarr');
+  const [name, setName] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [enabled, setEnabled] = useState(true);
+  const [headersText, setHeadersText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<ServiceTestResult | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!service.data) return;
+    setType(service.data.type);
+    setName(service.data.name);
+    setBaseUrl(service.data.baseUrl);
+    setUsername(service.data.username ?? '');
+    setEnabled(service.data.enabled);
+  }, [service.data]);
+
+  const parseHeaders = (): Record<string, string> | undefined => {
+    const trimmed = headersText.trim();
+    if (!trimmed) return undefined;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error('Custom headers must be valid JSON');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Custom headers must be a JSON object');
+    }
+    const entries = Object.entries(parsed as Record<string, unknown>);
+    if (entries.some(([, value]) => typeof value !== 'string')) {
+      throw new Error('Every custom header value must be a string');
+    }
+    return Object.fromEntries(entries) as Record<string, string>;
+  };
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const headers = parseHeaders();
+      const input: ServiceInput = {
+        name: name.trim(),
+        type,
+        baseUrl: baseUrl.trim(),
+        enabled,
+        ...(username.trim() ? { username: username.trim() } : {}),
+        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+        ...(password ? { password } : {}),
+        ...(headers ? { headers } : {})
+      };
+      if (editing) return api.updateService(id!, input);
+      return api.createService(input);
+    },
+    onSuccess: (result) => {
+      toast.show(editing ? 'Service updated' : `${result.name} added`, 'success');
+      void queryClient.invalidateQueries({ queryKey: ['services'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['service', id] });
+      navigate(editing ? '/settings' : `/settings/services/${result.id}`);
+    },
+    onError: (reason) => setError(errorText(reason))
+  });
+
+  const test = useMutation({
+    mutationFn: () => api.testService(id!),
+    onSuccess: (result) => {
+      setTestResult(result);
+      if (result.ok) toast.show(`Connected to ${result.appName ?? 'service'}`, 'success');
+    },
+    onError: (reason) => setError(errorText(reason))
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.deleteService(id!),
+    onSuccess: () => {
+      toast.show('Service removed', 'success');
+      void queryClient.invalidateQueries({ queryKey: ['services'] });
+      navigate('/settings');
+    },
+    onError: (reason) => toast.show(errorText(reason), 'error')
+  });
+
+  const copyWebhook = async () => {
+    const url = service.data?.webhookUrl;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.show('Webhook URL copied', 'success');
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      toast.show('Copy failed. Select the URL and copy it manually.', 'error');
+    }
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    const meta = SERVICE_META[type];
+    if (meta.credential === 'apiKey' && !editing && !apiKey.trim()) {
+      setError('An API key is required');
+      return;
+    }
+    if (meta.credential === 'login' && !username.trim()) {
+      setError('A username is required');
+      return;
+    }
+    if (meta.credential === 'login' && !editing && !password) {
+      setError('A password is required');
+      return;
+    }
+    save.mutate();
+  };
+
+  if (editing && service.isPending) {
+    return (
+      <div className="page">
+        <Skeleton className="line-skeleton" />
+        <Skeleton className="card-skeleton" />
+      </div>
+    );
+  }
+
+  if (editing && (service.isError || !service.data)) {
+    return (
+      <div className="page">
+        <Link to="/settings" className="back-link"><ArrowLeft size={17} /> Settings</Link>
+        <ErrorBanner message="That service could not be loaded." onRetry={() => void service.refetch()} />
+      </div>
+    );
+  }
+
+  const meta = SERVICE_META[type];
+
+  return (
+    <div className="page">
+      <Link to="/settings" className="back-link"><ArrowLeft size={17} /> Settings</Link>
+      <PageHeader
+        eyebrow={editing ? 'Connection' : 'New connection'}
+        title={editing ? 'Edit service' : 'Add a service'}
+        subtitle="Dasharr talks to your service from this gateway. Credentials are encrypted at rest."
+      />
+
+      <form className="form-stack" onSubmit={submit}>
+        {!editing ? (
+          <div className="type-grid" role="radiogroup" aria-label="Service type">
+            {TYPES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={type === option}
+                className={`type-card ${type === option ? 'type-card-active' : ''}`}
+                onClick={() => {
+                  setType(option);
+                  setApiKey('');
+                  setUsername('');
+                  setPassword('');
+                  setTestResult(null);
+                }}
+              >
+                <ServiceIcon type={option} size={20} />
+                <strong>{SERVICE_META[option].label}</strong>
+                <small>{SERVICE_META[option].hint}</small>
+                {type === option ? <Check size={15} className="type-check" /> : null}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="type-static">
+            <ServiceIcon type={type} size={19} /> {SERVICE_META[type].label}
+          </div>
+        )}
+
+        <label className="field">
+          <span>Display name</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+            maxLength={60}
+            placeholder={`Living room ${meta.label}`}
+          />
+        </label>
+
+        <label className="field">
+          <span>Server URL</span>
+          <input
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            required
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="http://192.168.1.10:8989"
+          />
+          <small>Include the base path if your reverse proxy uses one.</small>
+        </label>
+
+        {meta.credential === 'apiKey' ? (
+          <label className="field">
+            <span>API key</span>
+            <input
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={editing ? 'Leave blank to keep the current key' : 'Settings → General → API Key'}
+            />
+          </label>
+        ) : (
+          <div className="field-row">
+            <label className="field">
+              <span>Username</span>
+              <input
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="admin"
+              />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                type="password"
+                autoComplete="current-password"
+                placeholder={editing ? 'Leave blank to keep' : 'Your password'}
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="check-row">
+          <Switch checked={enabled} onChange={setEnabled} label="Enable this service" />
+          <span>Enabled</span>
+        </div>
+
+        <details className="advanced">
+          <summary>Custom headers (optional)</summary>
+          <p className="form-hint">
+            JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.
+          </p>
+          <textarea
+            value={headersText}
+            onChange={(event) => setHeadersText(event.target.value)}
+            rows={4}
+            spellCheck={false}
+            placeholder={'{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}'}
+          />
+        </details>
+
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        {testResult ? (
+          <div className={`test-result ${testResult.ok ? 'test-ok' : 'test-fail'}`}>
+            <strong>{testResult.ok ? 'Connection works' : 'Connection failed'}</strong>
+            <span>
+              {testResult.ok
+                ? `${testResult.appName ?? meta.label} ${testResult.version ?? ''} · ${testResult.latencyMs} ms`
+                : testResult.message}
+            </span>
+          </div>
+        ) : null}
+
+        <Button type="submit" variant="primary" loading={save.isPending} icon={<Save size={18} />}>
+          {editing ? 'Save changes' : 'Add service'}
+        </Button>
+      </form>
+
+      {editing && service.data?.webhookUrl && (type === 'sonarr' || type === 'radarr') ? (
+        <section className="webhook-card">
+          <div className="webhook-title">
+            <Webhook size={19} aria-hidden="true" />
+            <h2>Service webhook</h2>
+          </div>
+          <p>
+            In {SERVICE_META[type].label}, open Settings → Connect → Add → Webhook, paste this URL and enable
+            grabs, imports, health issues and test. Dasharr will push those events to your registered phones.
+          </p>
+          <div className="copy-row">
+            <textarea
+              readOnly
+              rows={2}
+              value={service.data.webhookUrl}
+              aria-label="Service webhook URL"
+              onFocus={(event) => event.currentTarget.select()}
+              className="webhook-url"
+            />
+            <Button size="sm" variant="secondary" icon={copied ? <Check size={16} /> : <Copy size={16} />} onClick={copyWebhook}>
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
+          <small>Treat this URL as a secret. Rotate it by deleting and re-adding the service if it leaks.</small>
+        </section>
+      ) : null}
+
+      {editing ? (
+        <div className="danger-zone">
+          <Button
+            variant="ghost"
+            icon={<FlaskConical size={17} />}
+            loading={test.isPending}
+            onClick={() => test.mutate()}
+          >
+            Test connection
+          </Button>
+          <Button variant="ghost" className="danger-text" icon={<Trash2 size={17} />} onClick={() => setDeleteOpen(true)}>
+            Delete service
+          </Button>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Remove ${service.data?.name ?? 'service'}?`}
+        message="The saved URL and encrypted credentials will be deleted. Your upstream service is not changed."
+        confirmLabel="Remove service"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,216 @@
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Db } from '../src/server/db';
+import { Store } from '../src/server/store';
+import { createServiceAdapter } from '../src/server/services/factory';
+import { startMockUpstream, type MockUpstream } from '../src/server/testing/mock-upstream';
+import type { ServiceInput } from '../src/shared/types';
+
+let mock: MockUpstream;
+
+beforeAll(async () => {
+  mock = await startMockUpstream();
+});
+
+afterAll(async () => {
+  await mock.close();
+});
+
+function setup(type: ServiceInput['type'], extra: Partial<ServiceInput> = {}) {
+  const db = new Db(':memory:');
+  const store = new Store(db, randomBytes(32));
+  const input: ServiceInput = {
+    name: `${type} test`,
+    type,
+    baseUrl: `${mock.url}/${type === 'qbittorrent' ? 'qbit' : type === 'sabnzbd' ? 'sab' : type}`,
+    ...(type === 'qbittorrent'
+      ? { username: 'admin', password: 'adminadmin' }
+      : { apiKey: 'test-api-key' }),
+    ...extra
+  };
+  const service = store.createService(input);
+  const adapter = createServiceAdapter(store, service);
+  return { db, store, service, adapter };
+}
+
+describe('Sonarr adapter', () => {
+  it('connects and normalizes the series library with real counts', async () => {
+    const { adapter } = setup('sonarr');
+    const ping = await adapter.ping();
+    expect(ping).toMatchObject({ appName: 'Sonarr', version: '4.0.12.2822' });
+    const library = await adapter.library!();
+    expect(library).toHaveLength(2);
+    const severance = library.find((item) => item.title === 'Severance')!;
+    expect(severance.stats).toEqual({ total: 19, have: 16, missing: 3, sizeBytes: 72_000_000_000 });
+    expect(severance.poster).toContain('image.tmdb.org');
+    expect(severance.monitored).toBe(true);
+    expect(severance.kind).toBe('series');
+  });
+
+  it('returns calendar entries in the requested window and full season detail', async () => {
+    const { adapter } = setup('sonarr');
+    const entries = await adapter.calendar!(
+      new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      new Date(Date.now() + 35 * 86_400_000).toISOString()
+    );
+    expect(entries).toHaveLength(2);
+    expect(entries[0]!.title).toBe('Severance');
+    expect(entries.some((entry) => entry.seasonNumber === 2)).toBe(true);
+    const detail = await adapter.item!(1);
+    expect(detail.seasons).toHaveLength(2);
+    expect(detail.seasons![1]).toMatchObject({ seasonNumber: 2, episodeCount: 10, episodeFileCount: 7 });
+  });
+
+  it('looks up, adds, monitors, searches, grabs a release and removes a series', async () => {
+    const { adapter, store, service } = setup('sonarr');
+    const results = await adapter.lookup!('severance');
+    expect(results.length).toBeGreaterThanOrEqual(2);
+    expect(results[0]!.alreadyAdded).toBe(true);
+    const fresh = results.find((result) => !result.alreadyAdded)!;
+    expect(fresh.title).toBe('Severance: The Studio');
+
+    const options = await adapter.addOptions!();
+    expect(options.rootFolders[0]!.path).toBe('/mnt/media/tv');
+    expect(options.qualityProfiles.map((profile) => profile.name)).toEqual(['HD-1080p', 'Ultra-HD']);
+
+    const added = await adapter.add!({
+      lookupId: fresh.lookupId,
+      qualityProfileId: 1,
+      rootFolderPath: '/mnt/media/tv',
+      monitored: true,
+      search: true,
+      seasonNumbers: [1]
+    });
+    expect(added.message).toContain('Added series');
+    expect(mock.state.addedSeries.at(-1)).toMatchObject({
+      title: 'Severance: The Studio',
+      qualityProfileId: 1,
+      rootFolderPath: '/mnt/media/tv'
+    });
+    expect((mock.state.addedSeries.at(-1)!.addOptions as { searchForMissingEpisodes: boolean }).searchForMissingEpisodes).toBe(true);
+
+    await adapter.setMonitored!(2, true);
+    expect(mock.state.series.find((series) => series.id === 2)!.monitored).toBe(true);
+
+    await adapter.setMonitored!(1, false, 2);
+    const updated = mock.state.series.find((series) => series.id === 1)!;
+    expect((updated.seasons as { seasonNumber: number; monitored: boolean }[])[1]!.monitored).toBe(false);
+    expect(updated.monitored).toBe(true);
+
+    await adapter.searchMissing!(1);
+    await adapter.searchMissing!(1, 2);
+    expect(mock.state.commands.slice(-2)).toEqual([
+      expect.objectContaining({ name: 'SeriesSearch', seriesId: 1 }),
+      expect.objectContaining({ name: 'SeasonSearch', seriesId: 1, seasonNumber: 2 })
+    ]);
+
+    const releases = await adapter.releases!({ seriesId: 1 });
+    expect(releases).toHaveLength(2);
+    expect(releases[1]!.rejected).toBe(true);
+    await adapter.grab!({ guid: releases[0]!.guid, indexerId: releases[0]!.indexerId });
+    expect(mock.state.grabs.at(-1)).toMatchObject({ guid: 'release-1', indexerId: 1 });
+
+    const removed = await adapter.remove!(2, true);
+    expect(removed.message).toContain('files');
+    expect(mock.state.series.some((series) => series.id === 2)).toBe(false);
+
+    expect(store.getServiceSecrets(service.id).apiKey).toBe('test-api-key');
+  });
+});
+
+describe('Radarr adapter', () => {
+  it('connects, normalizes movies and supports calendar, lookup, add, monitor and remove', async () => {
+    const { adapter } = setup('radarr');
+    expect(await adapter.ping()).toMatchObject({ appName: 'Radarr', version: '5.14.0.9383' });
+    const library = await adapter.library!();
+    expect(library).toHaveLength(2);
+    const dune = library.find((item) => item.title === 'Dune: Part Two')!;
+    expect(dune.stats).toMatchObject({ total: 1, have: 1, missing: 0 });
+    expect(dune.quality).toBe('Bluray-1080p');
+
+    const calendar = await adapter.calendar!(
+      new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      new Date(Date.now() + 35 * 86_400_000).toISOString()
+    );
+    expect(calendar).toHaveLength(2);
+
+    const lookup = await adapter.lookup!('');
+    expect(lookup[0]!.alreadyAdded).toBe(true);
+    const fresh = lookup.find((result) => !result.alreadyAdded)!;
+    const added = await adapter.add!({
+      lookupId: fresh.lookupId,
+      qualityProfileId: 1,
+      rootFolderPath: '/mnt/media/movies',
+      monitored: false,
+      search: false
+    });
+    expect(added.message).toContain('Added movie');
+    expect(mock.state.addedMovies.at(-1)).toMatchObject({ title: 'Sinners: Extended', monitored: false });
+
+    await adapter.setMonitored!(1, false);
+    expect(mock.state.movies.find((movie) => movie.id === 1)!.monitored).toBe(false);
+    await adapter.searchMissing!(1);
+    expect(mock.state.commands.at(-1)).toMatchObject({ name: 'MoviesSearch', movieIds: [1] });
+
+    const releases = await adapter.releases!({ movieId: 1 });
+    expect(releases[0]!.quality).toBe('WEBDL-1080p');
+    await adapter.grab!({ guid: releases[0]!.guid, indexerId: releases[0]!.indexerId });
+    expect(mock.state.grabs.length).toBeGreaterThan(0);
+
+    await adapter.remove!(2, false);
+    expect(mock.state.movies.some((movie) => movie.id === 2)).toBe(false);
+  });
+});
+
+describe('qBittorrent adapter', () => {
+  it('logs in, reports transfer stats and controls torrents', async () => {
+    const { adapter } = setup('qbittorrent');
+    expect(await adapter.ping()).toEqual({ appName: 'qBittorrent', version: 'v5.0.3' });
+    const summary = await adapter.downloadSummary!();
+    expect(summary.downloadBps).toBe(12_000_000);
+    expect(summary.active).toBe(2);
+    expect(summary.paused).toBe(1);
+    const queue = await adapter.queue!();
+    expect(queue).toHaveLength(3);
+    expect(queue[0]!.status).toBe('downloading');
+    expect(queue[0]!.progress).toBeCloseTo(0.42);
+
+    await adapter.downloadAction!({ action: 'pause', hashes: ['abc123'] });
+    expect(mock.state.torrents.find((torrent) => torrent.hash === 'abc123')!.state).toBe('pausedDL');
+    await adapter.downloadAction!({ action: 'resume', hashes: ['abc123'] });
+    expect(mock.state.torrents.find((torrent) => torrent.hash === 'abc123')!.state).toBe('downloading');
+    await adapter.downloadAction!({ action: 'recheck', hashes: ['abc123'] });
+    expect(mock.state.torrents.find((torrent) => torrent.hash === 'abc123')!.state).toBe('checkingDL');
+    await adapter.downloadAction!({ action: 'delete', hashes: ['ghi789'], deleteFiles: true });
+    expect(mock.state.torrents.some((torrent) => torrent.hash === 'ghi789')).toBe(false);
+  });
+
+  it('reports a rejected login clearly', async () => {
+    const { adapter } = setup('qbittorrent', { password: 'wrong-password' });
+    await expect(adapter.ping()).rejects.toThrow(/rejected the username or password/);
+  });
+});
+
+describe('SABnzbd adapter', () => {
+  it('connects, normalizes the queue and supports pause, resume and delete', async () => {
+    const { adapter } = setup('sabnzbd');
+    expect(await adapter.ping()).toEqual({ appName: 'SABnzbd', version: '4.5.1' });
+    const summary = await adapter.downloadSummary!();
+    expect(summary.downloadBps).toBe(1_433_600);
+    expect(summary.freeBytes).toBeCloseTo(820.5 * 1024 ** 3);
+    const queue = await adapter.queue!();
+    expect(queue).toHaveLength(2);
+    expect(queue[0]).toMatchObject({ name: 'The.Studio.S01E03.1080p.WEB-DL', status: 'downloading' });
+    expect(queue[0]!.progress).toBeCloseTo(0.625);
+
+    await adapter.downloadAction!({ action: 'pause' });
+    expect(mock.state.sabPaused).toBe(true);
+    await adapter.downloadAction!({ action: 'resume' });
+    expect(mock.state.sabPaused).toBe(false);
+    await adapter.downloadAction!({ action: 'delete', hashes: ['SABnzbd_nzo_2'], deleteFiles: true });
+    expect(mock.state.sabSlots.some((slot) => slot.nzo_id === 'SABnzbd_nzo_2')).toBe(false);
+    await expect(adapter.downloadAction!({ action: 'recheck', hashes: ['x'] })).rejects.toThrow(/does not support/);
+    const history = await (adapter as unknown as { history: () => Promise<{ id: string; status: string }[]> }).history();
+    expect(history[0]).toMatchObject({ id: 'history-1', status: 'Completed' });
+  });
+});

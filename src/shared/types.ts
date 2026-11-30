@@ -1,0 +1,289 @@
+export type ServiceType = 'sonarr' | 'radarr' | 'qbittorrent' | 'sabnzbd';
+export type MediaKind = 'series' | 'movie';
+export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
+export type ServiceStatus = 'ok' | 'error' | 'unknown';
+export type Role = 'owner' | 'member';
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: Role;
+}
+
+export interface AuthStatus {
+  setupRequired: boolean;
+  user: PublicUser | null;
+  pushEnabled: boolean;
+}
+
+export interface ServiceSummary {
+  id: string;
+  name: string;
+  type: ServiceType;
+  baseUrl: string;
+  username?: string;
+  enabled: boolean;
+  webhookUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceHealth {
+  status: ServiceStatus;
+  appName?: string;
+  version?: string;
+  latencyMs?: number;
+  message?: string;
+  checkedAt: string;
+}
+
+export interface ServiceWithHealth extends ServiceSummary {
+  health: ServiceHealth;
+}
+
+export interface ServiceError {
+  serviceId: string;
+  serviceName: string;
+  message: string;
+}
+
+export interface LibraryStats {
+  total?: number;
+  have?: number;
+  missing?: number;
+  sizeBytes?: number;
+}
+
+export interface LibraryItem {
+  key: string;
+  serviceId: string;
+  serviceName: string;
+  serviceType: 'sonarr' | 'radarr';
+  upstreamId: number;
+  kind: MediaKind;
+  title: string;
+  year?: number;
+  overview?: string;
+  poster?: string;
+  monitored: boolean;
+  hasFile?: boolean;
+  status?: string;
+  quality?: string;
+  addedAt?: string;
+  genres?: string[];
+  runtime?: number;
+  stats: LibraryStats;
+}
+
+export interface LibrarySeason {
+  seasonNumber: number;
+  monitored: boolean;
+  episodeCount: number;
+  episodeFileCount: number;
+  totalEpisodeCount: number;
+}
+
+export interface LibraryItemDetail extends LibraryItem {
+  seasons?: LibrarySeason[];
+  network?: string;
+  studio?: string;
+}
+
+export interface CalendarEntry {
+  key: string;
+  serviceId: string;
+  serviceName: string;
+  serviceType: 'sonarr' | 'radarr';
+  kind: MediaKind;
+  upstreamId: number;
+  title: string;
+  subtitle?: string;
+  date: string;
+  hasFile: boolean;
+  monitored: boolean;
+  poster?: string;
+  overview?: string;
+  seasonNumber?: number;
+  episodeNumber?: number;
+}
+
+export interface QueueItem {
+  key: string;
+  serviceId: string;
+  serviceName: string;
+  serviceType: ServiceType;
+  upstreamId: string;
+  name: string;
+  status: QueueStatus;
+  progress: number;
+  sizeBytes?: number;
+  speedBps?: number;
+  etaSeconds?: number;
+  category?: string;
+  detail?: string;
+}
+
+export interface OverviewStat {
+  label: string;
+  value: string;
+}
+
+export interface DownloadSummary {
+  serviceId: string;
+  serviceName: string;
+  serviceType: ServiceType;
+  downloadBps: number;
+  uploadBps: number;
+  active: number;
+  paused: number;
+  queued: number;
+  freeBytes?: number;
+  stats: OverviewStat[];
+}
+
+export interface DashboardService {
+  service: ServiceSummary;
+  health: ServiceHealth;
+  stats: OverviewStat[];
+  error?: string;
+}
+
+export interface DashboardData {
+  services: DashboardService[];
+  library: { total: number; have: number; missing: number };
+  downloads: DownloadSummary[];
+  upcoming: CalendarEntry[];
+  generatedAt: string;
+}
+
+export interface Release {
+  guid: string;
+  indexerId: number;
+  indexer: string;
+  title: string;
+  size?: number;
+  quality?: string;
+  protocol?: string;
+  age?: number;
+  seeders?: number;
+  leechers?: number;
+  rejected: boolean;
+  rejections: string[];
+}
+
+export interface LookupResult {
+  lookupId: string;
+  title: string;
+  year?: number;
+  overview?: string;
+  poster?: string;
+  kind: MediaKind;
+  alreadyAdded: boolean;
+  network?: string;
+  runtime?: number;
+}
+
+export interface AddOptions {
+  rootFolders: { path: string; freeSpace?: number }[];
+  qualityProfiles: { id: number; name: string }[];
+  languageProfiles?: { id: number; name: string }[];
+}
+
+export interface ActionOutcome {
+  message: string;
+}
+
+export interface ServiceOverview {
+  stats: OverviewStat[];
+}
+
+export interface ServiceTestResult {
+  ok: boolean;
+  appName?: string;
+  version?: string;
+  latencyMs: number;
+  message?: string;
+}
+
+export interface ServiceInput {
+  name: string;
+  type: ServiceType;
+  baseUrl: string;
+  apiKey?: string;
+  username?: string;
+  password?: string;
+  headers?: Record<string, string>;
+  enabled?: boolean;
+}
+
+export const SERVICE_META: Record<
+  ServiceType,
+  { label: string; shortLabel: string; group: 'library' | 'downloads'; credential: 'apiKey' | 'login'; hint: string }
+> = {
+  sonarr: {
+    label: 'Sonarr',
+    shortLabel: 'TV',
+    group: 'library',
+    credential: 'apiKey',
+    hint: 'TV library automation'
+  },
+  radarr: {
+    label: 'Radarr',
+    shortLabel: 'Movies',
+    group: 'library',
+    credential: 'apiKey',
+    hint: 'Movie library automation'
+  },
+  qbittorrent: {
+    label: 'qBittorrent',
+    shortLabel: 'qBittorrent',
+    group: 'downloads',
+    credential: 'login',
+    hint: 'Torrent client'
+  },
+  sabnzbd: {
+    label: 'SABnzbd',
+    shortLabel: 'SABnzbd',
+    group: 'downloads',
+    credential: 'apiKey',
+    hint: 'Usenet client'
+  }
+};
+
+export function mediaKindFor(type: ServiceType): MediaKind | undefined {
+  if (type === 'sonarr') return 'series';
+  if (type === 'radarr') return 'movie';
+  return undefined;
+}
+
+export interface LibraryResponse {
+  items: LibraryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  errors: ServiceError[];
+}
+
+export interface CalendarResponse {
+  entries: CalendarEntry[];
+  errors: ServiceError[];
+}
+
+export interface DownloadsData {
+  clients: DownloadSummary[];
+  items: QueueItem[];
+  errors: ServiceError[];
+  generatedAt: string;
+}
+
+export interface UserWithGrants {
+  user: PublicUser;
+  serviceIds: string[];
+}
+
+export interface PushConfig {
+  enabled: boolean;
+  publicKey: string;
+  subscriptions: number;
+}
