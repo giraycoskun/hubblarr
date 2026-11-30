@@ -12,6 +12,7 @@ interface PushPayload {
   body?: string;
   url?: string;
   tag?: string;
+  badge?: number;
 }
 
 precacheAndRoute(self.__WB_MANIFEST);
@@ -41,6 +42,12 @@ self.addEventListener('push', (event) => {
         payload = { ...payload, ...(event.data?.json() as PushPayload) };
       } catch {
         if (event.data?.text()) payload.body = event.data.text();
+      }
+      const registration = self.registration as ServiceWorkerRegistration & {
+        setAppBadge?: (count?: number) => Promise<void>;
+      };
+      if (payload.badge && registration.setAppBadge) {
+        await registration.setAppBadge(payload.badge).catch(() => undefined);
       }
       await self.registration.showNotification(payload.title ?? 'Dasharr', {
         body: payload.body,

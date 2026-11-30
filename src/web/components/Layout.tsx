@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import {
-  Activity,
-  CalendarDays,
-  Download,
-  House,
-  LibraryBig,
-  Settings,
-  Sparkles
-} from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Activity, Bell, CalendarDays, Download, House, LibraryBig, Settings, Sparkles } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { api } from '../api';
 import { Logo } from './Logo';
 import { Button } from './ui';
 
@@ -34,6 +28,32 @@ function useOnline(): boolean {
     };
   }, []);
   return online;
+}
+
+function NotificationsBell() {
+  const notifications = useQuery({
+    queryKey: ['notifications', 'summary'],
+    queryFn: () => api.notifications(1),
+    staleTime: 15_000,
+    refetchInterval: 30_000
+  });
+  const unread = notifications.data?.unread ?? 0;
+
+  useEffect(() => {
+    const navigatorWithBadge = navigator as Navigator & {
+      setAppBadge?: (count?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (unread > 0) void navigatorWithBadge.setAppBadge?.(unread).catch(() => undefined);
+    else void navigatorWithBadge.clearAppBadge?.().catch(() => undefined);
+  }, [unread]);
+
+  return (
+    <Link to="/notifications" className="app-bell" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
+      <Bell size={19} />
+      {unread > 0 ? <span className="app-bell-badge">{unread > 99 ? '99+' : unread}</span> : null}
+    </Link>
+  );
 }
 
 function ScrollToTop() {
@@ -74,10 +94,13 @@ export function Layout() {
           <Logo size={30} />
           <span>Dasharr</span>
         </NavLink>
-        <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
-          <span className="connection-dot" aria-hidden="true" />
-          {online ? 'Self-hosted' : 'Offline'}
-        </span>
+        <div className="app-bar-actions">
+          <NotificationsBell />
+          <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
+            <span className="connection-dot" aria-hidden="true" />
+            {online ? 'Self-hosted' : 'Offline'}
+          </span>
+        </div>
       </header>
 
       {!online ? (

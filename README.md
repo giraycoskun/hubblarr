@@ -15,7 +15,7 @@ An iPhone-first progressive web app for managing a self-hosted media stack. Dash
 - **Calendar:** recent and upcoming episodes and digital releases grouped by day, with Europe/Berlin-friendly date rendering.
 - **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files.
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
-- **Notifications:** Web Push subscription, test delivery, and Sonarr/Radarr webhooks that push grabs, imports and health events to registered devices.
+- **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, and Sonarr/Radarr webhooks for grabs, imports and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
 
 ## Architecture
@@ -87,8 +87,9 @@ The compose file defaults to `DASHARR_SECURE_COOKIES=false` so a local HTTP tria
 1. Open the HTTPS URL in Safari.
 2. Tap **Share → Add to Home Screen**.
 3. Launch Dasharr from the Home Screen.
-4. In **Settings → Notifications**, enable notifications and send a test.
-5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**. Enable grabs, imports, health issues and test.
+4. In **Settings → Notifications**, enable notifications on the device and send a push test.
+5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**. Enable grabs, imports, health issues and test, then use **Send test event** in Dasharr.
+6. Use the bell in the app bar to open the inbox. Mark alerts read, follow their deep link, or turn whole categories of in-app and push alerts off under **Settings → Notifications**.
 
 Web Push on iPhone requires an installed Home Screen web app and a user permission prompt. Delivery timing is controlled by iOS and Focus settings. Native widget and Siri/App Intents integration are accepted exceptions for the PWA-only scope.
 
@@ -101,7 +102,7 @@ npm run typecheck  # web and server TypeScript
 npm run build      # PWA + server bundle in dist/
 ```
 
-The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants and webhook ingestion.
+The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, notification read state and category preferences.
 
 ## Security notes
 

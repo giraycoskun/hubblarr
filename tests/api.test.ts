@@ -92,9 +92,9 @@ describe('service configuration', () => {
       payload: { eventType: 'Test' }
     });
     expect(hook.statusCode).toBe(200);
-    expect(hook.json()).toEqual({ ok: true, sent: 0 });
+    expect(hook.json()).toEqual({ ok: true, sent: 0, created: 1 });
     expect(
-      test.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'webhook.report'")?.count
+      test.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'notification.ingest'")?.count
     ).toBe(1);
 
     const metadata = await authed(test.app, cookie, {
@@ -136,6 +136,96 @@ describe('service configuration', () => {
     expect(tested.statusCode).toBe(200);
     expect(tested.json().ok).toBe(false);
     expect(tested.json().message).toMatch(/Could not reach|did not respond/);
+  });
+});
+
+describe('notification inbox', () => {
+  it('stores events, tracks unread state and honors category preferences', async () => {
+    const testEvent = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    expect(testEvent.statusCode).toBe(200);
+    expect(testEvent.json()).toMatchObject({ ok: true, created: 1, sent: 0 });
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications' });
+    expect(inbox.statusCode).toBe(200);
+    expect(inbox.json().unread).toBe(1);
+    expect(inbox.json().items[0]).toMatchObject({
+      serviceName: 'Sonarr',
+      category: 'test',
+      title: 'Sonarr webhook connected',
+      url: '/settings/notifications'
+    });
+    const notificationId = inbox.json().items[0].id as string;
+
+    const read = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/notifications/${notificationId}/read`
+    });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().unread).toBe(0);
+
+    const preferences = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: '/api/notification-preferences',
+      payload: { preferences: [{ category: 'test', inApp: false, push: false }] }
+    });
+    expect(preferences.statusCode).toBe(200);
+    expect(preferences.json().find((preference: { category: string }) => preference.category === 'test')).toMatchObject({
+      inApp: false,
+      push: false
+    });
+
+    const disabledEvent = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    expect(disabledEvent.json()).toMatchObject({ ok: true, created: 0, sent: 0 });
+    const after = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications' });
+    expect(after.json().items).toHaveLength(1);
+    expect(after.json().unread).toBe(0);
+  });
+
+  it('marks every notification read and scopes events to granted services', async () => {
+    const second = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${radarr.id}/webhook/test`
+    });
+    expect(second.statusCode).toBe(200);
+    const allRead = await authed(test.app, cookie, { method: 'POST', url: '/api/notifications/read-all' });
+    expect(allRead.statusCode).toBe(200);
+    expect(allRead.json().unread).toBe(0);
+
+    const created = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'notify', displayName: 'Notify Member', password: 'another-good-password' }
+    });
+    const memberId = created.json().user.id as string;
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [radarr.id] }
+    });
+    const memberCookie = await login(test.app, 'notify', 'another-good-password');
+    const memberInbox = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(memberInbox.json().items).toHaveLength(0);
+
+    await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    const stillEmpty = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(stillEmpty.json().items).toHaveLength(0);
+
+    await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${radarr.id}/webhook/test`
+    });
+    const granted = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(granted.json().items).toHaveLength(1);
+    expect(granted.json().items[0].serviceName).toBe('Radarr');
   });
 });
 

@@ -102,6 +102,19 @@ export const pushSubscribeSchema = z.object({
   })
 });
 
+export const notificationPreferencesSchema = z.object({
+  preferences: z
+    .array(
+      z.object({
+        category: z.enum(['library', 'health', 'test']),
+        inApp: z.boolean(),
+        push: z.boolean()
+      })
+    )
+    .min(1)
+    .max(3)
+});
+
 export const grantSchema = z.object({
   serviceIds: z.array(z.string().uuid()).max(100)
 });

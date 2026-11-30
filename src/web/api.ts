@@ -8,6 +8,8 @@ import type {
   LibraryItemDetail,
   LibraryResponse,
   LookupResult,
+  NotificationsData,
+  NotificationPreference,
   PublicUser,
   PushConfig,
   Release,
@@ -108,6 +110,8 @@ export const api = {
     request<ServiceSummary>(`/api/services/${id}`, { method: 'PUT', body }),
   deleteService: (id: string) => request<{ ok: true }>(`/api/services/${id}`, { method: 'DELETE' }),
   testService: (id: string) => request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST' }),
+  testWebhook: (id: string) =>
+    request<{ ok: true; created: number; sent: number }>(`/api/services/${id}/webhook/test`, { method: 'POST' }),
 
   library: (params: LibraryQuery = {}) =>
     request<LibraryResponse>(
@@ -174,6 +178,13 @@ export const api = {
   deleteUser: (userId: string) => request<{ ok: true }>(`/api/users/${userId}`, { method: 'DELETE' }),
 
   pushConfig: () => request<PushConfig>('/api/push'),
+  notifications: (limit = 60) => request<NotificationsData>(`/api/notifications?limit=${limit}`),
+  markNotificationRead: (id: string) =>
+    request<{ ok: true; unread: number }>(`/api/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () =>
+    request<{ ok: true; updated: number; unread: number }>('/api/notifications/read-all', { method: 'POST' }),
+  updateNotificationPreferences: (preferences: NotificationPreference[]) =>
+    request<NotificationPreference[]>('/api/notification-preferences', { method: 'PUT', body: { preferences } }),
   subscribePush: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
     request<{ ok: true }>('/api/push/subscribe', { method: 'POST', body }),
   unsubscribePush: (endpoint: string) =>

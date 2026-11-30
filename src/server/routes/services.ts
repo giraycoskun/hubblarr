@@ -13,6 +13,7 @@ import {
 } from '../http';
 import { fetchUpstreamImage } from '../adapters/http';
 import type { ServiceRecord } from '../store';
+import { ingestServiceEvent } from '../notifications';
 
 function withWebhook(request: FastifyRequest, context: AppContext, service: ServiceRecord) {
   const token = context.store.ensureWebhookSecret(service.id);
@@ -95,6 +96,13 @@ export function registerServiceRoutes(app: FastifyInstance, context: AppContext)
       latencyMs: health.latencyMs,
       message: health.message
     };
+  });
+
+  app.post('/api/services/:id/webhook/test', owner, async (request) => {
+    const { id } = request.params as { id: string };
+    const service = accessibleService(context, request.user, id);
+    const result = await ingestServiceEvent(context, service, { eventType: 'Test' });
+    return { ok: true, created: result.created, sent: result.pushed };
   });
 
   app.get('/api/services/:id/image', auth, async (request, reply) => {

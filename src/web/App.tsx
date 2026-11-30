@@ -16,6 +16,7 @@ import { SettingsPage } from './pages/Settings';
 import { ServiceForm } from './pages/ServiceForm';
 import { MembersPage } from './pages/Members';
 import { NotificationsPage } from './pages/Notifications';
+import { InboxPage } from './pages/Inbox';
 import { Compass } from 'lucide-react';
 
 function Splash() {
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="settings/services/:id" element={<ServiceForm />} />
         <Route path="settings/members" element={<MembersPage />} />
         <Route path="settings/notifications" element={<NotificationsPage />} />
+        <Route path="notifications" element={<InboxPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       </Routes>

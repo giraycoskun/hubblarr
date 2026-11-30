@@ -99,6 +99,20 @@ export function ServiceForm() {
     onError: (reason) => setError(errorText(reason))
   });
 
+  const testHook = useMutation({
+    mutationFn: () => api.testWebhook(id!),
+    onSuccess: (result) => {
+      toast.show(
+        result.created > 0
+          ? `Test event created ${result.created} notification${result.created === 1 ? '' : 's'}`
+          : 'Test event sent, but this category is turned off in notification preferences',
+        result.created > 0 ? 'success' : 'default'
+      );
+      if (result.created > 0) void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (reason) => toast.show(errorText(reason), 'error')
+  });
+
   const test = useMutation({
     mutationFn: () => api.testService(id!),
     onSuccess: (result) => {
@@ -334,6 +348,15 @@ export function ServiceForm() {
             </Button>
           </div>
           <small>Treat this URL as a secret. Rotate it by deleting and re-adding the service if it leaks.</small>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<FlaskConical size={16} />}
+            loading={testHook.isPending}
+            onClick={() => testHook.mutate()}
+          >
+            Send test event
+          </Button>
         </section>
       ) : null}
 

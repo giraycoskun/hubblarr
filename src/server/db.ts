@@ -77,6 +77,29 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX audit_created_idx ON audit_log(created_at);
+  `,
+  `
+  CREATE TABLE notifications (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    service_id TEXT REFERENCES services(id) ON DELETE SET NULL,
+    event_type TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('library', 'health', 'test')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    url TEXT NOT NULL,
+    read_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX notifications_user_created_idx ON notifications(user_id, created_at DESC);
+
+  CREATE TABLE notification_preferences (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('library', 'health', 'test')),
+    in_app INTEGER NOT NULL DEFAULT 1,
+    push INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, category)
+  );
   `
 ];
 
@@ -132,8 +155,8 @@ export class Db {
     return this.sqlite.prepare(sql).all(...(params as never[])) as T[];
   }
 
-  run(sql: string, ...params: unknown[]): void {
-    this.sqlite.prepare(sql).run(...(params as never[]));
+  run(sql: string, ...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint } {
+    return this.sqlite.prepare(sql).run(...(params as never[]));
   }
 
   exec(sql: string): void {

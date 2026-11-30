@@ -12,6 +12,7 @@ export interface PushPayload {
   body: string;
   url?: string;
   tag?: string;
+  badge?: number;
 }
 
 const PUBLIC_KEY_SETTING = 'vapid_public_key';

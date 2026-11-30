@@ -3,6 +3,7 @@ export type MediaKind = 'series' | 'movie';
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
 export type ServiceStatus = 'ok' | 'error' | 'unknown';
 export type Role = 'owner' | 'member';
+export type NotificationCategory = 'library' | 'health' | 'test';
 
 export interface PublicUser {
   id: string;
@@ -286,4 +287,29 @@ export interface PushConfig {
   enabled: boolean;
   publicKey: string;
   subscriptions: number;
+}
+
+export interface NotificationItem {
+  id: string;
+  serviceId?: string;
+  serviceName?: string;
+  eventType: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  url: string;
+  readAt?: string;
+  createdAt: string;
+}
+
+export interface NotificationPreference {
+  category: NotificationCategory;
+  inApp: boolean;
+  push: boolean;
+}
+
+export interface NotificationsData {
+  items: NotificationItem[];
+  unread: number;
+  preferences: NotificationPreference[];
 }
