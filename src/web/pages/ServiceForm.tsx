@@ -17,7 +17,7 @@ import {
   Switch
 } from '../components/ui';
 
-const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin'];
+const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin', 'beszel'];
 
 export function ServiceForm() {
   const { id } = useParams();
@@ -197,7 +197,7 @@ export function ServiceForm() {
       <PageHeader
         eyebrow={editing ? 'Connection' : 'New connection'}
         title={editing ? 'Edit service' : 'Add a service'}
-        subtitle="Dasharr talks to your service from this gateway. Credentials are encrypted at rest."
+        subtitle="Hubblarr talks to your service from this gateway. Credentials are encrypted at rest."
       />
 
       <form className="form-stack" onSubmit={submit}>
@@ -267,7 +267,7 @@ export function ServiceForm() {
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder={editing ? 'Leave blank to keep the current key' : 'Settings → General → API Key'}
+              placeholder={editing ? 'Leave blank to keep the current key' : meta.apiKeyPlaceholder ?? 'Settings → General → API Key'}
             />
           </label>
         ) : (
@@ -340,7 +340,7 @@ export function ServiceForm() {
           </div>
           <p>
             In {SERVICE_META[type].label}, open Settings → Connect → Add → Webhook, paste this URL and enable
-            grabs, imports, health issues and test. Dasharr will push those events to your registered phones.
+            grabs, imports, health issues and test. Hubblarr will push those events to your registered phones.
           </p>
           <div className="copy-row">
             <textarea

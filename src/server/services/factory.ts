@@ -1,5 +1,6 @@
 import { arrAdapter } from '../adapters/arr';
 import { BazarrAdapter } from '../adapters/bazarr';
+import { BeszelAdapter } from '../adapters/beszel';
 import { JellyfinAdapter } from '../adapters/jellyfin';
 import { ProwlarrAdapter } from '../adapters/prowlarr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
@@ -29,6 +30,8 @@ export function createServiceAdapter(
       return new ProwlarrAdapter(service, secrets);
     case 'jellyfin':
       return new JellyfinAdapter(service, secrets);
+    case 'beszel':
+      return new BeszelAdapter(service, secrets);
     default:
       throw new Error(`Unsupported service type: ${service.type}`);
   }

@@ -1,11 +1,11 @@
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const dataDir = resolve(process.env.DASHARR_DATA_DIR ?? './data/demo');
-if (process.env.DASHARR_DEMO_KEEP !== '1') rmSync(dataDir, { recursive: true, force: true });
-process.env.DASHARR_DATA_DIR = dataDir;
-process.env.DASHARR_SERVE_STATIC = 'true';
-process.env.DASHARR_SECURE_COOKIES = process.env.DASHARR_SECURE_COOKIES ?? 'false';
+const dataDir = resolve(process.env.HUBBLARR_DATA_DIR ?? './data/demo');
+if (process.env.HUBBLARR_DEMO_KEEP !== '1') rmSync(dataDir, { recursive: true, force: true });
+process.env.HUBBLARR_DATA_DIR = dataDir;
+process.env.HUBBLARR_SERVE_STATIC = 'true';
+process.env.HUBBLARR_SECURE_COOKIES = process.env.HUBBLARR_SECURE_COOKIES ?? 'false';
 process.env.NODE_ENV = process.env.NODE_ENV ?? 'production';
 
 const { startMockUpstream } = await import('../src/server/testing/mock-upstream');
@@ -27,7 +27,7 @@ if (context.store.countUsers() === 0) {
   context.store.createUser({
     username: 'demo',
     displayName: 'Demo Owner',
-    passwordHash: await hashPassword('dasharr-demo'),
+    passwordHash: await hashPassword('hubblarr-demo'),
     role: 'owner'
   });
 }
@@ -82,6 +82,12 @@ if (context.store.listServices().length === 0) {
     baseUrl: `${mock.url}/jellyfin`,
     apiKey: 'test-api-key'
   });
+  context.store.createService({
+    name: 'Beszel',
+    type: 'beszel',
+    baseUrl: `${mock.url}/beszel`,
+    apiKey: 'test-api-key'
+  });
 }
 
 const shutdown = async () => {
@@ -94,6 +100,6 @@ process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 
 await app.listen({ host: config.host, port: config.port });
-app.log.info(`Dasharr demo ready at http://localhost:${config.port}`);
-app.log.info('Demo login: demo / dasharr-demo (mock upstream, not real media services)');
+app.log.info(`Hubblarr demo ready at http://localhost:${config.port}`);
+app.log.info('Demo login: demo / hubblarr-demo (mock upstream, not real media services)');
 app.log.info(`Mock upstream: ${mock.url}`);

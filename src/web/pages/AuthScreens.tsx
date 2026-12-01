@@ -22,7 +22,7 @@ function AuthFrame({
       <div className="auth-inner">
         <div className="auth-brand">
           <Logo size={58} />
-          <span>Dasharr</span>
+          <span>Hubblarr</span>
         </div>
         <div className="auth-copy">
           <p className="eyebrow">Your media stack</p>
@@ -60,7 +60,7 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
 
   return (
     <AuthFrame
-      title="Set up Dasharr"
+      title="Set up Hubblarr"
       subtitle="Paste the setup token from the server logs, then create the owner account."
     >
       <form className="form-stack" onSubmit={submit}>
@@ -103,7 +103,7 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
             autoComplete="new-password"
             placeholder="At least 10 characters"
           />
-          <small>Use at least 10 characters. Dasharr stores only a salted hash.</small>
+          <small>Use at least 10 characters. Hubblarr stores only a salted hash.</small>
         </label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <Button type="submit" variant="primary" loading={mutation.isPending} icon={<KeyRound size={18} />}>
@@ -161,7 +161,7 @@ export function LoginScreen({ onComplete }: { onComplete: () => void }) {
 
 export function AuthUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
-    <AuthFrame title="Can't reach Dasharr" subtitle="Check that the gateway is running and try again.">
+    <AuthFrame title="Can't reach Hubblarr" subtitle="Check that the gateway is running and try again.">
       <div className="auth-unavailable">
         <WifiOff size={30} aria-hidden="true" />
         <p>The app could not load your session.</p>

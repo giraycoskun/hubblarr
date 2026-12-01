@@ -1,0 +1,82 @@
+# How Hubblarr differs from Helmarr and Dasharr
+
+Hubblarr is a **self-hosted PWA with its own gateway**, not a native app-store client. That single architectural choice explains most of the differences below.
+
+This comparison uses the public product pages available on **1 December 2026**. Vendor apps change; verify current pricing, platform support and privacy terms in their stores and documentation.
+
+## Short answer
+
+- **Helmarr** is a native app for iPhone, iPad and Mac that connects to the services you run.
+- **Dasharr** is a native iOS and Android app that connects directly to your services over your network, with a free tier and a Premium tier.
+- **Hubblarr** is a browser-installed PWA that talks only to *your* Hubblarr gateway. The gateway talks to the media services and keeps the upstream credentials.
+
+Hubblarr is therefore a different trust and deployment model, not a clone of either native app.
+
+## Side by side
+
+| Dimension | Hubblarr | Helmarr | Dasharr |
+| --- | --- | --- | --- |
+| Delivery | PWA installed from Safari plus a self-hosted gateway | Native iOS, iPadOS and macOS app | Native iOS and Android app |
+| Install source | Your HTTPS URL → Add to Home Screen | Apple App Store | App Store / Google Play |
+| Connection path | Phone → your gateway → Sonarr/Radarr/etc. | Native app → services (per public description) | Native app → services over the local network |
+| Upstream credentials | Encrypted in the gateway's SQLite database with AES-256-GCM | Managed by the native app on the Apple device; see vendor privacy policy | On-device secure storage (Keychain/Keystore) |
+| Vendor account | None; local owner/member accounts | No vendor account described on the public site | Public FAQ says no account is needed |
+| Household access | Gateway-enforced per-service grants and roles | Device-centric native app | Device-centric native app |
+| Webhooks and alerts | Gateway receives upstream webhooks and sends Web Push | Native app capabilities; check vendor docs | Native app capabilities; check vendor docs |
+| Remote access | Gateway must be reachable over HTTPS/VPN | Use the vendor's supported network setup | Public FAQ recommends a VPN or reverse proxy |
+| Native widgets / Siri | **Not available** (accepted PWA limitation) | Helmarr advertises native dashboard widgets | Native platform capabilities; check vendor docs |
+| Offline behaviour | Cached app shell; data and actions need the gateway | Native app caching rules | Native app caching rules |
+| Updates | You deploy the gateway; the PWA updates through its service worker | App Store updates | App Store / Play updates |
+| Source and licensing | Source-available under the PolyForm Strict License; personal self-use only | Public source is not linked from the vendor site; app-store terms apply | Public source is not linked from the vendor site; free tier plus Premium |
+| Cost model | No vendor subscription; you pay for your own server | Check the current App Store listing | Free tier; Premium subscription/lifetime options |
+
+## What the gateway changes
+
+### Credentials never reach the browser
+
+The iPhone receives an HttpOnly session cookie. API keys, passwords and proxy headers stay in the gateway database, encrypted with a master key stored outside the database. A stolen phone session can be revoked; it does not contain the upstream credentials.
+
+The tradeoff is centralisation: the gateway becomes a high-value component. Protect it with HTTPS, a strong owner password, patched dependencies and a backed-up `master.key`.
+
+### The phone does not need direct access to every service
+
+The browser only needs to reach Hubblarr. The gateway can reach Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel on the LAN. This avoids exposing each admin API to the phone's network and avoids browser CORS/mixed-content problems when a service is HTTP-only.
+
+### Server-side work continues while the app is closed
+
+Webhook ingestion, notification fan-out, integration health checks and Web Push run in the gateway. A service worker cannot run continuously on iOS, so anything that must happen while the PWA is closed belongs on the server.
+
+### Multiple people can share one deployment
+
+Hubblarr has owner and member accounts plus per-service grants. A household member can be given access to selected services without receiving the owner's upstream API keys. Native apps are generally configured per device.
+
+## What native apps still do better
+
+Hubblarr deliberately accepts these PWA limits:
+
+- No Home Screen or Lock Screen widgets.
+- No Siri, App Intents or Shortcuts actions.
+- No native push notification channel; Web Push requires an installed Home Screen app and iOS permission.
+- No background sync or continuous execution while the app is closed.
+- Safari and iOS control install prompts, storage eviction and notification behaviour.
+- A gateway must be deployed, reachable and maintained.
+
+If widgets, Siri or a zero-server setup matter more than self-hosting and central credential control, a native app is the better fit.
+
+## Why choose Hubblarr
+
+- You want a single private endpoint for the phone instead of exposing every admin API.
+- You want the source on your own server and no vendor control plane.
+- You want household accounts and service-level grants.
+- You want webhook-driven notifications and server-side integration checks while the PWA is closed.
+- You are comfortable running Docker or Node and an HTTPS reverse proxy/VPN.
+- You accept the native iOS limitations in exchange for a browser-based, self-hosted deployment.
+
+## Sources
+
+- [Helmarr](https://helmarr.com/) — native iOS, iPadOS and macOS app; direct connections; native widgets.
+- [Helmarr privacy policy](https://helmarr.com/privacy.html) — local app data and direct service connections.
+- [Dasharr](https://dasharr.com/) — native iOS/Android app; free and Premium tiers; direct local-network connections; Keychain/Keystore storage.
+- [Hubblarr technical plan](technical-plan.md) — architecture, trust boundaries and delivery plan.
+
+Hubblarr is an independent project. It is not affiliated with or endorsed by Helmarr, Dasharr, Sonarr, Radarr or any other integrated service.

@@ -6,7 +6,8 @@ export type ServiceType =
   | 'seerr'
   | 'bazarr'
   | 'prowlarr'
-  | 'jellyfin';
+  | 'jellyfin'
+  | 'beszel';
 export type MediaKind = 'series' | 'movie';
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
 export const QUEUE_STATUSES: QueueStatus[] = [
@@ -287,7 +288,14 @@ export interface ServiceInput {
 
 export const SERVICE_META: Record<
   ServiceType,
-  { label: string; shortLabel: string; group: 'library' | 'downloads' | 'integrations'; credential: 'apiKey' | 'login'; hint: string }
+  {
+    label: string;
+    shortLabel: string;
+    group: 'library' | 'downloads' | 'integrations';
+    credential: 'apiKey' | 'login';
+    hint: string;
+    apiKeyPlaceholder?: string;
+  }
 > = {
   sonarr: {
     label: 'Sonarr',
@@ -344,6 +352,14 @@ export const SERVICE_META: Record<
     group: 'integrations',
     credential: 'apiKey',
     hint: 'Media server health'
+  },
+  beszel: {
+    label: 'Beszel',
+    shortLabel: 'Servers',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Server monitoring',
+    apiKeyPlaceholder: 'Settings → API keys → Create API key'
   }
 };
 

@@ -19,12 +19,12 @@ export interface TestApp {
 }
 
 export async function createTestApp(): Promise<TestApp> {
-  const dataDir = mkdtempSync(join(tmpdir(), 'dasharr-test-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'hubblarr-test-'));
   const config: Config = {
     host: '127.0.0.1',
     port: 0,
     dataDir,
-    databasePath: join(dataDir, 'dasharr.db'),
+    databasePath: join(dataDir, 'hubblarr.db'),
     masterKey: randomBytes(32),
     setupToken: TEST_SETUP_TOKEN,
     secureCookies: false,
@@ -65,7 +65,7 @@ export async function setupOwner(
     }
   });
   if (response.statusCode !== 200) throw new Error(`Setup failed: ${response.statusCode} ${response.body}`);
-  const cookie = response.cookies.find((item) => item.name === 'dasharr_session');
+  const cookie = response.cookies.find((item) => item.name === 'hubblarr_session');
   if (!cookie) throw new Error('Setup did not set a session cookie');
   return cookie.value;
 }
@@ -77,7 +77,7 @@ export async function login(app: FastifyInstance, username: string, password: st
     payload: { username, password }
   });
   if (response.statusCode !== 200) throw new Error(`Login failed: ${response.statusCode} ${response.body}`);
-  const cookie = response.cookies.find((item) => item.name === 'dasharr_session');
+  const cookie = response.cookies.find((item) => item.name === 'hubblarr_session');
   if (!cookie) throw new Error('Login did not set a session cookie');
   return cookie.value;
 }
@@ -87,7 +87,7 @@ export function authed(
   cookie: string,
   options: Omit<InjectOptions, 'cookies'> & { excludeCookie?: boolean } = {}
 ) {
-  return app.inject({ ...options, cookies: { dasharr_session: cookie } });
+  return app.inject({ ...options, cookies: { hubblarr_session: cookie } });
 }
 
 export async function createService(

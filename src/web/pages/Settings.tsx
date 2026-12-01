@@ -175,7 +175,7 @@ export function SettingsPage() {
             <EmptyState
               icon={<Download size={28} />}
               title="No services yet"
-              message="Connect the services you already run. Dasharr talks to them directly from this gateway."
+              message="Connect the services you already run. Hubblarr talks to them directly from this gateway."
               action={
                 <Link to="/settings/services/new" className="btn btn-primary btn-md">
                   <Plus size={18} />
@@ -287,12 +287,12 @@ export function SettingsPage() {
           <Smartphone size={22} aria-hidden="true" />
           <div>
             <h3>Install on your iPhone</h3>
-            <p>Open Dasharr in Safari, tap Share, then “Add to Home Screen”. Notifications and standalone mode need the installed app.</p>
+            <p>Open Hubblarr in Safari, tap Share, then “Add to Home Screen”. Notifications and standalone mode need the installed app.</p>
           </div>
         </div>
       ) : null}
 
-      <p className="generated-at">Dasharr 0.0.1 · self-hosted gateway</p>
+      <p className="generated-at">Hubblarr 0.0.1 · self-hosted gateway</p>
 
       <ChangePasswordSheet open={passwordOpen} onClose={() => setPasswordOpen(false)} />
 

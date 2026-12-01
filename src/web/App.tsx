@@ -25,7 +25,7 @@ function Splash() {
   return (
     <div className="splash">
       <Logo size={66} />
-      <div className="splash-dots" aria-label="Loading Dasharr">
+      <div className="splash-dots" aria-label="Loading Hubblarr">
         <span />
         <span />
         <span />
@@ -64,8 +64,8 @@ export default function App() {
         current ? { ...current, user: null } : { setupRequired: false, user: null, pushEnabled: true }
       );
     };
-    window.addEventListener('dasharr:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('dasharr:unauthorized', onUnauthorized);
+    window.addEventListener('hubblarr:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('hubblarr:unauthorized', onUnauthorized);
   }, [queryClient, auth.data]);
 
   if (auth.isPending) return <Splash />;

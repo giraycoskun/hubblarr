@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useState } from 'react';
-import { AlertTriangle, Captions, Clapperboard, Download, Inbox, MessagesSquare, MonitorPlay, RefreshCw, Search, Tv } from 'lucide-react';
+import { AlertTriangle, Activity, Captions, Clapperboard, Download, Inbox, MessagesSquare, MonitorPlay, RefreshCw, Search, Tv } from 'lucide-react';
 import type { ServiceStatus, ServiceType } from '../../shared/types';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -199,7 +199,8 @@ const SERVICE_ICONS: Record<ServiceType, typeof Tv> = {
   seerr: MessagesSquare,
   bazarr: Captions,
   prowlarr: Search,
-  jellyfin: MonitorPlay
+  jellyfin: MonitorPlay,
+  beszel: Activity
 };
 
 export function ServiceIcon({ type, size = 18 }: { type: ServiceType; size?: number }) {

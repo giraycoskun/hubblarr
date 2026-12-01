@@ -169,7 +169,7 @@ describe('service configuration', () => {
 });
 
 describe('integration showcases', () => {
-  it('exposes custom health metrics and sections for the three integrations', async () => {
+  it('exposes custom health metrics and sections for integration services', async () => {
     const seerr = await createService(test.app, cookie, {
       name: 'Seerr',
       type: 'seerr',
@@ -192,6 +192,12 @@ describe('integration showcases', () => {
       name: 'Jellyfin',
       type: 'jellyfin',
       baseUrl: `${mock.url}/jellyfin`,
+      apiKey: 'test-api-key'
+    });
+    const beszel = await createService(test.app, cookie, {
+      name: 'Beszel',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
       apiKey: 'test-api-key'
     });
 
@@ -276,6 +282,25 @@ describe('integration showcases', () => {
       { label: 'Active streams', value: '2' }
     ]);
     expect(jellyfinView.json().sections.find((section: { title: string }) => section.title === 'Active sessions').items).toHaveLength(2);
+
+    const beszelView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${beszel.id}/integration`
+    });
+    expect(beszelView.statusCode).toBe(200);
+    expect(beszelView.json().health).toMatchObject({ status: 'ok', appName: 'Beszel', version: '0.21.2' });
+    expect(beszelView.json().metrics).toEqual([
+      { label: 'Systems up', value: '2/3' },
+      { label: 'Avg CPU', value: '59%' },
+      { label: 'Avg memory', value: '66%' },
+      { label: 'Containers', value: '4/5' }
+    ]);
+    expect(
+      beszelView.json().sections.find((section: { title: string }) => section.title === 'Attention').items
+    ).toHaveLength(3);
+    expect(
+      beszelView.json().sections.find((section: { title: string }) => section.title === 'Busiest containers').items[0]
+    ).toMatchObject({ title: 'jellyfin', tone: 'ok' });
 
     const unsupported = await authed(test.app, cookie, {
       method: 'GET',

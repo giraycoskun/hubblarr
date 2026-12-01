@@ -93,7 +93,7 @@ export function NotificationsPage() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== 'granted') {
-        throw new Error('Notification permission was not granted. You can change it in iPhone Settings → Notifications → Dasharr.');
+        throw new Error('Notification permission was not granted. You can change it in iPhone Settings → Notifications → Hubblarr.');
       }
       const registration = await serviceWorkerRegistration();
       const existing = await registration.pushManager.getSubscription();
@@ -160,7 +160,7 @@ export function NotificationsPage() {
         <div className="notice-card">
           <Smartphone size={20} aria-hidden="true" />
           <div>
-            <h3>Add Dasharr to your Home Screen first</h3>
+            <h3>Add Hubblarr to your Home Screen first</h3>
             <p>On iPhone, web push works only for installed Home Screen apps. Tap Share in Safari, then “Add to Home Screen”.</p>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function NotificationsPage() {
           <TriangleAlert size={20} aria-hidden="true" />
           <div>
             <h3>Notifications are blocked</h3>
-            <p>Open iPhone Settings → Notifications → Dasharr, or reset Safari permissions, then try again.</p>
+            <p>Open iPhone Settings → Notifications → Hubblarr, or reset Safari permissions, then try again.</p>
           </div>
         </div>
       ) : null}

@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
-export const serviceTypeSchema = z.enum(['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin']);
+export const serviceTypeSchema = z.enum([
+  'sonarr',
+  'radarr',
+  'qbittorrent',
+  'sabnzbd',
+  'seerr',
+  'bazarr',
+  'prowlarr',
+  'jellyfin',
+  'beszel'
+]);
 
 const serviceFields = {
   name: z.string().trim().min(1, 'Name is required').max(60),

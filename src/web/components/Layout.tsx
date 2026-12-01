@@ -73,7 +73,7 @@ function UpdateBanner({ online }: { online: boolean }) {
   return (
     <div className="update-banner" role="status">
       <Sparkles size={17} aria-hidden="true" />
-      <span>A new Dasharr version is ready.</span>
+      <span>A new Hubblarr version is ready.</span>
       <Button size="sm" variant="primary" onClick={() => void updateServiceWorker(true)}>
         Update
       </Button>
@@ -90,9 +90,9 @@ export function Layout() {
         Skip to content
       </a>
       <header className="app-bar">
-        <NavLink to="/" className="brand" aria-label="Dasharr home">
+        <NavLink to="/" className="brand" aria-label="Hubblarr home">
           <Logo size={30} />
-          <span>Dasharr</span>
+          <span>Hubblarr</span>
         </NavLink>
         <div className="app-bar-actions">
           <NotificationsBell />

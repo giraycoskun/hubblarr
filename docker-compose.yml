@@ -1,19 +1,19 @@
 services:
-  dasharr:
+  hubblarr:
     build: .
-    container_name: dasharr
+    container_name: hubblarr
     restart: unless-stopped
     ports:
       - "8787:8787"
     environment:
-      DASHARR_SECURE_COOKIES: ${DASHARR_SECURE_COOKIES:-false}
-      DASHARR_APP_ORIGIN: ${DASHARR_APP_ORIGIN:-}
-      DASHARR_WEBHOOK_BASE_URL: ${DASHARR_WEBHOOK_BASE_URL:-}
-      DASHARR_SETUP_TOKEN: ${DASHARR_SETUP_TOKEN:-}
-      DASHARR_MASTER_KEY: ${DASHARR_MASTER_KEY:-}
-      DASHARR_VAPID_SUBJECT: ${DASHARR_VAPID_SUBJECT:-mailto:admin@dasharr.local}
+      HUBBLARR_SECURE_COOKIES: ${HUBBLARR_SECURE_COOKIES:-false}
+      HUBBLARR_APP_ORIGIN: ${HUBBLARR_APP_ORIGIN:-}
+      HUBBLARR_WEBHOOK_BASE_URL: ${HUBBLARR_WEBHOOK_BASE_URL:-}
+      HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN:-}
+      HUBBLARR_MASTER_KEY: ${HUBBLARR_MASTER_KEY:-}
+      HUBBLARR_VAPID_SUBJECT: ${HUBBLARR_VAPID_SUBJECT:-mailto:admin@hubblarr.local}
     volumes:
-      - dasharr-data:/data
+      - hubblarr-data:/data
 
 volumes:
-  dasharr-data:
+  hubblarr-data:

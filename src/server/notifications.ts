@@ -47,7 +47,7 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
   if (eventType.toLowerCase() === 'test') {
     return {
       title: `${serviceName} webhook connected`,
-      body: 'Dasharr received the test event.',
+      body: 'Hubblarr received the test event.',
       eventType,
       category
     };
@@ -103,7 +103,7 @@ export async function ingestServiceEvent(
         title: event.title,
         body: event.body,
         url,
-        tag: `dasharr-${service.id}`,
+        tag: `hubblarr-${service.id}`,
         badge: badge > 0 ? badge : undefined
       });
       pushed += result.sent;

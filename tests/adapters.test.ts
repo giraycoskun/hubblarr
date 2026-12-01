@@ -208,6 +208,49 @@ describe('Jellyfin adapter', () => {
   });
 });
 
+describe('Beszel adapter', () => {
+  it('reports systems, container health and resource attention', async () => {
+    const { adapter } = setup('beszel');
+    expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Systems up', value: '2/3' },
+      { label: 'Avg CPU', value: '59%' },
+      { label: 'Avg memory', value: '66%' },
+      { label: 'Containers', value: '4/5' }
+    ]);
+
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+
+    const attention = integration.sections.find((section) => section.title === 'Attention')!;
+    expect(attention.items.map((item) => item.title)).toEqual([
+      'backup-box is down',
+      'old-importer is unhealthy',
+      'gpu-rig is under load'
+    ]);
+
+    const systems = integration.sections.find((section) => section.title === 'Systems')!;
+    expect(systems.items).toHaveLength(3);
+    expect(systems.items.find((item) => item.title === 'media-server')).toMatchObject({
+      subtitle: 'media-server · linux · up 3d 4h',
+      meta: 'CPU 24% · RAM 61% · Disk 48% · Load 0.82',
+      tone: 'ok'
+    });
+    expect(systems.items.find((item) => item.title === 'gpu-rig')?.tone).toBe('warn');
+
+    const containers = integration.sections.find((section) => section.title === 'Busiest containers')!;
+    expect(containers.items).toHaveLength(5);
+    expect(containers.items[0]).toMatchObject({
+      title: 'jellyfin',
+      subtitle: 'media-server · Up 3 days',
+      meta: 'CPU 16.8% · 2.0 GB',
+      tone: 'ok'
+    });
+    expect(containers.items.find((item) => item.title === 'sonarr')?.meta).toContain('Update available');
+    expect(containers.items.find((item) => item.title === 'paused-test')?.tone).toBe('warn');
+  });
+});
+
 describe('Bazarr adapter', () => {
   it('reports wanted subtitles, providers and health', async () => {
     const { adapter } = setup('bazarr');

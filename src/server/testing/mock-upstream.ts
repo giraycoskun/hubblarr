@@ -239,6 +239,149 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     return headers['x-emby-token'] === API_KEY || String(headers.authorization ?? '').includes(API_KEY);
   }
 
+  function hasBeszelToken(headers: Record<string, unknown>): boolean {
+    const auth = String(headers.authorization ?? '');
+    return auth === API_KEY || auth === `Bearer ${API_KEY}`;
+  }
+
+  // ---- Beszel ----
+  app.get('/beszel/api/beszel/info', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { key: 'ssh-ed25519 mock-beszel-key', v: '0.21.2' };
+  });
+
+  app.get('/beszel/api/collections/systems/records', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      page: 1,
+      perPage: 200,
+      totalItems: 3,
+      totalPages: 1,
+      items: [
+        {
+          id: 'sys-backup',
+          name: 'backup-box',
+          host: '192.168.1.11',
+          status: 'down',
+          info: { h: 'backup-box', o: 'linux', v: '0.21.2' },
+          updated: new Date().toISOString()
+        },
+        {
+          id: 'sys-gpu',
+          name: 'gpu-rig',
+          host: '192.168.1.12',
+          status: 'up',
+          info: {
+            h: 'gpu-rig',
+            o: 'linux',
+            cpu: 93,
+            mp: 71,
+            dp: 88,
+            u: 2 * 86_400 + 5 * 3_600 + 1_200,
+            la: [2.1, 1.9, 1.7],
+            v: '0.21.1',
+            dt: 72
+          },
+          updated: new Date().toISOString()
+        },
+        {
+          id: 'sys-media',
+          name: 'media-server',
+          host: '192.168.1.10',
+          status: 'up',
+          info: {
+            h: 'media-server',
+            o: 'linux',
+            cpu: 24,
+            mp: 61,
+            dp: 48,
+            u: 3 * 86_400 + 4 * 3_600 + 300,
+            la: [0.82, 0.65, 0.5],
+            v: '0.21.2'
+          },
+          updated: new Date().toISOString()
+        }
+      ]
+    };
+  });
+
+  app.get('/beszel/api/collections/containers/records', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      page: 1,
+      perPage: 500,
+      totalItems: 5,
+      totalPages: 1,
+      items: [
+        {
+          id: 'ctr-jellyfin',
+          system: 'sys-media',
+          name: 'jellyfin',
+          image: 'jellyfin/jellyfin:latest',
+          status: 'Up 3 days',
+          health: 2,
+          cpu: 16.8,
+          memory: 2_147_483_648,
+          net: 1_200_000,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-qbit',
+          system: 'sys-media',
+          name: 'qbittorrent',
+          image: 'linuxserver/qbittorrent:latest',
+          status: 'Up 12 days',
+          health: 0,
+          cpu: 9.3,
+          memory: 734_003_200,
+          net: 8_400_000,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-sonarr',
+          system: 'sys-media',
+          name: 'sonarr',
+          image: 'linuxserver/sonarr:latest',
+          status: 'Up 3 days',
+          health: 2,
+          cpu: 4.2,
+          memory: 536_870_912,
+          net: 320_000,
+          updatable: true,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-importer',
+          system: 'sys-media',
+          name: 'old-importer',
+          image: 'ghcr.io/example/importer:1.4',
+          status: 'Up 5 minutes (unhealthy)',
+          health: 3,
+          cpu: 0.4,
+          memory: 104_857_600,
+          net: 0,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-paused',
+          system: 'sys-media',
+          name: 'paused-test',
+          image: 'alpine:3.20',
+          status: 'Exited (0) 2 days ago',
+          health: 0,
+          cpu: 0,
+          memory: 0,
+          net: 0,
+          updatable: false,
+          updated: Date.now()
+        }
+      ]
+    };
+  });
+
   // ---- Jellyfin ----
   app.get('/jellyfin/System/Info', async (request, reply) => {
     if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });

@@ -5,7 +5,7 @@ import { HttpError } from './errors';
 import type { PublicUser } from '../shared/types';
 import { type Store, toPublicUser, type UserRow } from './store';
 
-export const SESSION_COOKIE = 'dasharr_session';
+export const SESSION_COOKIE = 'hubblarr_session';
 const SETUP_TOKEN_KEY = 'setup_token_hash';
 const SETUP_TOKEN_EXPIRES_KEY = 'setup_token_expires_at';
 const SETUP_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -45,7 +45,7 @@ export class AuthService {
     password: string;
   }): Promise<{ user: PublicUser; sessionToken: string }> {
     if (this.store.countUsers() > 0) {
-      throw new HttpError(409, 'setup_complete', 'Dasharr is already set up');
+      throw new HttpError(409, 'setup_complete', 'Hubblarr is already set up');
     }
     if (!this.validSetupToken(input.token)) {
       throw new HttpError(403, 'invalid_setup_token', 'That setup token is not valid or has expired');

@@ -51,7 +51,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   try {
     response = await fetch(path, init);
   } catch {
-    throw new ApiError('Could not reach Dasharr. Check your connection.', 0, 'network');
+    throw new ApiError('Could not reach Hubblarr. Check your connection.', 0, 'network');
   }
   const text = await response.text();
   let payload: unknown = null;
@@ -65,7 +65,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
     if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/setup')) {
-      window.dispatchEvent(new CustomEvent('dasharr:unauthorized'));
+      window.dispatchEvent(new CustomEvent('hubblarr:unauthorized'));
     }
     throw new ApiError(
       error?.message ?? `Request failed (${response.status})`,

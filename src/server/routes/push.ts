@@ -79,10 +79,10 @@ export function registerPushRoutes(app: FastifyInstance, context: AppContext): v
       throw new HttpError(400, 'no_subscription', 'Enable notifications on this device first');
     }
     const result = await context.push.sendToUser(request.user!.id, {
-      title: 'Dasharr test',
+      title: 'Hubblarr test',
       body: 'Push notifications are working.',
       url: '/',
-      tag: 'dasharr-test'
+      tag: 'hubblarr-test'
     });
     if (result.sent === 0) {
       throw new HttpError(502, 'push_failed', 'The push service rejected the notification. Re-enable notifications and try again.');

@@ -8,9 +8,10 @@ RUN npm run build
 FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
-    DASHARR_DATA_DIR=/data \
-    DASHARR_PORT=8787
+    HUBBLARR_DATA_DIR=/data \
+    HUBBLARR_PORT=8787
 COPY package.json package-lock.json ./
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 RUN mkdir -p /data && chown -R node:node /app /data

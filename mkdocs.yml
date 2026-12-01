@@ -1,0 +1,69 @@
+site_name: Hubblarr
+site_description: Self-hosted PWA for managing an iPhone-first media stack.
+site_author: Giray Coşkun
+site_url: !ENV [MKDOCS_SITE_URL, "https://giraycoskun.github.io/hubblarr/"]
+repo_url: https://github.com/giraycoskun/dasharr
+repo_name: Hubblarr
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Giray Coşkun. Source-available under the PolyForm Strict License; no warranty.
+strict: true
+
+theme:
+  name: material
+  language: en
+  font: false
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  palette:
+    - scheme: slate
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: teal
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Why Hubblarr: why-hubblarr.md
+  - Security: security.md
+  - User stories: features-user-stories.md
+  - Technical plan: technical-plan.md
+  - Licensing: licensing.md
+  - Third-party notices: third-party-notices.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+plugins:
+  - search
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/giraycoskun/dasharr

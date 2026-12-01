@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       let payload: PushPayload = {
-        title: 'Dasharr',
+        title: 'Hubblarr',
         body: 'You have a new update from your media stack.',
         url: '/'
       };
@@ -49,7 +49,7 @@ self.addEventListener('push', (event) => {
       if (payload.badge && registration.setAppBadge) {
         await registration.setAppBadge(payload.badge).catch(() => undefined);
       }
-      await self.registration.showNotification(payload.title ?? 'Dasharr', {
+      await self.registration.showNotification(payload.title ?? 'Hubblarr', {
         body: payload.body,
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-192.png',

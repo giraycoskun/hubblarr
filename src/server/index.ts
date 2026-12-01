@@ -9,7 +9,7 @@ const { app, context } = await buildApp(config, db);
 const setupToken = context.auth.ensureSetupToken();
 if (setupToken) {
   app.log.warn('---------------------------------------------------------------');
-  app.log.warn('Dasharr first-run setup token (valid for 24 hours):');
+  app.log.warn('Hubblarr first-run setup token (valid for 24 hours):');
   app.log.warn(setupToken);
   app.log.warn('Open the app and enter this token to create the owner account.');
   app.log.warn('---------------------------------------------------------------');
