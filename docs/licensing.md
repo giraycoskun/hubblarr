@@ -16,7 +16,7 @@ In plain language:
 - You may **not** redistribute the software or publish modified versions under this license.
 - The software comes **as is, without warranty**, and the licensor is not liable for damages.
 
-The controlling terms are in the [LICENSE](https://github.com/giraycoskun/dasharr/blob/main/LICENSE) file. If you need commercial use, redistribution, or the right to publish modifications, request a separate written license from the copyright holder.
+The controlling terms are in the [LICENSE](https://github.com/giraycoskun/hubblarr/blob/main/LICENSE) file. If you need commercial use, redistribution, or the right to publish modifications, request a separate written license from the copyright holder.
 
 This page is a plain-language summary, not legal advice.
 
@@ -61,7 +61,7 @@ The full development tree additionally contains BSD-2-Clause, 0BSD, CC0/MIT dual
 
 `caniuse-lite` is build tooling for browser compatibility data, not a runtime dependency. Attribution is included in the notices.
 
-See [Third-party notices](third-party-notices.md) for the dependency inventory and special notices. The canonical file is also at the repository root: [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/dasharr/blob/main/THIRD_PARTY_NOTICES.md).
+See [Third-party notices](third-party-notices.md) for the dependency inventory and special notices. The canonical file is also at the repository root: [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/hubblarr/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## What this means for contributors
 

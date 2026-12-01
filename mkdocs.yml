@@ -2,7 +2,7 @@ site_name: Hubblarr
 site_description: Self-hosted PWA for managing an iPhone-first media stack.
 site_author: Giray Coşkun
 site_url: !ENV [MKDOCS_SITE_URL, "https://giraycoskun.github.io/hubblarr/"]
-repo_url: https://github.com/giraycoskun/dasharr
+repo_url: https://github.com/giraycoskun/hubblarr
 repo_name: Hubblarr
 edit_uri: edit/main/docs/
 copyright: Copyright &copy; 2026 Giray Coşkun. Source-available under the PolyForm Strict License; no warranty.
@@ -66,4 +66,4 @@ extra:
   generator: false
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/giraycoskun/dasharr
+      link: https://github.com/giraycoskun/hubblarr

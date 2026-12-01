@@ -29,4 +29,4 @@ Hubblarr is built with the following production dependencies and their transitiv
 | MPL-2.0 | 1 |
 | **Total** | **104** |
 
-No GPL, AGPL or LGPL packages were found. The complete package-by-package inventory is maintained in [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/dasharr/blob/main/THIRD_PARTY_NOTICES.md) at the repository root.
+No GPL, AGPL or LGPL packages were found. The complete package-by-package inventory is maintained in [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/hubblarr/blob/main/THIRD_PARTY_NOTICES.md) at the repository root.
