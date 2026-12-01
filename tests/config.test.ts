@@ -24,10 +24,12 @@ describe('configuration rename compatibility', () => {
     const config = loadConfig({
       HUBBLARR_DATA_DIR: dir,
       HUBBLARR_MASTER_KEY: key,
-      HUBBLARR_SECURE_COOKIES: 'false'
+      HUBBLARR_SECURE_COOKIES: 'false',
+      HUBBLARR_DOCS_DIR: join(dir, 'docs')
     });
     expect(config.dataDir).toBe(dir);
     expect(config.databasePath).toBe(join(dir, 'hubblarr.db'));
+    expect(config.docsDir).toBe(join(dir, 'docs'));
     expect(config.masterKey.toString('base64')).toBe(key);
     expect(config.secureCookies).toBe(false);
   });

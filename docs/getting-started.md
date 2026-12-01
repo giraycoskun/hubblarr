@@ -52,6 +52,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL reachable by Sonarr/Radarr for webhooks. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
+| `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`; the Docker image fills this automatically. |
 
 The gateway currently recognises `DASHARR_*` variables and a legacy `dasharr.db` when the new names are absent, so an existing 0.0.1 deployment keeps its data. New deployments should use the `HUBBLARR_*` names.
 
@@ -66,6 +67,8 @@ docker compose up --build
 ```
 
 The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` for a local HTTP trial. Set it to `true` when serving Hubblarr over HTTPS. The `/data` volume holds SQLite and the master key.
+
+The Docker image builds the Material docs and serves them from the same gateway at `/docs`.
 
 ## Install on iPhone
 
@@ -91,9 +94,11 @@ The test suite drives the real HTTP adapters against an in-process mock upstream
 
 ## Documentation site
 
+The Docker image builds the docs and the gateway serves them at `/docs`. For a local `npm start`, build them into the served directory first:
+
 ```bash
+uvx --from mkdocs-material mkdocs build --strict --site-dir dist/docs
 uvx --from mkdocs-material mkdocs serve
-uvx --from mkdocs-material mkdocs build --strict
 ```
 
-GitHub Actions deploys the site from `main` using GitHub Pages. Enable **Settings → Pages → Build and deployment → GitHub Actions** once in the repository. The published URL follows the repository name: `https://<owner>.github.io/<repo>/`.
+GitHub Actions also deploys the site from `main` using GitHub Pages. Enable **Settings → Pages → Build and deployment → GitHub Actions** once in the repository. The published URL follows the repository name: `https://<owner>.github.io/<repo>/`.

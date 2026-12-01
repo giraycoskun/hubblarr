@@ -14,6 +14,7 @@ export interface Config {
   secureCookies: boolean;
   serveStatic: boolean;
   staticDir: string;
+  docsDir: string;
   sessionTtlDays: number;
   isProduction: boolean;
   logLevel: string;
@@ -54,6 +55,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const isProduction = env.NODE_ENV === 'production';
   const staticDir = resolve(envValue(env, 'STATIC_DIR') ?? './dist/web');
+  const docsDir = resolve(envValue(env, 'DOCS_DIR') ?? './dist/docs');
   const secureCookiesValue = envValue(env, 'SECURE_COOKIES');
   const secureCookies = secureCookiesValue ? secureCookiesValue === 'true' : isProduction;
   const serveStaticValue = envValue(env, 'SERVE_STATIC');
@@ -69,6 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secureCookies,
     serveStatic: serveStaticValue ? serveStaticValue === 'true' : existsSync(staticDir),
     staticDir,
+    docsDir,
     sessionTtlDays: Number(envValue(env, 'SESSION_DAYS') ?? 30),
     isProduction,
     logLevel: envValue(env, 'LOG_LEVEL') ?? (isProduction ? 'info' : 'debug')

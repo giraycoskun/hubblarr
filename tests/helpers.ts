@@ -30,6 +30,7 @@ export async function createTestApp(): Promise<TestApp> {
     secureCookies: false,
     serveStatic: false,
     staticDir: join(dataDir, 'web'),
+    docsDir: join(dataDir, 'docs'),
     sessionTtlDays: 30,
     isProduction: false,
     logLevel: 'silent'

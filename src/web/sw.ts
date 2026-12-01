@@ -20,7 +20,7 @@ cleanupOutdatedCaches();
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/docs(?:\/|$)/]
   })
 );
 registerRoute(({ url }) => url.pathname.startsWith('/api/'), new NetworkOnly());

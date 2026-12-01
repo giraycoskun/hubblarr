@@ -2,7 +2,7 @@
 
 An iPhone-first progressive web app for managing a self-hosted media stack. Hubblarr is a lightweight, self-hosted gateway plus an installable PWA: no hosted control plane, no vendor account, and no native app required.
 
-**Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs and deployed to GitHub Pages from `main`.
+**Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs, served by the gateway at `/docs`, and deployed to GitHub Pages from `main`.
 
 **Status:** MVP implemented in this repository. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md).
 
@@ -85,6 +85,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL that upstream services use to reach Hubblarr webhooks, e.g. an internal LAN address when the public UI is behind SSO. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. Use a real `mailto:` or HTTPS URL. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
+| `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`. The Docker image fills this automatically. |
 
 **Back up the database and the master key separately.** If the master key is lost, upstream credentials must be entered again; they cannot be recovered from the database or the browser.
 
@@ -99,6 +100,8 @@ docker compose up --build
 ```
 
 The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` so a local HTTP trial works. Set it to `true` when you access Hubblarr through HTTPS. The `/data` volume holds SQLite and the master key.
+
+The image builds the Material docs in a separate stage and serves them from the same gateway at `/docs`.
 
 ## Using it on iPhone
 
@@ -126,14 +129,14 @@ GitHub Actions runs the same test, typecheck, build and production-dependency au
 
 ## Documentation
 
-The GitHub Pages site lives in `docs/` and uses Material for MkDocs:
+The GitHub Pages site lives in `docs/` and uses Material for MkDocs. The Docker image builds it and the gateway serves it at `/docs`. For a local `npm start`, build the docs into the served directory first:
 
 ```bash
+uvx --from mkdocs-material mkdocs build --strict --site-dir dist/docs
 uvx --from mkdocs-material mkdocs serve
-uvx --from mkdocs-material mkdocs build --strict
 ```
 
-`.github/workflows/pages.yml` deploys it on pushes to `main`. Enable **Settings → Pages → Build and deployment → GitHub Actions** in the repository once. The published URL follows the repository name: `https://<owner>.github.io/<repo>/`.
+`.github/workflows/pages.yml` deploys the same site to GitHub Pages on pushes to `main`. Enable **Settings → Pages → Build and deployment → GitHub Actions** in the repository once. The published URL follows the repository name: `https://<owner>.github.io/<repo>/`.
 
 ## Security notes
 

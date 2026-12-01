@@ -51,6 +51,8 @@ Remaining Helmarr integrations and the PWA parity exceptions are tracked in [Fea
 
 ## Install the docs locally
 
+The Docker image builds the docs and serves them at `/docs` on the same origin. To run the source site locally:
+
 ```bash
 uvx --from mkdocs-material mkdocs serve
 ```
