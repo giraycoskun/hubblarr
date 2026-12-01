@@ -2,49 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
-import type { LibraryItem, ServiceSummary } from '../../shared/types';
+import type { ServiceSummary } from '../../shared/types';
 import { formatBytes } from '../../shared/format';
 import { api } from '../api';
 import { useDebounced } from '../hooks';
 import { errorText } from '../lib';
 import { AddMediaSheet } from '../components/AddMediaSheet';
+import { MediaCard } from '../components/MediaCard';
 import {
   Button,
   EmptyState,
   ErrorBanner,
   PageHeader,
-  Poster,
   Segmented,
   Skeleton
 } from '../components/ui';
 
 type Filter = 'all' | 'series' | 'movie';
-
-function MediaCard({ item }: { item: LibraryItem }) {
-  const missing = item.stats.missing ?? 0;
-  return (
-    <Link to={`/library/${item.serviceId}/${item.upstreamId}`} className="media-card">
-      <div className="media-poster-wrap">
-        <Poster src={item.poster} title={item.title} />
-        <span className="media-service">{item.serviceName}</span>
-        {missing > 0 ? (
-          <span className="media-badge badge badge-warn">{missing} missing</span>
-        ) : item.hasFile ? (
-          <span className="media-badge badge badge-ok">On disk</span>
-        ) : null}
-      </div>
-      <h3>{item.title}</h3>
-      <p className="media-meta">
-        {item.year ?? '—'}
-        {item.kind === 'series'
-          ? ` · ${item.stats.have ?? 0}/${item.stats.total ?? 0} eps`
-          : item.quality
-            ? ` · ${item.quality}`
-            : ''}
-      </p>
-    </Link>
-  );
-}
 
 export function LibraryPage() {
   const [params] = useSearchParams();
@@ -98,11 +72,14 @@ export function LibraryPage() {
         title="Library"
         subtitle={total > 0 ? `${total.toLocaleString()} titles across your services` : 'Browse everything you manage'}
         action={
-          arrServices.length > 0 ? (
-            <Button variant="primary" size="sm" icon={<Plus size={17} />} onClick={() => setAddOpen(true)}>
-              Add
-            </Button>
-          ) : undefined
+          <div className="header-actions">
+            <Link to="/missing" className="text-link">Missing</Link>
+            {arrServices.length > 0 ? (
+              <Button variant="primary" size="sm" icon={<Plus size={17} />} onClick={() => setAddOpen(true)}>
+                Add
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

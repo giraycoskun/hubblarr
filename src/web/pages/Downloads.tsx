@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
-import type { DownloadSummary, QueueItem, QueueStatus } from '../../shared/types';
+import { QUEUE_STATUSES, type DownloadSummary, type QueueItem, type QueueStatus } from '../../shared/types';
 import { formatBps, formatBytes, formatEta } from '../../shared/format';
 import { api } from '../api';
 import { errorText } from '../lib';
@@ -57,10 +57,26 @@ function ClientCard({
           <strong>{formatBps(client.uploadBps)}</strong>
         </div>
       </div>
-      <p className="client-counts">
-        {client.active} active · {client.queued} queued · {client.paused} paused
-        {client.freeBytes !== undefined ? ` · ${formatBytes(client.freeBytes)} free` : ''}
-      </p>
+      {client.serviceType === 'qbittorrent' ? (
+        <div className="client-status-counts" aria-label={`${client.serviceName} torrents by status`}>
+          {QUEUE_STATUSES.map((status) => {
+            const count = client.statusCounts?.[status] ?? 0;
+            return (
+              <span key={status} className={`status-count queue-${status} ${count === 0 ? 'status-count-zero' : ''}`}>
+                <strong>{count}</strong>
+                {STATUS_LABEL[status]}
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="client-counts">
+          {client.active} active · {client.queued} queued · {client.paused} paused
+        </p>
+      )}
+      {client.freeBytes !== undefined ? (
+        <p className="client-counts">{formatBytes(client.freeBytes)} free</p>
+      ) : null}
       <div className="client-actions">
         <Button size="sm" variant="ghost" icon={<Pause size={15} />} loading={busy} onClick={onPause}>
           Pause

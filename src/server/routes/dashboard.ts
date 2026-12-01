@@ -69,9 +69,10 @@ export function registerDashboardRoutes(app: FastifyInstance, context: AppContex
         cards.push(result.value.card);
         if (result.value.library) {
           for (const item of result.value.library) {
-            libraryTotal += item.stats.total ?? 0;
-            libraryHave += item.stats.have ?? 0;
-            libraryMissing += item.stats.missing ?? 0;
+            const health = item.trackedStats ?? item.stats;
+            libraryTotal += health.total ?? 0;
+            libraryHave += health.have ?? 0;
+            libraryMissing += health.missing ?? 0;
           }
         }
         if (result.value.download) downloads.push(result.value.download);

@@ -7,6 +7,7 @@ import {
   Download,
   KeyRound,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Smartphone,
@@ -213,7 +214,7 @@ export function SettingsPage() {
                         <RefreshCw size={16} className={check?.isFetching ? 'spin' : ''} />
                       </IconButton>
                       <Link to={`/settings/services/${service.id}`} className="icon-btn" aria-label={`Edit ${service.name}`}>
-                        <ChevronRight size={19} />
+                        <Pencil size={17} />
                       </Link>
                       <IconButton
                         label={`Delete ${service.name}`}

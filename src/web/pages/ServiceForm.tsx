@@ -33,7 +33,7 @@ export function ServiceForm() {
   });
 
   const [type, setType] = useState<ServiceType>('sonarr');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(SERVICE_META.sonarr.label);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [username, setUsername] = useState('');
@@ -73,19 +73,23 @@ export function ServiceForm() {
     return Object.fromEntries(entries) as Record<string, string>;
   };
 
+  const formInput = (): ServiceInput => {
+    const headers = parseHeaders();
+    return {
+      name: name.trim(),
+      type,
+      baseUrl: baseUrl.trim(),
+      enabled,
+      ...(username.trim() ? { username: username.trim() } : {}),
+      ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      ...(password ? { password } : {}),
+      ...(headers ? { headers } : {})
+    };
+  };
+
   const save = useMutation({
     mutationFn: async () => {
-      const headers = parseHeaders();
-      const input: ServiceInput = {
-        name: name.trim(),
-        type,
-        baseUrl: baseUrl.trim(),
-        enabled,
-        ...(username.trim() ? { username: username.trim() } : {}),
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-        ...(password ? { password } : {}),
-        ...(headers ? { headers } : {})
-      };
+      const input = formInput();
       if (editing) return api.updateService(id!, input);
       return api.createService(input);
     },
@@ -114,10 +118,13 @@ export function ServiceForm() {
   });
 
   const test = useMutation({
-    mutationFn: () => api.testService(id!),
+    mutationFn: () => api.testService(id!, formInput()),
     onSuccess: (result) => {
       setTestResult(result);
-      if (result.ok) toast.show(`Connected to ${result.appName ?? 'service'}`, 'success');
+      toast.show(
+        result.ok ? `Connected to ${result.appName ?? 'service'}` : result.message ?? 'Connection failed',
+        result.ok ? 'success' : 'error'
+      );
     },
     onError: (reason) => setError(errorText(reason))
   });
@@ -204,6 +211,7 @@ export function ServiceForm() {
                 aria-checked={type === option}
                 className={`type-card ${type === option ? 'type-card-active' : ''}`}
                 onClick={() => {
+                  if (!name.trim() || name === SERVICE_META[type].label) setName(SERVICE_META[option].label);
                   setType(option);
                   setApiKey('');
                   setUsername('');

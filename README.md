@@ -9,11 +9,11 @@ An iPhone-first progressive web app for managing a self-hosted media stack. Dash
 ## What works
 
 - **Connections:** add, edit, test and remove multiple Sonarr, Radarr, qBittorrent and SABnzbd instances. Credentials are encrypted at rest with AES-256-GCM.
-- **Dashboard:** library completeness, service health, live download speeds, queue counts and upcoming media.
-- **Library:** combined Sonarr/Radarr library, search, TV/movies filters, service filters, pagination and item details.
+- **Dashboard:** library completeness for monitored, released/aired media, service health, live download speeds, queue counts and upcoming media.
+- **Library:** combined Sonarr/Radarr library, search, TV/movies filters, service filters, pagination and item details, plus a missing-titles view for tracked media.
 - **Actions:** monitor series, seasons and movies; automatic searches; interactive release search and grab; remove with optional file deletion; add media with quality profile and root folder selection.
 - **Calendar:** recent and upcoming episodes and digital releases grouped by day, with Europe/Berlin-friendly date rendering.
-- **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files.
+- **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files; qBittorrent shows counts for every torrent status.
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
 - **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, and Sonarr/Radarr webhooks for grabs, imports and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.

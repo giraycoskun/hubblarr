@@ -1,6 +1,16 @@
 export type ServiceType = 'sonarr' | 'radarr' | 'qbittorrent' | 'sabnzbd';
 export type MediaKind = 'series' | 'movie';
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
+export const QUEUE_STATUSES: QueueStatus[] = [
+  'downloading',
+  'seeding',
+  'queued',
+  'paused',
+  'checking',
+  'error',
+  'completed',
+  'unknown'
+];
 export type ServiceStatus = 'ok' | 'error' | 'unknown';
 export type Role = 'owner' | 'member';
 export type NotificationCategory = 'library' | 'health' | 'test';
@@ -75,6 +85,7 @@ export interface LibraryItem {
   genres?: string[];
   runtime?: number;
   stats: LibraryStats;
+  trackedStats?: LibraryStats;
 }
 
 export interface LibrarySeason {
@@ -139,6 +150,7 @@ export interface DownloadSummary {
   active: number;
   paused: number;
   queued: number;
+  statusCounts: Record<QueueStatus, number>;
   freeBytes?: number;
   stats: OverviewStat[];
 }

@@ -125,6 +125,35 @@ describe('service configuration', () => {
     expect(list.json().some((service: { id: string }) => service.id === sabnzbd.id)).toBe(false);
   });
 
+  it('tests unsaved credentials without saving them', async () => {
+    const saved = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${sonarr.id}`,
+      payload: { apiKey: 'wrong-api-key' }
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const withSavedKey = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`
+    });
+    expect(withSavedKey.json()).toMatchObject({ ok: false });
+    expect(withSavedKey.json().message).toMatch(/Authentication failed/);
+
+    const withDraftKey = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`,
+      payload: { baseUrl: `${mock.url}/sonarr`, apiKey: 'test-api-key' }
+    });
+    expect(withDraftKey.json()).toMatchObject({ ok: true, appName: 'Sonarr' });
+
+    const stillSaved = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`
+    });
+    expect(stillSaved.json()).toMatchObject({ ok: false });
+  });
+
   it('returns a structured failure for an unreachable service', async () => {
     const dead = await createService(test.app, cookie, {
       name: 'Offline',
@@ -231,12 +260,16 @@ describe('notification inbox', () => {
 
 describe('dashboard, library and calendar', () => {
   it('aggregates real values across services', async () => {
+    const unreleased = mock.state.movies.find((movie) => movie.title === 'Sinners')!;
+    unreleased.monitored = true;
+    unreleased.status = 'announced';
+
     const dashboard = await authed(test.app, cookie, { method: 'GET', url: '/api/dashboard' });
     expect(dashboard.statusCode).toBe(200);
     const data = dashboard.json();
     expect(data.services).toHaveLength(4);
     expect(data.services.every((service: { health: { status: string } }) => service.health.status === 'ok')).toBe(true);
-    expect(data.library).toEqual({ total: 33, have: 29, missing: 4 });
+    expect(data.library).toEqual({ total: 20, have: 17, missing: 3 });
     expect(data.downloads).toHaveLength(2);
     expect(data.upcoming.length).toBeGreaterThanOrEqual(2);
 
@@ -253,6 +286,14 @@ describe('dashboard, library and calendar', () => {
     expect(search.json().items[0].title).toBe('Dune: Part Two');
     const paged = await authed(test.app, cookie, { method: 'GET', url: '/api/library?page=2&pageSize=2' });
     expect(paged.json().items).toHaveLength(2);
+
+    const missing = await authed(test.app, cookie, { method: 'GET', url: '/api/library?missing=true' });
+    expect(missing.statusCode).toBe(200);
+    expect(missing.json().total).toBe(1);
+    expect(missing.json().items[0]).toMatchObject({
+      title: 'Severance',
+      trackedStats: { total: 19, have: 16, missing: 3 }
+    });
   });
 
   it('returns item details and a sorted combined calendar', async () => {
@@ -391,6 +432,16 @@ describe('downloads', () => {
     expect(data.clients).toHaveLength(2);
     expect(data.items).toHaveLength(5);
     expect(data.errors).toEqual([]);
+    expect(data.clients.find((client: { serviceType: string }) => client.serviceType === 'qbittorrent').statusCounts).toMatchObject({
+      downloading: 1,
+      seeding: 1,
+      paused: 1,
+      queued: 0
+    });
+    expect(data.clients.find((client: { serviceType: string }) => client.serviceType === 'sabnzbd').statusCounts).toMatchObject({
+      downloading: 1,
+      queued: 1
+    });
 
     const pause = await authed(test.app, cookie, {
       method: 'POST',

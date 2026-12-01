@@ -6,7 +6,7 @@ import type { AppContext } from './context';
 import { HttpError } from './errors';
 import { createServiceAdapter } from './services/factory';
 import type { ServiceAdapter } from './adapters/types';
-import type { ServiceRecord } from './store';
+import type { ServiceRecord, ServiceSecrets } from './store';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -78,15 +78,23 @@ export function accessibleService(
   return service;
 }
 
-export function adapterFor(context: AppContext, service: ServiceRecord): ServiceAdapter {
-  return createServiceAdapter(context.store, service);
+export function adapterFor(
+  context: AppContext,
+  service: ServiceRecord,
+  secrets?: ServiceSecrets
+): ServiceAdapter {
+  return createServiceAdapter(context.store, service, secrets);
 }
 
 export function assertServiceEnabled(service: ServiceRecord): void {
   if (!service.enabled) throw new HttpError(400, 'service_disabled', `${service.name} is disabled`);
 }
 
-export async function healthFor(context: AppContext, service: ServiceRecord): Promise<{
+export async function healthFor(
+  context: AppContext,
+  service: ServiceRecord,
+  secrets?: ServiceSecrets
+): Promise<{
   status: 'ok' | 'error';
   appName?: string;
   version?: string;
@@ -94,7 +102,7 @@ export async function healthFor(context: AppContext, service: ServiceRecord): Pr
   message?: string;
   checkedAt: string;
 }> {
-  const adapter = adapterFor(context, service);
+  const adapter = adapterFor(context, service, secrets);
   const started = Date.now();
   try {
     const ping = await adapter.ping();

@@ -170,6 +170,16 @@ describe('qBittorrent adapter', () => {
     expect(summary.downloadBps).toBe(12_000_000);
     expect(summary.active).toBe(2);
     expect(summary.paused).toBe(1);
+    expect(summary.statusCounts).toMatchObject({
+      downloading: 1,
+      seeding: 1,
+      paused: 1,
+      queued: 0,
+      checking: 0,
+      error: 0,
+      completed: 0,
+      unknown: 0
+    });
     const queue = await adapter.queue!();
     expect(queue).toHaveLength(3);
     expect(queue[0]!.status).toBe('downloading');
@@ -198,6 +208,16 @@ describe('SABnzbd adapter', () => {
     const summary = await adapter.downloadSummary!();
     expect(summary.downloadBps).toBe(1_433_600);
     expect(summary.freeBytes).toBeCloseTo(820.5 * 1024 ** 3);
+    expect(summary.statusCounts).toMatchObject({
+      downloading: 1,
+      queued: 1,
+      seeding: 0,
+      paused: 0,
+      checking: 0,
+      error: 0,
+      completed: 0,
+      unknown: 0
+    });
     const queue = await adapter.queue!();
     expect(queue).toHaveLength(2);
     expect(queue[0]).toMatchObject({ name: 'The.Studio.S01E03.1080p.WEB-DL', status: 'downloading' });

@@ -12,7 +12,7 @@ import {
   requireOwner
 } from '../http';
 import { fetchUpstreamImage } from '../adapters/http';
-import type { ServiceRecord } from '../store';
+import type { ServiceRecord, ServiceSecrets } from '../store';
 import { ingestServiceEvent } from '../notifications';
 
 function withWebhook(request: FastifyRequest, context: AppContext, service: ServiceRecord) {
@@ -88,7 +88,41 @@ export function registerServiceRoutes(app: FastifyInstance, context: AppContext)
   app.post('/api/services/:id/test', auth, async (request) => {
     const { id } = request.params as { id: string };
     const service = accessibleService(context, request.user, id);
-    const health = await healthFor(context, service);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const hasDraft = Object.keys(body).length > 0;
+    if (hasDraft && request.user!.role !== 'owner') {
+      throw new HttpError(403, 'forbidden', 'Only the owner can test service changes');
+    }
+
+    let draft = service;
+    let secrets: ServiceSecrets | undefined;
+    if (hasDraft) {
+      const input = parse(updateServiceSchema, body);
+      let baseUrl = service.baseUrl;
+      if (input.baseUrl) {
+        try {
+          baseUrl = normalizeBaseUrl(input.baseUrl);
+        } catch (error) {
+          throw new HttpError(400, 'invalid_url', error instanceof Error ? error.message : 'Invalid server URL');
+        }
+      }
+      draft = {
+        ...service,
+        name: input.name ?? service.name,
+        baseUrl,
+        username: input.username !== undefined ? input.username : service.username,
+        enabled: input.enabled ?? service.enabled
+      };
+      const currentSecrets = context.store.getServiceSecrets(service.id);
+      secrets = {
+        ...currentSecrets,
+        ...(input.apiKey ? { apiKey: input.apiKey } : {}),
+        ...(input.password ? { password: input.password } : {}),
+        ...(input.headers ? { headers: input.headers } : {})
+      };
+    }
+
+    const health = await healthFor(context, draft, secrets);
     return {
       ok: health.status === 'ok',
       appName: health.appName,

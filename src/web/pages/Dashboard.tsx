@@ -115,9 +115,13 @@ export function Dashboard() {
               <span> / {data.library.total.toLocaleString()}</span>
             </p>
             <p className="hero-caption">
-              {data.library.missing > 0
-                ? `${data.library.missing.toLocaleString()} still missing`
-                : 'Everything wanted is on disk'}
+              {data.library.missing > 0 ? (
+                <Link to="/missing" className="hero-caption-link">
+                  {data.library.missing.toLocaleString()} still missing · View
+                </Link>
+              ) : (
+                'Everything wanted is on disk'
+              )}
             </p>
           </div>
           <div className="hero-ring" style={{ ['--ratio' as string]: `${Math.round(haveRatio * 360)}deg` }}>

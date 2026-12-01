@@ -2,10 +2,13 @@ import { arrAdapter } from '../adapters/arr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
 import { SabnzbdAdapter } from '../adapters/sabnzbd';
 import type { ServiceAdapter } from '../adapters/types';
-import type { ServiceRecord, Store } from '../store';
+import type { ServiceRecord, ServiceSecrets, Store } from '../store';
 
-export function createServiceAdapter(store: Store, service: ServiceRecord): ServiceAdapter {
-  const secrets = store.getServiceSecrets(service.id);
+export function createServiceAdapter(
+  store: Store,
+  service: ServiceRecord,
+  secrets: ServiceSecrets = store.getServiceSecrets(service.id)
+): ServiceAdapter {
   switch (service.type) {
     case 'sonarr':
     case 'radarr':

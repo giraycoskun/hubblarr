@@ -88,6 +88,7 @@ export interface LibraryQuery {
   q?: string;
   type?: 'all' | 'series' | 'movie';
   serviceId?: string;
+  missing?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -109,7 +110,8 @@ export const api = {
   updateService: (id: string, body: Partial<ServiceInput>) =>
     request<ServiceSummary>(`/api/services/${id}`, { method: 'PUT', body }),
   deleteService: (id: string) => request<{ ok: true }>(`/api/services/${id}`, { method: 'DELETE' }),
-  testService: (id: string) => request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST' }),
+  testService: (id: string, body?: Partial<ServiceInput>) =>
+    request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST', ...(body ? { body } : {}) }),
   testWebhook: (id: string) =>
     request<{ ok: true; created: number; sent: number }>(`/api/services/${id}/webhook/test`, { method: 'POST' }),
 
@@ -119,6 +121,7 @@ export const api = {
         q: params.q,
         type: params.type,
         serviceId: params.serviceId,
+        missing: params.missing ? 'true' : undefined,
         page: params.page,
         pageSize: params.pageSize
       })}`
