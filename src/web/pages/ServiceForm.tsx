@@ -17,7 +17,7 @@ import {
   Switch
 } from '../components/ui';
 
-const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd'];
+const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin'];
 
 export function ServiceForm() {
   const { id } = useParams();

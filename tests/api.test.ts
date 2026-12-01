@@ -168,6 +168,124 @@ describe('service configuration', () => {
   });
 });
 
+describe('integration showcases', () => {
+  it('exposes custom health metrics and sections for the three integrations', async () => {
+    const seerr = await createService(test.app, cookie, {
+      name: 'Seerr',
+      type: 'seerr',
+      baseUrl: `${mock.url}/seerr`,
+      apiKey: 'test-api-key'
+    });
+    const bazarr = await createService(test.app, cookie, {
+      name: 'Bazarr',
+      type: 'bazarr',
+      baseUrl: `${mock.url}/bazarr`,
+      apiKey: 'test-api-key'
+    });
+    const prowlarr = await createService(test.app, cookie, {
+      name: 'Prowlarr',
+      type: 'prowlarr',
+      baseUrl: `${mock.url}/prowlarr`,
+      apiKey: 'test-api-key'
+    });
+    const jellyfin = await createService(test.app, cookie, {
+      name: 'Jellyfin',
+      type: 'jellyfin',
+      baseUrl: `${mock.url}/jellyfin`,
+      apiKey: 'test-api-key'
+    });
+
+    const seerrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${seerr.id}/integration`
+    });
+    expect(seerrView.statusCode).toBe(200);
+    expect(seerrView.json().service).toMatchObject({ name: 'Seerr', type: 'seerr' });
+    expect(seerrView.json().health).toMatchObject({ status: 'ok', appName: 'Seerr' });
+    expect(seerrView.json().metrics).toEqual([
+      { label: 'Pending', value: '1' },
+      { label: 'Processing', value: '1' },
+      { label: 'Available', value: '2' },
+      { label: 'Requests', value: '6' }
+    ]);
+    expect(seerrView.json().sections[0].items[0]).toMatchObject({
+      title: 'Sinners',
+      tone: 'warn',
+      actions: [{ label: 'Approve', action: 'approve' }, { label: 'Decline', action: 'decline' }]
+    });
+
+    const approved = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/approve`
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(approved.json()).toEqual({ message: 'Request approved' });
+    const declined = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/decline`
+    });
+    expect(declined.json()).toEqual({ message: 'Request declined' });
+
+    const member = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'requests', displayName: 'Requests Member', password: 'another-good-password' }
+    });
+    const memberCookie = await login(test.app, 'requests', 'another-good-password');
+    const forbidden = await authed(test.app, memberCookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/approve`
+    });
+    expect(member.statusCode).toBe(200);
+    expect(forbidden.statusCode).toBe(403);
+
+    const bazarrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${bazarr.id}/integration`
+    });
+    expect(bazarrView.statusCode).toBe(200);
+    expect(bazarrView.json().metrics).toEqual([
+      { label: 'Missing movies', value: '3' },
+      { label: 'Missing episodes', value: '7' },
+      { label: 'Providers', value: '2' },
+      { label: 'Health issues', value: '1' }
+    ]);
+
+    const prowlarrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${prowlarr.id}/integration`
+    });
+    expect(prowlarrView.statusCode).toBe(200);
+    expect(prowlarrView.json().metrics).toEqual([
+      { label: 'Indexers', value: '3' },
+      { label: 'Enabled', value: '2' },
+      { label: 'Queries', value: '1,270' },
+      { label: 'Grabs', value: '36' }
+    ]);
+    expect(prowlarrView.json().sections.find((section: { title: string }) => section.title === 'Health').items).toHaveLength(2);
+
+    const jellyfinView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${jellyfin.id}/integration`
+    });
+    expect(jellyfinView.statusCode).toBe(200);
+    expect(jellyfinView.json().metrics).toEqual([
+      { label: 'Movies', value: '24' },
+      { label: 'Series', value: '8' },
+      { label: 'Episodes', value: '312' },
+      { label: 'Active streams', value: '2' }
+    ]);
+    expect(jellyfinView.json().sections.find((section: { title: string }) => section.title === 'Active sessions').items).toHaveLength(2);
+
+    const unsupported = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/integration`
+    });
+    expect(unsupported.statusCode).toBe(400);
+    expect(unsupported.json().error.code).toBe('not_integration_service');
+  });
+});
+
 describe('notification inbox', () => {
   it('stores events, tracks unread state and honors category preferences', async () => {
     const testEvent = await authed(test.app, cookie, {
@@ -269,7 +387,13 @@ describe('dashboard, library and calendar', () => {
     const data = dashboard.json();
     expect(data.services).toHaveLength(4);
     expect(data.services.every((service: { health: { status: string } }) => service.health.status === 'ok')).toBe(true);
-    expect(data.library).toEqual({ total: 20, have: 17, missing: 3 });
+    expect(data.library).toEqual({
+      total: 20,
+      have: 17,
+      missing: 3,
+      movies: { total: 1, have: 1, missing: 0 },
+      episodes: { total: 19, have: 16, missing: 3 }
+    });
     expect(data.downloads).toHaveLength(2);
     expect(data.upcoming.length).toBeGreaterThanOrEqual(2);
 

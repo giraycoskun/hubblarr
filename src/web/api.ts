@@ -4,6 +4,7 @@ import type {
   AuthStatus,
   CalendarResponse,
   DashboardData,
+  IntegrationData,
   DownloadsData,
   LibraryItemDetail,
   LibraryResponse,
@@ -115,6 +116,11 @@ export const api = {
   testWebhook: (id: string) =>
     request<{ ok: true; created: number; sent: number }>(`/api/services/${id}/webhook/test`, { method: 'POST' }),
 
+  integration: (id: string) => request<IntegrationData>(`/api/services/${id}/integration`),
+  integrationRequestAction: (serviceId: string, requestId: string, action: 'approve' | 'decline') =>
+    request<{ message: string }>(`/api/services/${serviceId}/integration/requests/${requestId}/${action}`, {
+      method: 'POST'
+    }),
   library: (params: LibraryQuery = {}) =>
     request<LibraryResponse>(
       `/api/library${query({

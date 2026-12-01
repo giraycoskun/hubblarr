@@ -17,6 +17,7 @@ import { ServiceForm } from './pages/ServiceForm';
 import { MembersPage } from './pages/Members';
 import { NotificationsPage } from './pages/Notifications';
 import { MissingPage } from './pages/Missing';
+import { IntegrationPage } from './pages/Integration';
 import { InboxPage } from './pages/Inbox';
 import { Compass } from 'lucide-react';
 
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="library" element={<LibraryPage />} />
         <Route path="library/:serviceId/:itemId" element={<MediaDetail />} />
         <Route path="missing" element={<MissingPage />} />
+        <Route path="integration/:id" element={<IntegrationPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="downloads" element={<DownloadsPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -162,6 +162,104 @@ describe('Radarr adapter', () => {
   });
 });
 
+describe('Seerr adapter', () => {
+  it('reports request metrics and recent request showcase', async () => {
+    const { adapter } = setup('seerr');
+    expect(await adapter.ping()).toEqual({ appName: 'Seerr', version: '3.5.0' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Pending', value: '1' },
+      { label: 'Processing', value: '1' },
+      { label: 'Available', value: '2' },
+      { label: 'Requests', value: '6' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+    const requests = integration.sections.find((section) => section.title === 'Recent requests')!;
+    expect(requests.items).toHaveLength(3);
+    expect(requests.items[0]).toMatchObject({ title: 'Sinners', subtitle: 'Demo Owner · Pending', tone: 'warn' });
+    const server = integration.sections.find((section) => section.title === 'Server')!;
+    expect(server.items[0]).toMatchObject({ title: 'Seerr request service', subtitle: 'Version 3.5.0', tone: 'ok' });
+    expect(requests.items[0]!.actions?.map((action) => action.action)).toEqual(['approve', 'decline']);
+    expect(await adapter.requestAction!(101, 'approve')).toEqual({ message: 'Request approved' });
+    expect(await adapter.requestAction!(101, 'decline')).toEqual({ message: 'Request declined' });
+  });
+});
+
+describe('Jellyfin adapter', () => {
+  it('reports library counts, active sessions and server health', async () => {
+    const { adapter } = setup('jellyfin');
+    expect(await adapter.ping()).toEqual({ appName: 'Jellyfin', version: '10.10.7' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Movies', value: '24' },
+      { label: 'Series', value: '8' },
+      { label: 'Episodes', value: '312' },
+      { label: 'Active streams', value: '2' }
+    ]);
+    const integration = await adapter.integration!();
+    const sessions = integration.sections.find((section) => section.title === 'Active sessions')!;
+    expect(sessions.items).toHaveLength(2);
+    expect(sessions.items[0]).toMatchObject({ title: 'Dune: Part Two', tone: 'info' });
+    expect(sessions.items[1]).toMatchObject({ title: 'Severance', tone: 'warn' });
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Demo Jellyfin',
+      subtitle: '10.10.7 · Linux',
+      tone: 'ok'
+    });
+  });
+});
+
+describe('Bazarr adapter', () => {
+  it('reports wanted subtitles, providers and health', async () => {
+    const { adapter } = setup('bazarr');
+    expect(await adapter.ping()).toEqual({ appName: 'Bazarr', version: '1.5.1' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Missing movies', value: '3' },
+      { label: 'Missing episodes', value: '7' },
+      { label: 'Providers', value: '2' },
+      { label: 'Health issues', value: '1' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.sections.find((section) => section.title === 'Wanted movies')!.items[0]).toMatchObject({
+      title: 'Sinners',
+      subtitle: 'English, German',
+      tone: 'warn'
+    });
+    expect(integration.sections.find((section) => section.title === 'Wanted episodes')!.items[0]).toMatchObject({
+      title: 'Severance · 2x05',
+      tone: 'warn'
+    });
+    expect(integration.sections.find((section) => section.title === 'Health')!.items[0]).toMatchObject({
+      title: '/mnt/media/movies',
+      subtitle: 'Folder is not accessible',
+      tone: 'error'
+    });
+  });
+});
+
+describe('Prowlarr adapter', () => {
+  it('reports indexer health and usage metrics', async () => {
+    const { adapter } = setup('prowlarr');
+    expect(await adapter.ping()).toEqual({ appName: 'Prowlarr', version: '1.28.0.4824' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Indexers', value: '3' },
+      { label: 'Enabled', value: '2' },
+      { label: 'Queries', value: '1,270' },
+      { label: 'Grabs', value: '36' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.sections.find((section) => section.title === 'Indexers')!.items[1]).toMatchObject({
+      title: '1337x',
+      subtitle: 'torrent · Enabled',
+      tone: 'ok'
+    });
+    expect(integration.sections.find((section) => section.title === 'Health')!.items[1]).toMatchObject({
+      title: 'TorrentLeech',
+      subtitle: 'Indexer authentication failed',
+      tone: 'error'
+    });
+  });
+});
+
 describe('qBittorrent adapter', () => {
   it('logs in, reports transfer stats and controls torrents', async () => {
     const { adapter } = setup('qbittorrent');

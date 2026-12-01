@@ -58,6 +58,30 @@ if (context.store.listServices().length === 0) {
     baseUrl: `${mock.url}/sab`,
     apiKey: 'test-api-key'
   });
+  context.store.createService({
+    name: 'Seerr',
+    type: 'seerr',
+    baseUrl: `${mock.url}/seerr`,
+    apiKey: 'test-api-key'
+  });
+  context.store.createService({
+    name: 'Bazarr',
+    type: 'bazarr',
+    baseUrl: `${mock.url}/bazarr`,
+    apiKey: 'test-api-key'
+  });
+  context.store.createService({
+    name: 'Prowlarr',
+    type: 'prowlarr',
+    baseUrl: `${mock.url}/prowlarr`,
+    apiKey: 'test-api-key'
+  });
+  context.store.createService({
+    name: 'Jellyfin',
+    type: 'jellyfin',
+    baseUrl: `${mock.url}/jellyfin`,
+    apiKey: 'test-api-key'
+  });
 }
 
 const shutdown = async () => {

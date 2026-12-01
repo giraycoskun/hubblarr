@@ -1,5 +1,9 @@
 import { arrAdapter } from '../adapters/arr';
+import { BazarrAdapter } from '../adapters/bazarr';
+import { JellyfinAdapter } from '../adapters/jellyfin';
+import { ProwlarrAdapter } from '../adapters/prowlarr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
+import { SeerrAdapter } from '../adapters/seerr';
 import { SabnzbdAdapter } from '../adapters/sabnzbd';
 import type { ServiceAdapter } from '../adapters/types';
 import type { ServiceRecord, ServiceSecrets, Store } from '../store';
@@ -17,6 +21,14 @@ export function createServiceAdapter(
       return new QbittorrentAdapter(service, secrets);
     case 'sabnzbd':
       return new SabnzbdAdapter(service, secrets);
+    case 'seerr':
+      return new SeerrAdapter(service, secrets);
+    case 'bazarr':
+      return new BazarrAdapter(service, secrets);
+    case 'prowlarr':
+      return new ProwlarrAdapter(service, secrets);
+    case 'jellyfin':
+      return new JellyfinAdapter(service, secrets);
     default:
       throw new Error(`Unsupported service type: ${service.type}`);
   }

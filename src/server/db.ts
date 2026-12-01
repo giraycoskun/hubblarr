@@ -100,6 +100,42 @@ const MIGRATIONS: string[] = [
     push INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (user_id, category)
   );
+  `,
+  `
+  CREATE TABLE services_new (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr')),
+    base_url TEXT NOT NULL,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  INSERT INTO services_new (id, name, type, base_url, config_json, enabled, created_at, updated_at)
+  SELECT id, name, type, base_url, config_json, enabled, created_at, updated_at FROM services;
+
+  DROP TABLE services;
+  ALTER TABLE services_new RENAME TO services;
+  `,
+  `
+  CREATE TABLE services_new (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin')),
+    base_url TEXT NOT NULL,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  INSERT INTO services_new (id, name, type, base_url, config_json, enabled, created_at, updated_at)
+  SELECT id, name, type, base_url, config_json, enabled, created_at, updated_at FROM services;
+
+  DROP TABLE services;
+  ALTER TABLE services_new RENAME TO services;
   `
 ];
 
@@ -131,19 +167,24 @@ export class Db {
       version: number;
     }[];
     const current = new Set(applied.map((row) => row.version));
-    for (let index = 0; index < MIGRATIONS.length; index++) {
-      if (current.has(index + 1)) continue;
-      this.sqlite.exec('BEGIN IMMEDIATE');
-      try {
-        this.sqlite.exec(MIGRATIONS[index]!);
-        this.sqlite
-          .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
-          .run(index + 1, new Date().toISOString());
-        this.sqlite.exec('COMMIT');
-      } catch (error) {
-        this.sqlite.exec('ROLLBACK');
-        throw error;
+    this.sqlite.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      for (let index = 0; index < MIGRATIONS.length; index++) {
+        if (current.has(index + 1)) continue;
+        this.sqlite.exec('BEGIN IMMEDIATE');
+        try {
+          this.sqlite.exec(MIGRATIONS[index]!);
+          this.sqlite
+            .prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+            .run(index + 1, new Date().toISOString());
+          this.sqlite.exec('COMMIT');
+        } catch (error) {
+          this.sqlite.exec('ROLLBACK');
+          throw error;
+        }
       }
+    } finally {
+      this.sqlite.exec('PRAGMA foreign_keys = ON;');
     }
   }
 

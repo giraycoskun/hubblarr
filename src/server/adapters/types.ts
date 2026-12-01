@@ -4,6 +4,7 @@ import type {
   CalendarEntry,
   DownloadSummary,
   LibraryItem,
+  IntegrationSnapshot,
   LibraryItemDetail,
   LookupResult,
   OverviewStat,
@@ -37,6 +38,8 @@ export interface ServiceAdapter {
   readonly type: ServiceType;
   ping(): Promise<AdapterPing>;
   overview(): Promise<OverviewStat[]>;
+  integration?(): Promise<IntegrationSnapshot>;
+  requestAction?(id: number, action: 'approve' | 'decline'): Promise<ActionOutcome>;
   library?(): Promise<LibraryItem[]>;
   item?(id: number): Promise<LibraryItemDetail>;
   calendar?(from: string, to: string): Promise<CalendarEntry[]>;

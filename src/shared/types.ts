@@ -1,4 +1,12 @@
-export type ServiceType = 'sonarr' | 'radarr' | 'qbittorrent' | 'sabnzbd';
+export type ServiceType =
+  | 'sonarr'
+  | 'radarr'
+  | 'qbittorrent'
+  | 'sabnzbd'
+  | 'seerr'
+  | 'bazarr'
+  | 'prowlarr'
+  | 'jellyfin';
 export type MediaKind = 'series' | 'movie';
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
 export const QUEUE_STATUSES: QueueStatus[] = [
@@ -162,9 +170,56 @@ export interface DashboardService {
   error?: string;
 }
 
+export interface LibraryBreakdown {
+  total: number;
+  have: number;
+  missing: number;
+}
+
+export type IntegrationTone = 'ok' | 'warn' | 'error' | 'info';
+
+export type IntegrationActionKind = 'approve' | 'decline';
+
+export interface IntegrationItemAction {
+  label: string;
+  action: IntegrationActionKind;
+}
+
+export interface IntegrationItem {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  meta?: string;
+  tone?: IntegrationTone;
+  actions?: IntegrationItemAction[];
+}
+
+export interface IntegrationSection {
+  title: string;
+  empty?: string;
+  items: IntegrationItem[];
+}
+
+export interface IntegrationSnapshot {
+  metrics: OverviewStat[];
+  sections: IntegrationSection[];
+}
+
+export interface IntegrationData extends IntegrationSnapshot {
+  service: ServiceSummary;
+  health: ServiceHealth;
+  generatedAt: string;
+}
+
 export interface DashboardData {
   services: DashboardService[];
-  library: { total: number; have: number; missing: number };
+  library: {
+    total: number;
+    have: number;
+    missing: number;
+    movies: LibraryBreakdown;
+    episodes: LibraryBreakdown;
+  };
   downloads: DownloadSummary[];
   upcoming: CalendarEntry[];
   generatedAt: string;
@@ -232,7 +287,7 @@ export interface ServiceInput {
 
 export const SERVICE_META: Record<
   ServiceType,
-  { label: string; shortLabel: string; group: 'library' | 'downloads'; credential: 'apiKey' | 'login'; hint: string }
+  { label: string; shortLabel: string; group: 'library' | 'downloads' | 'integrations'; credential: 'apiKey' | 'login'; hint: string }
 > = {
   sonarr: {
     label: 'Sonarr',
@@ -261,6 +316,34 @@ export const SERVICE_META: Record<
     group: 'downloads',
     credential: 'apiKey',
     hint: 'Usenet client'
+  },
+  seerr: {
+    label: 'Seerr',
+    shortLabel: 'Requests',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Requests and discovery'
+  },
+  bazarr: {
+    label: 'Bazarr',
+    shortLabel: 'Subtitles',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Subtitle automation'
+  },
+  prowlarr: {
+    label: 'Prowlarr',
+    shortLabel: 'Indexers',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Indexer management'
+  },
+  jellyfin: {
+    label: 'Jellyfin',
+    shortLabel: 'Jellyfin',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Media server health'
   }
 };
 
