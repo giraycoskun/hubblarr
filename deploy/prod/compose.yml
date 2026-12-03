@@ -1,0 +1,23 @@
+name: hubblarr-prod
+
+services:
+  hubblarr:
+    image: ghcr.io/giraycoskun/hubblarr:${HUBBLARR_TAG:-latest}
+    container_name: hubblarr-prod
+    restart: unless-stopped
+    pull_policy: always
+    ports:
+      - "${HUBBLARR_HOST_PORT:-8787}:8787"
+    environment:
+      HUBBLARR_SECURE_COOKIES: ${HUBBLARR_SECURE_COOKIES:-true}
+      HUBBLARR_APP_ORIGIN: ${HUBBLARR_APP_ORIGIN:?Set HUBBLARR_APP_ORIGIN in the Komodo stack environment}
+      HUBBLARR_WEBHOOK_BASE_URL: ${HUBBLARR_WEBHOOK_BASE_URL:-}
+      HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN:-}
+      HUBBLARR_MASTER_KEY: ${HUBBLARR_MASTER_KEY:-}
+      HUBBLARR_VAPID_SUBJECT: ${HUBBLARR_VAPID_SUBJECT:-mailto:admin@hubblarr.local}
+    volumes:
+      - hubblarr-prod-data:/data
+
+volumes:
+  hubblarr-prod-data:
+    name: hubblarr-prod-data

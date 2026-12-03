@@ -38,6 +38,7 @@ theme:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Deployment: deployment.md
   - Why Hubblarr: why-hubblarr.md
   - Security: security.md
   - User stories: features-user-stories.md

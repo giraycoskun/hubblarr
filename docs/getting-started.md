@@ -70,6 +70,8 @@ The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` for a local HTTP tr
 
 The Docker image builds the Material docs and serves them from the same gateway at `/docs`.
 
+For the GitHub Actions and Komodo development/production pipeline, see [Deployment](deployment.md).
+
 ## Install on iPhone
 
 1. Open the HTTPS URL in Safari.

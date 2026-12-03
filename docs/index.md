@@ -49,6 +49,8 @@ The MVP is implemented and tested against a local mock stack. Sonarr, Radarr, qB
 
 Remaining Helmarr integrations and the PWA parity exceptions are tracked in [Feature user stories](features-user-stories.md) and the [technical plan](technical-plan.md).
 
+Deployment is described in [Deployment](deployment.md): GitHub Actions tests and notifies Komodo, development builds run in Komodo, and production images are published from version tags to GHCR.
+
 ## Install the docs locally
 
 The Docker image builds the docs and serves them at `/docs` on the same origin. To run the source site locally:
