@@ -109,8 +109,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  notify-komodo:
-    name: Notify Komodo
+  deploy-production:
+    name: Deploy production
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -128,10 +128,11 @@ jobs:
           audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
 
-      - name: Run the production procedure
+      - name: Deploy the production stack
         env:
           KOMODO_URL: ${{ vars.KOMODO_URL }}
-          KOMODO_PROCEDURE: ${{ vars.KOMODO_PROD_PROCEDURE || 'hubblarr-prod-deploy' }}
+          KOMODO_OPERATION: DeployStack
+          KOMODO_RESOURCE: ${{ vars.KOMODO_PROD_STACK || 'hubblarr' }}
           KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
           KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
-        run: ./.github/scripts/komodo-run-procedure.sh
+        run: ./.github/scripts/komodo-run.sh

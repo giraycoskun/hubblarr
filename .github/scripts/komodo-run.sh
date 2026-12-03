@@ -2,9 +2,23 @@
 set -euo pipefail
 
 : "${KOMODO_URL:?Set the KOMODO_URL repository variable}"
-: "${KOMODO_PROCEDURE:?Set the Komodo procedure name}"
+: "${KOMODO_OPERATION:?Set KOMODO_OPERATION to RunBuild or DeployStack}"
+: "${KOMODO_RESOURCE:?Set KOMODO_RESOURCE to the Komodo resource name}"
 : "${KOMODO_API_KEY:?Set the KOMODO_API_KEY repository secret}"
 : "${KOMODO_API_SECRET:?Set the KOMODO_API_SECRET repository secret}"
+
+case "$KOMODO_OPERATION" in
+  RunBuild)
+    params=$(jq -cn --arg build "$KOMODO_RESOURCE" '{build: $build}')
+    ;;
+  DeployStack)
+    params=$(jq -cn --arg stack "$KOMODO_RESOURCE" '{stack: $stack}')
+    ;;
+  *)
+    echo "Unsupported KOMODO_OPERATION: ${KOMODO_OPERATION}" >&2
+    exit 1
+    ;;
+esac
 
 komodo() {
   local path="$1"
@@ -37,12 +51,12 @@ komodo() {
   rm -f "$response_file"
 }
 
-request=$(jq -cn --arg procedure "$KOMODO_PROCEDURE" \
-  '{type: "RunProcedure", params: {procedure: $procedure}}')
+request=$(jq -cn --arg type "$KOMODO_OPERATION" --argjson params "$params" \
+  '{type: $type, params: $params}')
 update=$(komodo execute "$request")
 id=$(jq -er '._id | if type == "object" then .["$oid"] else . end | strings' <<<"$update")
 
-echo "Started Komodo procedure ${KOMODO_PROCEDURE} (update ${id})."
+echo "Started Komodo ${KOMODO_OPERATION} for ${KOMODO_RESOURCE} (update ${id})."
 query=$(jq -cn --arg id "$id" '{type: "GetUpdate", params: {id: $id}}')
 
 for attempt in $(seq 1 360); do
@@ -51,19 +65,19 @@ for attempt in $(seq 1 360); do
 
   if [[ "$status" == "Complete" ]]; then
     if [[ "$success" == "true" ]]; then
-      echo "Komodo reported a successful ${KOMODO_PROCEDURE} run."
+      echo "Komodo reported a successful ${KOMODO_OPERATION} for ${KOMODO_RESOURCE}."
       exit 0
     fi
-    echo "Komodo procedure ${KOMODO_PROCEDURE} failed. See update ${id} in Komodo." >&2
+    echo "Komodo ${KOMODO_OPERATION} failed for ${KOMODO_RESOURCE}. See update ${id} in Komodo." >&2
     exit 1
   fi
 
   if (( attempt % 12 == 0 )); then
-    echo "Komodo procedure ${KOMODO_PROCEDURE} is still ${status} (${attempt}/360)."
+    echo "Komodo ${KOMODO_OPERATION} is still ${status} (${attempt}/360)."
   fi
   sleep 5
   update=$(komodo read "$query")
 done
 
-echo "Timed out waiting for Komodo procedure ${KOMODO_PROCEDURE} (update ${id})." >&2
+echo "Timed out waiting for Komodo ${KOMODO_OPERATION} (update ${id})." >&2
 exit 1

@@ -87,10 +87,11 @@ jobs:
           audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
 
-      - name: Run the development procedure
+      - name: Run the development build
         env:
           KOMODO_URL: ${{ vars.KOMODO_URL }}
-          KOMODO_PROCEDURE: ${{ vars.KOMODO_DEV_PROCEDURE || 'hubblarr-dev-deploy' }}
+          KOMODO_OPERATION: RunBuild
+          KOMODO_RESOURCE: ${{ vars.KOMODO_DEV_BUILD || 'hubblarr-dev' }}
           KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
           KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
-        run: ./.github/scripts/komodo-run-procedure.sh
+        run: ./.github/scripts/komodo-run.sh
