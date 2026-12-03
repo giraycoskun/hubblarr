@@ -71,6 +71,12 @@ Deployment. The workflow waits for that automatic deploy to succeed, then sets
 the `dev-<package-version>-<short-sha>` badge on the `hubblarr-dev` Deployment.
 If the build or the automatic deploy fails, the existing badge is left unchanged.
 
+Before building, the workflow performs a read-only check that the Deployment is
+linked to Build `hubblarr-dev`, **Redeploy on Build** is enabled, and the
+Deployment is not `NotDeployed`, `Exited` or `Unknown`. A misconfigured or
+stopped Deployment fails immediately with that state instead of consuming a
+build and waiting for the timeout.
+
 ## 2. Production Stack
 
 The existing production resource is the Stack `hubblarr`. Its compose file is

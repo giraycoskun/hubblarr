@@ -62,6 +62,9 @@ read_resource() {
     Deployment)
       request=$(jq -cn --arg name "$name" '{type: "GetDeployment", params: {deployment: $name}}')
       ;;
+    Build)
+      request=$(jq -cn --arg name "$name" '{type: "GetBuild", params: {build: $name}}')
+      ;;
     *)
       echo "Unsupported resource type for tags: ${type}" >&2
       return 1
@@ -72,6 +75,44 @@ read_resource() {
 
 resource_id() {
   jq -er '._id | if type == "object" then .["$oid"] else . end | strings'
+}
+
+preflight_deployment() {
+  local name="$1"
+  local build_name="$2"
+  local deployment build build_id image_type linked_build redeploy state deployments
+
+  deployment=$(read_resource Deployment "$name")
+  build=$(read_resource Build "$build_name")
+  build_id=$(resource_id <<<"$build")
+  image_type=$(jq -r '.config.image.type // ""' <<<"$deployment")
+  linked_build=$(jq -r '.config.image.params.build_id // ""' <<<"$deployment")
+  redeploy=$(jq -r '.config.redeploy_on_build // false' <<<"$deployment")
+
+  deployments=$(komodo read "$(jq -cn --arg name "$name" \
+    '{type: "ListDeployments", params: {query: {names: [$name]}}}')")
+  state=$(jq -r '.[0].info.state // "Unknown"' <<<"$deployments")
+
+  echo "Deployment ${name}: image=${image_type}, linked_build=${linked_build}, redeploy_on_build=${redeploy}, state=${state}."
+
+  if [[ "$image_type" != "Build" ]]; then
+    echo "Deployment ${name} is not configured to run Build ${build_name}." >&2
+    return 1
+  fi
+  if [[ "$linked_build" != "$build_id" ]]; then
+    echo "Deployment ${name} is linked to a different Build (${linked_build}); expected ${build_id} for ${build_name}." >&2
+    return 1
+  fi
+  if [[ "$redeploy" != "true" ]]; then
+    echo "Deployment ${name} does not have Redeploy on Build enabled." >&2
+    return 1
+  fi
+  case "$state" in
+    NotDeployed|Exited|Unknown|not_deployed|exited|unknown)
+      echo "Deployment ${name} is ${state}; Komodo only auto-redeploys a running Deployment." >&2
+      return 1
+      ;;
+  esac
 }
 
 wait_for_deployment() {
@@ -166,6 +207,11 @@ update_resource_tag() {
 
 request=$(jq -cn --arg type "$KOMODO_OPERATION" --argjson params "$params" \
   '{type: $type, params: $params}')
+
+if [[ -n "${KOMODO_WAIT_DEPLOY_TARGET:-}" ]]; then
+  preflight_deployment "$KOMODO_WAIT_DEPLOY_TARGET" "$KOMODO_RESOURCE"
+fi
+
 operation_started_ms=$(date +%s%3N)
 update=$(komodo execute "$request")
 id=$(jq -er '._id | if type == "object" then .["$oid"] else . end | strings' <<<"$update")
