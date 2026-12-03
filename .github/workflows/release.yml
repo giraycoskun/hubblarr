@@ -133,6 +133,10 @@ jobs:
           KOMODO_URL: ${{ vars.KOMODO_URL }}
           KOMODO_OPERATION: DeployStack
           KOMODO_RESOURCE: ${{ vars.KOMODO_PROD_STACK || 'hubblarr' }}
+          KOMODO_TAG: ${{ github.ref_name }}
+          KOMODO_TAG_TARGET_TYPE: Stack
+          KOMODO_TAG_TARGET: ${{ vars.KOMODO_PROD_STACK || 'hubblarr' }}
+          KOMODO_TAG_KIND: prod
           KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
           KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
         run: ./.github/scripts/komodo-run.sh

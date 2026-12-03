@@ -127,7 +127,7 @@ npm run build      # PWA + server bundle in dist/
 
 The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Beszel integration showcases.
 
-GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run notifies Komodo to build and deploy development; `vX.Y.Z` tags on `main` publish the production image to GHCR and then notify Komodo. See [Deployment](docs/deployment.md) for the setup.
+GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. See [Deployment](docs/deployment.md) for the setup.
 
 ## Documentation
 
