@@ -9,12 +9,32 @@ set -euo pipefail
 komodo() {
   local path="$1"
   local body="$2"
-  curl --fail-with-body --silent --show-error \
+  local response_file http_code
+  response_file=$(mktemp)
+
+  if ! http_code=$(curl --silent --show-error \
     --connect-timeout 10 --max-time 30 \
     -H 'Content-Type: application/json' \
     -H "X-Api-Key: ${KOMODO_API_KEY}" \
     -H "X-Api-Secret: ${KOMODO_API_SECRET}" \
-    --data "$body" "${KOMODO_URL%/}/${path}"
+    --output "$response_file" --write-out '%{http_code}' \
+    --data "$body" "${KOMODO_URL%/}/${path}"); then
+    echo "Komodo API ${path} request failed before receiving a response." >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    return 1
+  fi
+
+  if [[ "$http_code" != 2* ]]; then
+    echo "Komodo API ${path} returned HTTP ${http_code}:" >&2
+    cat "$response_file" >&2
+    echo >&2
+    rm -f "$response_file"
+    return 1
+  fi
+
+  cat "$response_file"
+  rm -f "$response_file"
 }
 
 request=$(jq -cn --arg procedure "$KOMODO_PROCEDURE" \
