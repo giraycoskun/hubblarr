@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: checks-${{ github.run_id }}
   # Deployments must not be cancelled by a newer push; PR checks may still cancel.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -66,43 +66,3 @@ jobs:
 
       - name: Build docs
         run: mkdocs build --strict
-
-  deploy-dev:
-    name: Deploy development
-    needs: [verify, docs]
-    # A manual workflow_dispatch stays read-only; only a push to dev deploys.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Check out the deployment tooling
-        uses: actions/checkout@v4
-
-      - name: Compute development version badge
-        id: version
-        shell: bash
-        run: echo "tag=dev-$(jq -r '.version' package.json)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v4
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
-          tags: tag:ci
-
-      - name: Run the development build
-        env:
-          KOMODO_URL: ${{ vars.KOMODO_URL }}
-          KOMODO_OPERATION: RunBuild
-          KOMODO_RESOURCE: ${{ vars.KOMODO_DEV_BUILD || 'hubblarr-dev' }}
-          KOMODO_WAIT_DEPLOY_TARGET: ${{ vars.KOMODO_DEV_DEPLOYMENT || 'hubblarr-dev' }}
-          KOMODO_TAG: ${{ steps.version.outputs.tag }}
-          KOMODO_TAG_TARGET_TYPE: Deployment
-          KOMODO_TAG_TARGET: ${{ vars.KOMODO_DEV_DEPLOYMENT || 'hubblarr-dev' }}
-          KOMODO_TAG_KIND: dev
-          KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
-          KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
-        run: ./.github/scripts/komodo-run.sh
