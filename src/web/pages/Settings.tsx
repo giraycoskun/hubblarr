@@ -294,7 +294,7 @@ export function SettingsPage() {
         </div>
       ) : null}
 
-      <p className="generated-at">Hubblarr 0.0.1 · self-hosted gateway</p>
+      <p className="generated-at">Hubblarr 0.1.0 · self-hosted gateway</p>
 
       <ChangePasswordSheet open={passwordOpen} onClose={() => setPasswordOpen(false)} />
 
