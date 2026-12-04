@@ -1,0 +1,11 @@
+services:
+  hubblarr:
+    image: ${IMAGE_REF:?Set IMAGE_REF to the Komodo build image}
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+      - /opt/stacks/hubblarr-dev/.env
+    ports:
+      - "127.0.0.1:14322:8787"
+    volumes:
+      - /opt/stacks/hubblarr-dev/data:/data
