@@ -1,0 +1,24 @@
+services:
+  hubblarr:
+    mem_limit: 4g
+    image: ${IMAGE_REF:?Set IMAGE_REF to the published release image}
+    restart: unless-stopped
+    env_file:
+      - /opt/stacks/hubblarr/.env
+    environment:
+      DASHARR_APP_ORIGIN: https://hubblarr.vps.giraycoskun.dev
+      DASHARR_SECURE_COOKIES: "true"
+    volumes:
+      - /opt/stacks/hubblarr/data:/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.hubblarr.rule=Host(`hubblarr.vps.giraycoskun.dev`)"
+      - "traefik.http.routers.hubblarr.entrypoints=websecure"
+      - "traefik.http.routers.hubblarr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.hubblarr.loadbalancer.server.port=8787"
+
+networks:
+  proxy:
+    external: true
