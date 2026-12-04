@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
-export const serviceTypeSchema = z.enum(['sonarr', 'radarr', 'qbittorrent', 'sabnzbd']);
+export const serviceTypeSchema = z.enum([
+  'sonarr',
+  'radarr',
+  'qbittorrent',
+  'sabnzbd',
+  'seerr',
+  'bazarr',
+  'prowlarr',
+  'jellyfin',
+  'beszel'
+]);
 
 const serviceFields = {
   name: z.string().trim().min(1, 'Name is required').max(60),
@@ -100,6 +110,19 @@ export const pushSubscribeSchema = z.object({
     p256dh: z.string().min(1).max(500),
     auth: z.string().min(1).max(500)
   })
+});
+
+export const notificationPreferencesSchema = z.object({
+  preferences: z
+    .array(
+      z.object({
+        category: z.enum(['library', 'health', 'test']),
+        inApp: z.boolean(),
+        push: z.boolean()
+      })
+    )
+    .min(1)
+    .max(3)
 });
 
 export const grantSchema = z.object({

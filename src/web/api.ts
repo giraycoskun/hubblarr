@@ -4,10 +4,13 @@ import type {
   AuthStatus,
   CalendarResponse,
   DashboardData,
+  IntegrationData,
   DownloadsData,
   LibraryItemDetail,
   LibraryResponse,
   LookupResult,
+  NotificationsData,
+  NotificationPreference,
   PublicUser,
   PushConfig,
   Release,
@@ -48,7 +51,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   try {
     response = await fetch(path, init);
   } catch {
-    throw new ApiError('Could not reach Dasharr. Check your connection.', 0, 'network');
+    throw new ApiError('Could not reach Hubblarr. Check your connection.', 0, 'network');
   }
   const text = await response.text();
   let payload: unknown = null;
@@ -62,7 +65,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
     if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/setup')) {
-      window.dispatchEvent(new CustomEvent('dasharr:unauthorized'));
+      window.dispatchEvent(new CustomEvent('hubblarr:unauthorized'));
     }
     throw new ApiError(
       error?.message ?? `Request failed (${response.status})`,
@@ -86,6 +89,7 @@ export interface LibraryQuery {
   q?: string;
   type?: 'all' | 'series' | 'movie';
   serviceId?: string;
+  missing?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -107,14 +111,23 @@ export const api = {
   updateService: (id: string, body: Partial<ServiceInput>) =>
     request<ServiceSummary>(`/api/services/${id}`, { method: 'PUT', body }),
   deleteService: (id: string) => request<{ ok: true }>(`/api/services/${id}`, { method: 'DELETE' }),
-  testService: (id: string) => request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST' }),
+  testService: (id: string, body?: Partial<ServiceInput>) =>
+    request<ServiceTestResult>(`/api/services/${id}/test`, { method: 'POST', ...(body ? { body } : {}) }),
+  testWebhook: (id: string) =>
+    request<{ ok: true; created: number; sent: number }>(`/api/services/${id}/webhook/test`, { method: 'POST' }),
 
+  integration: (id: string) => request<IntegrationData>(`/api/services/${id}/integration`),
+  integrationRequestAction: (serviceId: string, requestId: string, action: 'approve' | 'decline') =>
+    request<{ message: string }>(`/api/services/${serviceId}/integration/requests/${requestId}/${action}`, {
+      method: 'POST'
+    }),
   library: (params: LibraryQuery = {}) =>
     request<LibraryResponse>(
       `/api/library${query({
         q: params.q,
         type: params.type,
         serviceId: params.serviceId,
+        missing: params.missing ? 'true' : undefined,
         page: params.page,
         pageSize: params.pageSize
       })}`
@@ -174,6 +187,13 @@ export const api = {
   deleteUser: (userId: string) => request<{ ok: true }>(`/api/users/${userId}`, { method: 'DELETE' }),
 
   pushConfig: () => request<PushConfig>('/api/push'),
+  notifications: (limit = 60) => request<NotificationsData>(`/api/notifications?limit=${limit}`),
+  markNotificationRead: (id: string) =>
+    request<{ ok: true; unread: number }>(`/api/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () =>
+    request<{ ok: true; updated: number; unread: number }>('/api/notifications/read-all', { method: 'POST' }),
+  updateNotificationPreferences: (preferences: NotificationPreference[]) =>
+    request<NotificationPreference[]>('/api/notification-preferences', { method: 'PUT', body: { preferences } }),
   subscribePush: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
     request<{ ok: true }>('/api/push/subscribe', { method: 'POST', body }),
   unsubscribePush: (endpoint: string) =>

@@ -1,4 +1,4 @@
-import type { DownloadSummary, OverviewStat, QueueItem, QueueStatus } from '../../shared/types';
+import { QUEUE_STATUSES, type DownloadSummary, type OverviewStat, type QueueItem, type QueueStatus } from '../../shared/types';
 import { formatBps } from '../../shared/format';
 import { UpstreamError } from '../errors';
 import type { ServiceRecord, ServiceSecrets } from '../store';
@@ -63,6 +63,12 @@ function mapState(state: string | undefined): QueueStatus {
     default:
       return 'unknown';
   }
+}
+
+function countStatuses(statuses: QueueStatus[]): Record<QueueStatus, number> {
+  const counts = Object.fromEntries(QUEUE_STATUSES.map((status) => [status, 0])) as Record<QueueStatus, number>;
+  for (const status of statuses) counts[status] += 1;
+  return counts;
 }
 
 function parseCookies(headers: Headers): string[] {
@@ -189,6 +195,7 @@ export class QbittorrentAdapter implements ServiceAdapter {
   async downloadSummary(): Promise<DownloadSummary> {
     const [torrents, transfer] = await Promise.all([this.torrents(), this.transfer()]);
     const statuses = torrents.map((torrent) => mapState(torrent.state));
+    const statusCounts = countStatuses(statuses);
     const active = statuses.filter((status) => status === 'downloading' || status === 'seeding').length;
     const paused = statuses.filter((status) => status === 'paused').length;
     const queued = statuses.filter((status) => status === 'queued').length;
@@ -201,6 +208,7 @@ export class QbittorrentAdapter implements ServiceAdapter {
       active,
       paused,
       queued,
+      statusCounts,
       stats: [
         { label: 'Download', value: formatBps(transfer.dl_info_speed) },
         { label: 'Upload', value: formatBps(transfer.up_info_speed) },

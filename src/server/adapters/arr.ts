@@ -5,6 +5,7 @@ import type {
   LibraryItem,
   LibraryItemDetail,
   LibrarySeason,
+  LibraryStats,
   LookupResult,
   OverviewStat,
   Release
@@ -70,6 +71,9 @@ interface RawMovie {
   runtime?: number;
   tmdbId?: number;
   sizeOnDisk?: number;
+  digitalRelease?: string;
+  physicalRelease?: string;
+  inCinemas?: string;
   movieFile?: { size?: number; quality?: { quality?: { name?: string } } };
   [key: string]: unknown;
 }
@@ -129,6 +133,38 @@ function sanitizeHeaders(headers: Record<string, string> | undefined): Record<st
   return Object.fromEntries(
     Object.entries(headers).filter(([key]) => !blocked.has(key.toLowerCase()))
   );
+}
+
+const EMPTY_TRACKED_STATS: LibraryStats = { total: 0, have: 0, missing: 0 };
+
+function trackedSeriesStats(raw: RawSeries): LibraryStats {
+  if (!raw.monitored) return EMPTY_TRACKED_STATS;
+  const monitoredSeasons = raw.seasons?.filter((season) => season.monitored) ?? [];
+  if (raw.seasons?.length && monitoredSeasons.length === 0) return EMPTY_TRACKED_STATS;
+  if (monitoredSeasons.length > 0) {
+    const total = monitoredSeasons.reduce((sum, season) => sum + (season.statistics?.episodeCount ?? 0), 0);
+    const have = monitoredSeasons.reduce((sum, season) => sum + (season.statistics?.episodeFileCount ?? 0), 0);
+    return { total, have, missing: Math.max(0, total - have) };
+  }
+  const total = raw.statistics?.episodeCount ?? 0;
+  const have = raw.statistics?.episodeFileCount ?? 0;
+  return { total, have, missing: Math.max(0, total - have) };
+}
+
+function isReleasedMovie(raw: RawMovie): boolean {
+  const status = raw.status?.toLowerCase();
+  if (status === 'released') return true;
+  if (status) return false;
+  const dates = [raw.digitalRelease, raw.physicalRelease, raw.inCinemas]
+    .map((value) => (value ? Date.parse(value) : Number.NaN))
+    .filter((value) => Number.isFinite(value));
+  return dates.length > 0 && Math.min(...dates) <= Date.now();
+}
+
+function trackedMovieStats(raw: RawMovie): LibraryStats {
+  if (!raw.monitored || !isReleasedMovie(raw)) return EMPTY_TRACKED_STATS;
+  const have = raw.hasFile ? 1 : 0;
+  return { total: 1, have, missing: have ? 0 : 1 };
 }
 
 export class ArrAdapter implements ServiceAdapter {
@@ -248,7 +284,8 @@ export class ArrAdapter implements ServiceAdapter {
         have: episodeFileCount,
         missing: Math.max(0, episodeCount - episodeFileCount),
         sizeBytes: numberOrUndefined(raw.statistics?.sizeOnDisk)
-      }
+      },
+      trackedStats: trackedSeriesStats(raw)
     };
   }
 
@@ -276,7 +313,8 @@ export class ArrAdapter implements ServiceAdapter {
         have: raw.hasFile ? 1 : 0,
         missing: raw.hasFile ? 0 : 1,
         sizeBytes: numberOrUndefined(raw.movieFile?.size ?? raw.sizeOnDisk)
-      }
+      },
+      trackedStats: trackedMovieStats(raw)
     };
   }
 

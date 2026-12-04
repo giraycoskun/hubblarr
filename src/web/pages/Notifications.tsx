@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bell, BellOff, CheckCircle2, Send, Smartphone, TriangleAlert } from 'lucide-react';
+import type { NotificationCategory, NotificationPreference } from '../../shared/types';
 import { api } from '../api';
 import { errorText } from '../lib';
 import { useToast } from '../components/Toast';
-import { Button, ErrorBanner, PageHeader, Skeleton } from '../components/ui';
+import { Button, ErrorBanner, PageHeader, SectionHeader, Skeleton, Switch } from '../components/ui';
 
 function urlBase64ToUint8Array(value: string): Uint8Array {
   const padding = '='.repeat((4 - (value.length % 4)) % 4);
@@ -33,6 +34,7 @@ export function NotificationsPage() {
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
   const [subscribed, setSubscribed] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPreference[]>([]);
 
   const supported =
     'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
@@ -42,6 +44,28 @@ export function NotificationsPage() {
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   const config = useQuery({ queryKey: ['push'], queryFn: api.pushConfig });
+  const inbox = useQuery({ queryKey: ['notifications', 'summary'], queryFn: () => api.notifications(1) });
+
+  useEffect(() => {
+    if (inbox.data) setPrefs(inbox.data.preferences);
+  }, [inbox.data]);
+
+  const savePreferences = useMutation({
+    mutationFn: api.updateNotificationPreferences,
+    onSuccess: (updated) => {
+      setPrefs(updated);
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (reason) => setError(errorText(reason))
+  });
+
+  const togglePreference = (category: NotificationCategory, field: 'inApp' | 'push') => {
+    const next = prefs.map((preference) =>
+      preference.category === category ? { ...preference, [field]: !preference[field] } : preference
+    );
+    setPrefs(next);
+    savePreferences.mutate(next);
+  };
 
   useEffect(() => {
     if (!supported) return;
@@ -69,7 +93,7 @@ export function NotificationsPage() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== 'granted') {
-        throw new Error('Notification permission was not granted. You can change it in iPhone Settings → Notifications → Dasharr.');
+        throw new Error('Notification permission was not granted. You can change it in iPhone Settings → Notifications → Hubblarr.');
       }
       const registration = await serviceWorkerRegistration();
       const existing = await registration.pushManager.getSubscription();
@@ -136,7 +160,7 @@ export function NotificationsPage() {
         <div className="notice-card">
           <Smartphone size={20} aria-hidden="true" />
           <div>
-            <h3>Add Dasharr to your Home Screen first</h3>
+            <h3>Add Hubblarr to your Home Screen first</h3>
             <p>On iPhone, web push works only for installed Home Screen apps. Tap Share in Safari, then “Add to Home Screen”.</p>
           </div>
         </div>
@@ -147,7 +171,7 @@ export function NotificationsPage() {
           <TriangleAlert size={20} aria-hidden="true" />
           <div>
             <h3>Notifications are blocked</h3>
-            <p>Open iPhone Settings → Notifications → Dasharr, or reset Safari permissions, then try again.</p>
+            <p>Open iPhone Settings → Notifications → Hubblarr, or reset Safari permissions, then try again.</p>
           </div>
         </div>
       ) : null}
@@ -199,6 +223,48 @@ export function NotificationsPage() {
       </div>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
+
+      <SectionHeader
+        title="What you receive"
+        action={<Link to="/notifications" className="text-link">Open inbox</Link>}
+      />
+      <p className="muted-text">Choose which events create an in-app notification and which also ring your registered devices.</p>
+      <div className="preference-list">
+        {prefs.map((preference) => {
+          const copy =
+            preference.category === 'library'
+              ? { title: 'Library events', detail: 'Grabs, imports, deletions and other Sonarr/Radarr activity.' }
+              : preference.category === 'health'
+                ? { title: 'Health issues', detail: 'Service warnings and health-check problems.' }
+                : { title: 'Test events', detail: 'Webhook tests from service settings.' };
+          return (
+            <div className="preference-row" key={preference.category}>
+              <div className="preference-copy">
+                <strong>{copy.title}</strong>
+                <small>{copy.detail}</small>
+              </div>
+              <div className="preference-controls">
+                <span className="preference-control">
+                  <small>In app</small>
+                  <Switch
+                    checked={preference.inApp}
+                    label={`${copy.title} in app`}
+                    onChange={() => togglePreference(preference.category, 'inApp')}
+                  />
+                </span>
+                <span className="preference-control">
+                  <small>Push</small>
+                  <Switch
+                    checked={preference.push}
+                    label={`${copy.title} push`}
+                    onChange={() => togglePreference(preference.category, 'push')}
+                  />
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       <div className="privacy-card">
         <CheckCircle2 size={18} aria-hidden="true" />

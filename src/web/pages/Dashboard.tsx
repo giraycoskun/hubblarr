@@ -20,9 +20,9 @@ import {
 } from '../components/ui';
 
 function serviceLink(service: DashboardService['service']): string {
-  return service.type === 'sonarr' || service.type === 'radarr'
-    ? `/library?service=${service.id}`
-    : '/downloads';
+  if (service.type === 'sonarr' || service.type === 'radarr') return `/library?service=${service.id}`;
+  if (service.type === 'qbittorrent' || service.type === 'sabnzbd') return '/downloads';
+  return `/integration/${service.id}`;
 }
 
 export function Dashboard() {
@@ -115,9 +115,13 @@ export function Dashboard() {
               <span> / {data.library.total.toLocaleString()}</span>
             </p>
             <p className="hero-caption">
-              {data.library.missing > 0
-                ? `${data.library.missing.toLocaleString()} still missing`
-                : 'Everything wanted is on disk'}
+              {data.library.missing > 0 ? (
+                <Link to="/missing" className="hero-caption-link">
+                  {data.library.missing.toLocaleString()} still missing · View
+                </Link>
+              ) : (
+                'Everything wanted is on disk'
+              )}
             </p>
           </div>
           <div className="hero-ring" style={{ ['--ratio' as string]: `${Math.round(haveRatio * 360)}deg` }}>
@@ -125,6 +129,18 @@ export function Dashboard() {
           </div>
         </div>
         <ProgressBar value={haveRatio} />
+        <div className="hero-split">
+          <div>
+            <span>Movies</span>
+            <strong>{data.library.movies.have.toLocaleString()} / {data.library.movies.total.toLocaleString()}</strong>
+            <small>{data.library.movies.missing.toLocaleString()} missing movie{data.library.movies.missing === 1 ? '' : 's'}</small>
+          </div>
+          <div>
+            <span>TV episodes</span>
+            <strong>{data.library.episodes.have.toLocaleString()} / {data.library.episodes.total.toLocaleString()}</strong>
+            <small>{data.library.episodes.missing.toLocaleString()} missing episode{data.library.episodes.missing === 1 ? '' : 's'}</small>
+          </div>
+        </div>
         <div className="hero-metrics">
           <div>
             <span>Download</span>

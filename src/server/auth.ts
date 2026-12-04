@@ -5,9 +5,11 @@ import { HttpError } from './errors';
 import type { PublicUser } from '../shared/types';
 import { type Store, toPublicUser, type UserRow } from './store';
 
-export const SESSION_COOKIE = 'dasharr_session';
+export const SESSION_COOKIE = 'hubblarr_session';
 const SETUP_TOKEN_KEY = 'setup_token_hash';
+const SETUP_TOKEN_CIPHERTEXT_KEY = 'setup_token_ciphertext';
 const SETUP_TOKEN_EXPIRES_KEY = 'setup_token_expires_at';
+const SETUP_TOKEN_AAD = 'hubblarr-setup-token';
 const SETUP_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
@@ -25,17 +27,45 @@ export class AuthService {
     private readonly config: Config
   ) {}
 
-  /** Returns a fresh token only when one was generated and should be shown once in the logs. */
+  /** Returns the active token, creating one only when none exists or it expired. */
   ensureSetupToken(): string | undefined {
     if (this.store.countUsers() > 0) return undefined;
+    if (this.config.setupToken) return this.config.setupToken;
+    const existing = this.readSetupToken();
+    if (existing) return existing;
+    return this.rotateSetupToken();
+  }
+
+  /** Returns the active token without creating or replacing one. */
+  getSetupToken(): string | undefined {
+    if (this.store.countUsers() > 0) return undefined;
+    if (this.config.setupToken) return this.config.setupToken;
+    return this.readSetupToken();
+  }
+
+  /** Replaces any pending generated token with a fresh one. */
+  rotateSetupToken(): string | undefined {
+    if (this.store.countUsers() > 0) return undefined;
     if (this.config.setupToken) return undefined;
-    const stored = this.store.getSetting(SETUP_TOKEN_KEY);
-    const expiresAt = this.store.getSetting(SETUP_TOKEN_EXPIRES_KEY);
-    if (stored && expiresAt && new Date(expiresAt).getTime() > Date.now()) return undefined;
     const token = randomToken(24);
     this.store.setSetting(SETUP_TOKEN_KEY, hashToken(token));
+    this.store.setSetting(SETUP_TOKEN_CIPHERTEXT_KEY, this.store.box.encrypt(token, SETUP_TOKEN_AAD));
     this.store.setSetting(SETUP_TOKEN_EXPIRES_KEY, new Date(Date.now() + SETUP_TOKEN_TTL_MS).toISOString());
     return token;
+  }
+
+  private readSetupToken(): string | undefined {
+    const hash = this.store.getSetting(SETUP_TOKEN_KEY);
+    const ciphertext = this.store.getSetting(SETUP_TOKEN_CIPHERTEXT_KEY);
+    const expiresAt = this.store.getSetting(SETUP_TOKEN_EXPIRES_KEY);
+    if (!hash || !ciphertext || !expiresAt) return undefined;
+    if (new Date(expiresAt).getTime() <= Date.now()) return undefined;
+    try {
+      const token = this.store.box.decrypt(ciphertext, SETUP_TOKEN_AAD);
+      return hashToken(token) === hash ? token : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async setup(input: {
@@ -45,7 +75,7 @@ export class AuthService {
     password: string;
   }): Promise<{ user: PublicUser; sessionToken: string }> {
     if (this.store.countUsers() > 0) {
-      throw new HttpError(409, 'setup_complete', 'Dasharr is already set up');
+      throw new HttpError(409, 'setup_complete', 'Hubblarr is already set up');
     }
     if (!this.validSetupToken(input.token)) {
       throw new HttpError(403, 'invalid_setup_token', 'That setup token is not valid or has expired');
@@ -58,6 +88,7 @@ export class AuthService {
       role: 'owner'
     });
     this.store.deleteSetting(SETUP_TOKEN_KEY);
+    this.store.deleteSetting(SETUP_TOKEN_CIPHERTEXT_KEY);
     this.store.deleteSetting(SETUP_TOKEN_EXPIRES_KEY);
     this.store.audit({ userId: user.id, action: 'auth.setup', result: 'success' });
     return { user: toPublicUser(user), sessionToken: this.createSession(user.id) };

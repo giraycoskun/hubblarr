@@ -1,4 +1,4 @@
-import type { DownloadSummary, OverviewStat, QueueItem, QueueStatus } from '../../shared/types';
+import { QUEUE_STATUSES, type DownloadSummary, type OverviewStat, type QueueItem, type QueueStatus } from '../../shared/types';
 import { formatBps } from '../../shared/format';
 import { UpstreamError } from '../errors';
 import type { ServiceRecord, ServiceSecrets } from '../store';
@@ -50,6 +50,12 @@ function mapStatus(status: string | undefined): QueueStatus {
   if (normalized.includes('fail')) return 'error';
   if (normalized.includes('complete')) return 'completed';
   return 'unknown';
+}
+
+function countStatuses(statuses: QueueStatus[]): Record<QueueStatus, number> {
+  const counts = Object.fromEntries(QUEUE_STATUSES.map((status) => [status, 0])) as Record<QueueStatus, number>;
+  for (const status of statuses) counts[status] += 1;
+  return counts;
 }
 
 export class SabnzbdAdapter implements ServiceAdapter {
@@ -121,6 +127,7 @@ export class SabnzbdAdapter implements ServiceAdapter {
       active: statuses.filter((status) => status === 'downloading').length,
       paused: statuses.filter((status) => status === 'paused').length,
       queued: statuses.filter((status) => status === 'queued').length,
+      statusCounts: countStatuses(statuses),
       freeBytes: Number(queue.diskspace1 ?? 0) * 1024 ** 3,
       stats: [
         { label: 'Download', value: formatBps(Number(queue.kbpersec ?? 0) * 1024) },

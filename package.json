@@ -1,7 +1,8 @@
 {
-  "name": "dasharr",
+  "name": "hubblarr",
   "version": "0.0.1",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "description": "iPhone-first PWA for managing a self-hosted media stack",
   "engines": {
@@ -11,8 +12,9 @@
     "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:web": "vite",
-    "build": "vite build && tsup src/server/index.ts --format esm --out-dir dist/server --clean --sourcemap",
+    "build": "vite build && tsup src/server/index.ts src/server/setup-token.ts --format esm --out-dir dist/server --clean --sourcemap",
     "start": "node dist/server/index.js",
+    "setup-token": "node dist/server/setup-token.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

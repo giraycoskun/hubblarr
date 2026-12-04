@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Db, nowIso } from './db';
 import { randomToken, SecretBox } from './crypto';
 import type {
+  NotificationCategory,
+  NotificationItem,
+  NotificationPreference,
   PublicUser,
   Role,
   ServiceInput,
@@ -61,6 +64,20 @@ interface SecretRow {
   service_id: string;
   name: string;
   value: string;
+}
+
+interface NotificationRow {
+  id: string;
+  user_id: string;
+  service_id: string | null;
+  service_name: string | null;
+  event_type: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  url: string;
+  read_at: string | null;
+  created_at: string;
 }
 
 interface PushRow {
@@ -406,6 +423,155 @@ export class Store {
     return this.db
       .all<{ service_id: string }>('SELECT service_id FROM service_grants WHERE user_id = ?', userId)
       .map((row) => row.service_id);
+  }
+
+
+  createNotification(input: {
+    userId: string;
+    serviceId?: string;
+    eventType: string;
+    category: NotificationCategory;
+    title: string;
+    body: string;
+    url: string;
+  }): NotificationItem {
+    const id = randomUUID();
+    this.db.run(
+      `INSERT INTO notifications
+        (id, user_id, service_id, event_type, category, title, body, url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.userId,
+      input.serviceId ?? null,
+      input.eventType,
+      input.category,
+      input.title,
+      input.body,
+      input.url,
+      nowIso()
+    );
+    this.db.run(
+      `DELETE FROM notifications
+       WHERE user_id = ?
+         AND id NOT IN (
+           SELECT id FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 300
+         )`,
+      input.userId,
+      input.userId
+    );
+    return this.getNotification(input.userId, id)!;
+  }
+
+  getNotification(userId: string, id: string): NotificationItem | undefined {
+    const row = this.db.get<NotificationRow>(
+      `SELECT n.*, s.name AS service_name
+       FROM notifications n LEFT JOIN services s ON s.id = n.service_id
+       WHERE n.user_id = ? AND n.id = ?`,
+      userId,
+      id
+    );
+    return row ? this.mapNotification(row) : undefined;
+  }
+
+  listNotifications(userId: string, limit = 60): NotificationItem[] {
+    return this.db
+      .all<NotificationRow>(
+        `SELECT n.*, s.name AS service_name
+         FROM notifications n LEFT JOIN services s ON s.id = n.service_id
+         WHERE n.user_id = ?
+         ORDER BY n.created_at DESC
+         LIMIT ?`,
+        userId,
+        Math.max(1, Math.min(limit, 200))
+      )
+      .map((row) => this.mapNotification(row));
+  }
+
+  countUnreadNotifications(userId: string): number {
+    return (
+      this.db.get<{ count: number }>(
+        'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL',
+        userId
+      )?.count ?? 0
+    );
+  }
+
+  markNotificationRead(userId: string, id: string): number {
+    return Number(
+      this.db.run(
+        'UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE user_id = ? AND id = ?',
+        nowIso(),
+        userId,
+        id
+      ).changes
+    );
+  }
+
+  markAllNotificationsRead(userId: string): number {
+    return Number(
+      this.db.run(
+        'UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL',
+        nowIso(),
+        userId
+      ).changes
+    );
+  }
+
+  getNotificationPreferences(userId: string): NotificationPreference[] {
+    const categories: NotificationCategory[] = ['library', 'health', 'test'];
+    const rows = this.db.all<{ category: NotificationCategory; in_app: number; push: number }>(
+      'SELECT category, in_app, push FROM notification_preferences WHERE user_id = ?',
+      userId
+    );
+    return categories.map((category) => {
+      const row = rows.find((entry) => entry.category === category);
+      return {
+        category,
+        inApp: row ? row.in_app === 1 : true,
+        push: row ? row.push === 1 : true
+      };
+    });
+  }
+
+  getNotificationPreference(userId: string, category: NotificationCategory): NotificationPreference {
+    return this.getNotificationPreferences(userId).find((entry) => entry.category === category)!;
+  }
+
+  setNotificationPreferences(userId: string, preferences: NotificationPreference[]): NotificationPreference[] {
+    this.db.sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      for (const preference of preferences) {
+        this.db.run(
+          `INSERT INTO notification_preferences (user_id, category, in_app, push)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(user_id, category) DO UPDATE SET in_app = excluded.in_app, push = excluded.push`,
+          userId,
+          preference.category,
+          preference.inApp ? 1 : 0,
+          preference.push ? 1 : 0
+        );
+      }
+      this.db.sqlite.exec('COMMIT');
+    } catch (error) {
+      this.db.sqlite.exec('ROLLBACK');
+      throw error;
+    }
+    return this.getNotificationPreferences(userId);
+  }
+
+  private mapNotification(row: NotificationRow): NotificationItem {
+    return {
+      id: row.id,
+      ...(row.service_id ? { serviceId: row.service_id } : {}),
+      ...(row.service_name ? { serviceName: row.service_name } : {}),
+      eventType: row.event_type,
+      category: row.category,
+      title: row.title,
+      body: row.body,
+      url: row.url,
+      ...(row.read_at ? { readAt: row.read_at } : {}),
+      createdAt: row.created_at
+    };
   }
 
   savePushSubscription(input: { userId: string; endpoint: string; p256dh: string; auth: string }): void {

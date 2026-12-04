@@ -1,21 +1,21 @@
-# Dasharr feature user stories
+# Hubblarr feature user stories
 
-Dasharr should let an iPhone user manage the same self-hosted workflows Helmarr publicly advertises, with explicit exceptions for native iOS capabilities. This backlog covers all 23 homepage integrations, the additional advertised Seerr-family variants, and the PWA/security work needed to deliver them safely.
+Hubblarr should let an iPhone user manage the same self-hosted workflows Helmarr publicly advertises, with explicit exceptions for native iOS capabilities. This backlog covers all 23 homepage integrations, the additional advertised Seerr-family variants, and the PWA/security work needed to deliver them safely.
 
 Status: MVP subset implemented and tested; the remaining stories below are the backlog. Research baseline: 30 November 2026. Architecture, milestones and verification strategy: [Technical plan](technical-plan.md).
 
-**Implementation note (30 November 2026):** The first release covers the M1 media workflow for Sonarr, Radarr, qBittorrent and SABnzbd plus the shared auth, grants, dashboard, calendar, Web Push and PWA work. Stories for the other integrations, SSH, Unraid and the later experience milestones remain open. The checklist at the end is deliberately not marked complete; see `README.md` for the tested surface and known limits.
+**Implementation note (1 December 2026):** The first release covers the M1 media workflow for Sonarr, Radarr, qBittorrent and SABnzbd plus Seerr request actions plus read-only Bazarr, Prowlarr and Jellyfin showcase adapters with custom health/request/subtitle/indexer/session metrics, plus read-only Beszel system/container monitoring, shared auth, grants, dashboard, calendar and PWA work. Notification delivery now includes a durable in-app inbox, unread badge, mark read/all-read, deep links, category-level in-app/push preferences, a service test-event button and manual Sonarr/Radarr webhook ingestion; real locked-iPhone push delivery, per-service/event preferences, quiet hours, deduplication/retry and automatic webhook setup remain open under NTF-01–04. Stories for the other integrations, SSH, Unraid and the later experience milestones remain open. The checklist at the end is deliberately not marked complete; see `README.md` for the tested surface and known limits.
 
 ## Read the evidence labels before treating this as full parity
 
 - **H:** capability explicitly advertised on a Helmarr service page, homepage, App Store listing or linked guide. This is source evidence, not a hands-on verification.
-- **P:** proposed Dasharr requirement needed for a safe/useful PWA, or a deliberate addition. Do not attribute it to Helmarr.
+- **P:** proposed Hubblarr requirement needed for a safe/useful PWA, or a deliberate addition. Do not attribute it to Helmarr.
 - **A:** adapted experience; a workflow is retained but its native implementation cannot be replicated by the PWA.
 - **V:** detail needs first-hand/API validation; it stays in scope as an unresolved parity requirement, not a completed feature.
 
 Milestones M0–M5 are defined in the technical plan. Each row has a stable story ID, a user outcome and observable acceptance criteria. A milestone is a completion target, not permission to omit later stories. IDs are suitable for later issue creation; no issues have been created.
 
-Personas: **owner** configures the deployment and credentials; **operator** manages assigned services; **viewer** reads assigned data; **requester** discovers and requests permitted media. These roles are a Dasharr proposal; Helmarr publicly mentions sharing with access levels but not this exact role model.
+Personas: **owner** configures the deployment and credentials; **operator** manages assigned services; **viewer** reads assigned data; **requester** discovers and requests permitted media. These roles are a Hubblarr proposal; Helmarr publicly mentions sharing with access levels but not this exact role model.
 
 ### Acceptance rules apply to every story
 
@@ -32,7 +32,7 @@ Sources: [Homepage](https://helmarr.com/), [Seerr sharing FAQ](https://helmarr.c
 
 | ID | User story | Acceptance criteria | Evidence · Target |
 | --- | --- | --- | --- |
-| CON-01 | As an iPhone user, I want to install Dasharr on my Home Screen so I can open it like an app. | Guided Add to Home Screen flow; correct icon/name and standalone launch; safe areas respected; ordinary Safari remains usable; notification requirements explained. | P · M1 |
+| CON-01 | As an iPhone user, I want to install Hubblarr on my Home Screen so I can open it like an app. | Guided Add to Home Screen flow; correct icon/name and standalone launch; safe areas respected; ordinary Safari remains usable; notification requirements explained. | P · M1 |
 | CON-02 | As an owner, I want to add a service with its address and credentials so I can manage my existing stack. | Supported type, name, base path and auth fields; connection test distinguishes DNS/TLS/auth/version errors; secrets are masked and never returned after save; editing/removal works. | H+P · M1 |
 | CON-03 | As an owner, I want multiple named service instances and network profiles so I can distinguish my servers. | Duplicate service types are allowed; every screen/action identifies its instance; service/resource IDs cannot collide; profiles can be edited without losing credentials. | H+P+V · M1 |
 | CON-04 | As a mobile user, I want to use my stack at home and away without rebuilding the configuration. | Stable HTTPS app origin; LAN/cellular/VPN/proxy paths tested; gateway tries configured upstream fallbacks for safe reads; active endpoint visible; ambiguous writes are not replayed. Explain that this is gateway reachability, not iPhone SSID switching. | H+A · M1 |
@@ -131,7 +131,7 @@ Sources: [Unraid](https://helmarr.com/unraid/), [SSH/SFTP](https://helmarr.com/s
 | ID | User story | Acceptance criteria | Evidence · Target |
 | --- | --- | --- | --- |
 | OPS-01 | As an operator, I want Unraid vitals and storage status so I can spot resource or disk problems. | CPU/RAM/disk, shares, disks, parity, warnings/notifications and UPS state where available; no-UPS/unsupported distinct from healthy; dashboard cards link to details. | H · M4 |
-| OPS-02 | As an operator, I want to start and stop Unraid containers and VMs so I can recover services remotely. | Unified compute list with distinct types; current state and confirmation; permission checks; async result reconciles; warn when stopping a resource could cut Dasharr access. | H · M4 |
+| OPS-02 | As an operator, I want to start and stop Unraid containers and VMs so I can recover services remotely. | Unified compute list with distinct types; current state and confirmation; permission checks; async result reconciles; warn when stopping a resource could cut Hubblarr access. | H · M4 |
 | OPS-03 | As an owner, I want an SSH terminal on my iPhone so I can administer a server directly. | Password/key authentication, host fingerprint verification and changed-key rejection; usable iPhone keyboard with terminal modifier controls; resize; WSS auth; idle timeout; honest reconnect after suspension. | H+A · M4 |
 | OPS-04 | As an owner, I want server vitals alongside SSH so I can understand the effect of my commands. | CPU/RAM/network with units/timestamps; least-privilege read-only collection; unsupported OS reported; processes and containers can be managed through the shell without inventing separate native dashboards. | H · M4 |
 | OPS-05 | As an owner, I want SFTP file access so I can maintain remote files from the same app. | Browse directories and metadata; transfer to/from iPhone Files; proposed create/rename/delete/edit operations confirmed against Helmarr in M0; safe overwrite/delete prompts, symlink/path handling, transfer limits and explicit interruption state. | H+P+V · M4 |
@@ -151,7 +151,7 @@ Sources: [Sonarr](https://helmarr.com/sonarr/), [Radarr](https://helmarr.com/rad
 
 ## Preserve usable behavior offline and during maintenance
 
-These are proposed Dasharr requirements, not claims about Helmarr.
+These are proposed Hubblarr requirements, not claims about Helmarr.
 
 | ID | User story | Acceptance criteria | Evidence · Target |
 | --- | --- | --- | --- |
@@ -163,7 +163,7 @@ These are proposed Dasharr requirements, not claims about Helmarr.
 
 ## Native widgets and Siri are accepted parity exceptions
 
-**Accepted scope decision:** Dasharr remains PWA-only, with no native companion or wrapper. The owner accepted the native widget and Siri limitations. IOS-01 and IOS-02 retain the original parity goals for traceability, but their native capabilities are not implementation or release requirements. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
+**Accepted scope decision:** Hubblarr remains PWA-only, with no native companion or wrapper. The owner accepted the native widget and Siri limitations. IOS-01 and IOS-02 retain the original parity goals for traceability, but their native capabilities are not implementation or release requirements. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
 
 Sources: [App Store widgets and Siri/Shortcuts](https://apps.apple.com/us/app/helmarr/id1638624921), per-service widget descriptions and [Helmarr privacy policy](https://helmarr.com/privacy.html).
 

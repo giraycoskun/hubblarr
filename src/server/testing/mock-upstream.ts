@@ -35,6 +35,7 @@ export interface MockState {
   sabPaused: boolean;
   commands: Record<string, unknown>[];
   grabs: Record<string, unknown>[];
+  seerrStatuses: Record<number, number>;
   addedSeries: Record<string, unknown>[];
   addedMovies: Record<string, unknown>[];
 }
@@ -217,6 +218,7 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     sabPaused: false,
     commands: [],
     grabs: [],
+    seerrStatuses: { 101: 1, 102: 2, 103: 3 },
     addedSeries: [],
     addedMovies: []
   };
@@ -228,6 +230,333 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
   function checkQbitAuth(headers: Record<string, unknown>): boolean {
     return typeof headers.cookie === 'string' && headers.cookie.includes('SID=mock-session');
   }
+
+  function hasApiKey(headers: Record<string, unknown>): boolean {
+    return headers['x-api-key'] === API_KEY;
+  }
+
+  function hasJellyfinToken(headers: Record<string, unknown>): boolean {
+    return headers['x-emby-token'] === API_KEY || String(headers.authorization ?? '').includes(API_KEY);
+  }
+
+  function hasBeszelToken(headers: Record<string, unknown>): boolean {
+    const auth = String(headers.authorization ?? '');
+    return auth === API_KEY || auth === `Bearer ${API_KEY}`;
+  }
+
+  // ---- Beszel ----
+  app.get('/beszel/api/beszel/info', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { key: 'ssh-ed25519 mock-beszel-key', v: '0.21.2' };
+  });
+
+  app.get('/beszel/api/collections/systems/records', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      page: 1,
+      perPage: 200,
+      totalItems: 3,
+      totalPages: 1,
+      items: [
+        {
+          id: 'sys-backup',
+          name: 'backup-box',
+          host: '192.168.1.11',
+          status: 'down',
+          info: { h: 'backup-box', o: 'linux', v: '0.21.2' },
+          updated: new Date().toISOString()
+        },
+        {
+          id: 'sys-gpu',
+          name: 'gpu-rig',
+          host: '192.168.1.12',
+          status: 'up',
+          info: {
+            h: 'gpu-rig',
+            o: 'linux',
+            cpu: 93,
+            mp: 71,
+            dp: 88,
+            u: 2 * 86_400 + 5 * 3_600 + 1_200,
+            la: [2.1, 1.9, 1.7],
+            v: '0.21.1',
+            dt: 72
+          },
+          updated: new Date().toISOString()
+        },
+        {
+          id: 'sys-media',
+          name: 'media-server',
+          host: '192.168.1.10',
+          status: 'up',
+          info: {
+            h: 'media-server',
+            o: 'linux',
+            cpu: 24,
+            mp: 61,
+            dp: 48,
+            u: 3 * 86_400 + 4 * 3_600 + 300,
+            la: [0.82, 0.65, 0.5],
+            v: '0.21.2'
+          },
+          updated: new Date().toISOString()
+        }
+      ]
+    };
+  });
+
+  app.get('/beszel/api/collections/containers/records', async (request, reply) => {
+    if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      page: 1,
+      perPage: 500,
+      totalItems: 5,
+      totalPages: 1,
+      items: [
+        {
+          id: 'ctr-jellyfin',
+          system: 'sys-media',
+          name: 'jellyfin',
+          image: 'jellyfin/jellyfin:latest',
+          status: 'Up 3 days',
+          health: 2,
+          cpu: 16.8,
+          memory: 2_147_483_648,
+          net: 1_200_000,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-qbit',
+          system: 'sys-media',
+          name: 'qbittorrent',
+          image: 'linuxserver/qbittorrent:latest',
+          status: 'Up 12 days',
+          health: 0,
+          cpu: 9.3,
+          memory: 734_003_200,
+          net: 8_400_000,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-sonarr',
+          system: 'sys-media',
+          name: 'sonarr',
+          image: 'linuxserver/sonarr:latest',
+          status: 'Up 3 days',
+          health: 2,
+          cpu: 4.2,
+          memory: 536_870_912,
+          net: 320_000,
+          updatable: true,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-importer',
+          system: 'sys-media',
+          name: 'old-importer',
+          image: 'ghcr.io/example/importer:1.4',
+          status: 'Up 5 minutes (unhealthy)',
+          health: 3,
+          cpu: 0.4,
+          memory: 104_857_600,
+          net: 0,
+          updatable: false,
+          updated: Date.now()
+        },
+        {
+          id: 'ctr-paused',
+          system: 'sys-media',
+          name: 'paused-test',
+          image: 'alpine:3.20',
+          status: 'Exited (0) 2 days ago',
+          health: 0,
+          cpu: 0,
+          memory: 0,
+          net: 0,
+          updatable: false,
+          updated: Date.now()
+        }
+      ]
+    };
+  });
+
+  // ---- Jellyfin ----
+  app.get('/jellyfin/System/Info', async (request, reply) => {
+    if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { ServerName: 'Demo Jellyfin', Version: '10.10.7', OperatingSystem: 'Linux' };
+  });
+
+  app.get('/jellyfin/Items/Counts', async (request, reply) => {
+    if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { MovieCount: 24, SeriesCount: 8, EpisodeCount: 312, SongCount: 0 };
+  });
+
+  app.get('/jellyfin/Sessions', async (request, reply) => {
+    if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      {
+        Id: 'session-1',
+        UserName: 'demo',
+        Client: 'Jellyfin Web',
+        DeviceName: 'Safari',
+        IsActive: true,
+        NowPlayingItem: { Name: 'Dune: Part Two', Type: 'Movie' },
+        PlayState: { IsPaused: false }
+      },
+      {
+        Id: 'session-2',
+        UserName: 'demo',
+        Client: 'Jellyfin iOS',
+        DeviceName: 'iPhone',
+        IsActive: true,
+        NowPlayingItem: { Name: 'Severance', Type: 'Episode' },
+        PlayState: { IsPaused: true }
+      }
+    ];
+  });
+
+  // ---- Seerr ----
+  app.get('/seerr/api/v1/status', async (_request, reply) => {
+    return { version: '3.5.0', commitTag: 'mock', updateAvailable: false };
+  });
+
+  app.get('/seerr/api/v1/request/count', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const statuses = Object.values(state.seerrStatuses);
+    return {
+      total: 6,
+      movie: 4,
+      tv: 2,
+      pending: statuses.filter((status) => status === 1).length,
+      approved: statuses.filter((status) => status === 2).length,
+      declined: statuses.filter((status) => status === 3).length,
+      processing: 1,
+      available: 2,
+      completed: 0
+    };
+  });
+
+  app.get('/seerr/api/v1/request', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      pageInfo: { pages: 1, pageSize: 8, results: 3 },
+      results: [
+        {
+          id: 101,
+          type: 'movie',
+          status: state.seerrStatuses[101],
+          createdAt: new Date().toISOString(),
+          media: { title: 'Sinners', mediaType: 'movie', status: 3 },
+          requestedBy: { displayName: 'Demo Owner' }
+        },
+        {
+          id: 102,
+          type: 'tv',
+          status: state.seerrStatuses[102],
+          createdAt: new Date().toISOString(),
+          media: { title: 'Severance', mediaType: 'tv', status: 4 },
+          requestedBy: { displayName: 'Demo Member' }
+        },
+        {
+          id: 103,
+          type: 'movie',
+          status: state.seerrStatuses[103],
+          createdAt: new Date().toISOString(),
+          media: { title: 'Dune: Part Two', mediaType: 'movie', status: 5 },
+          requestedBy: { displayName: 'Demo Owner' }
+        }
+      ]
+    };
+  });
+
+  app.post('/seerr/api/v1/request/:requestId/:action', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const { requestId, action } = request.params as { requestId: string; action: string };
+    if (action !== 'approve' && action !== 'decline') return reply.code(400).send({ message: 'Invalid action' });
+    const id = Number(requestId);
+    if (!(id in state.seerrStatuses)) return reply.code(404).send({ message: 'Request not found' });
+    state.seerrStatuses[id] = action === 'approve' ? 2 : 3;
+    return { id, status: state.seerrStatuses[id] };
+  });
+
+  // ---- Bazarr ----
+  app.get('/bazarr/api/system/status', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { data: { bazarr_version: '1.5.1', package_version: '1.5.1', sonarr_version: '4.0.12.2822', radarr_version: '5.14.0.9383' } };
+  });
+
+  app.get('/bazarr/api/system/health', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { data: [{ object: '/mnt/media/movies', issue: 'Folder is not accessible' }] };
+  });
+
+  app.get('/bazarr/api/providers', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      data: [
+        { name: 'OpenSubtitles', status: 'Good', retry: '-' },
+        { name: 'Subscene', status: 'Throttled', retry: '15m' }
+      ]
+    };
+  });
+
+  app.get('/bazarr/api/movies/wanted', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      total: 3,
+      data: [
+        { title: 'Sinners', missing_subtitles: [{ name: 'English' }, { name: 'German' }] },
+        { title: 'Dune: Part Two', missing_subtitles: [{ name: 'English' }] }
+      ]
+    };
+  });
+
+  app.get('/bazarr/api/episodes/wanted', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      total: 7,
+      data: [
+        { seriesTitle: 'Severance', episode_number: '2x05', episodeTitle: 'Trojan Horse', missing_subtitles: [{ name: 'English' }] },
+        { seriesTitle: 'Severance', episode_number: '2x06', episodeTitle: 'Attila', missing_subtitles: [{ name: 'German' }] }
+      ]
+    };
+  });
+
+  // ---- Prowlarr ----
+  app.get('/prowlarr/api/v1/system/status', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { appName: 'Prowlarr', version: '1.28.0.4824' };
+  });
+
+  app.get('/prowlarr/api/v1/indexer', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      { id: 1, name: 'NZBgeek', enable: true, protocol: 'usenet', implementationName: 'Newznab' },
+      { id: 2, name: '1337x', enable: true, protocol: 'torrent', implementationName: 'Cardigann' },
+      { id: 3, name: 'TorrentLeech', enable: false, protocol: 'torrent', implementationName: 'Cardigann' }
+    ];
+  });
+
+  app.get('/prowlarr/api/v1/health', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      { source: 'NZBgeek', type: 'warning', message: 'Indexer response is slow' },
+      { source: 'TorrentLeech', type: 'error', message: 'Indexer authentication failed' }
+    ];
+  });
+
+  app.get('/prowlarr/api/v1/indexerstats', async (request, reply) => {
+    if (!hasApiKey(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      indexers: [
+        { indexerId: 1, numberOfQueries: 840, numberOfGrabs: 24 },
+        { indexerId: 2, numberOfQueries: 430, numberOfGrabs: 12 },
+        { indexerId: 3, numberOfQueries: 0, numberOfGrabs: 0 }
+      ]
+    };
+  });
 
   // ---- Sonarr / Radarr ----
   app.get('/:app/api/v3/system/status', async (request, reply) => {

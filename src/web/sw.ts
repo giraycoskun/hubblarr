@@ -12,6 +12,7 @@ interface PushPayload {
   body?: string;
   url?: string;
   tag?: string;
+  badge?: number;
 }
 
 precacheAndRoute(self.__WB_MANIFEST);
@@ -19,7 +20,7 @@ cleanupOutdatedCaches();
 
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/docs(?:\/|$)/]
   })
 );
 registerRoute(({ url }) => url.pathname.startsWith('/api/'), new NetworkOnly());
@@ -33,7 +34,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       let payload: PushPayload = {
-        title: 'Dasharr',
+        title: 'Hubblarr',
         body: 'You have a new update from your media stack.',
         url: '/'
       };
@@ -42,7 +43,13 @@ self.addEventListener('push', (event) => {
       } catch {
         if (event.data?.text()) payload.body = event.data.text();
       }
-      await self.registration.showNotification(payload.title ?? 'Dasharr', {
+      const registration = self.registration as ServiceWorkerRegistration & {
+        setAppBadge?: (count?: number) => Promise<void>;
+      };
+      if (payload.badge && registration.setAppBadge) {
+        await registration.setAppBadge(payload.badge).catch(() => undefined);
+      }
+      await self.registration.showNotification(payload.title ?? 'Hubblarr', {
         body: payload.body,
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-192.png',

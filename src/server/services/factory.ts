@@ -1,11 +1,19 @@
 import { arrAdapter } from '../adapters/arr';
+import { BazarrAdapter } from '../adapters/bazarr';
+import { BeszelAdapter } from '../adapters/beszel';
+import { JellyfinAdapter } from '../adapters/jellyfin';
+import { ProwlarrAdapter } from '../adapters/prowlarr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
+import { SeerrAdapter } from '../adapters/seerr';
 import { SabnzbdAdapter } from '../adapters/sabnzbd';
 import type { ServiceAdapter } from '../adapters/types';
-import type { ServiceRecord, Store } from '../store';
+import type { ServiceRecord, ServiceSecrets, Store } from '../store';
 
-export function createServiceAdapter(store: Store, service: ServiceRecord): ServiceAdapter {
-  const secrets = store.getServiceSecrets(service.id);
+export function createServiceAdapter(
+  store: Store,
+  service: ServiceRecord,
+  secrets: ServiceSecrets = store.getServiceSecrets(service.id)
+): ServiceAdapter {
   switch (service.type) {
     case 'sonarr':
     case 'radarr':
@@ -14,6 +22,16 @@ export function createServiceAdapter(store: Store, service: ServiceRecord): Serv
       return new QbittorrentAdapter(service, secrets);
     case 'sabnzbd':
       return new SabnzbdAdapter(service, secrets);
+    case 'seerr':
+      return new SeerrAdapter(service, secrets);
+    case 'bazarr':
+      return new BazarrAdapter(service, secrets);
+    case 'prowlarr':
+      return new ProwlarrAdapter(service, secrets);
+    case 'jellyfin':
+      return new JellyfinAdapter(service, secrets);
+    case 'beszel':
+      return new BeszelAdapter(service, secrets);
     default:
       throw new Error(`Unsupported service type: ${service.type}`);
   }

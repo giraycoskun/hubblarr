@@ -1,4 +1,4 @@
-import Fastify, { LogController, type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -17,12 +17,23 @@ import { registerDownloadRoutes } from './routes/downloads';
 import { registerDashboardRoutes } from './routes/dashboard';
 import { registerUserRoutes } from './routes/users';
 import { registerPushRoutes } from './routes/push';
+import { registerNotificationRoutes } from './routes/notifications';
+import { registerIntegrationRoutes } from './routes/integrations';
 import { registerSystemRoutes } from './routes/system';
 import { registerWebhookRoutes } from './routes/webhooks';
 
 export interface BuiltApp {
   app: FastifyInstance;
   context: AppContext;
+}
+
+function staticCacheHeaders(reply: FastifyReply, filePath: string): void {
+  const name = filePath.split('/').pop() ?? '';
+  if (name === 'index.html' || name === 'sw.js' || name === 'registerSW.js' || name === 'manifest.webmanifest') {
+    reply.header('Cache-Control', 'no-cache');
+  } else if (/\.(js|css|woff2|png|svg)$/.test(name)) {
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+  }
 }
 
 export async function buildApp(config: Config, db: Db, options: { logger?: boolean } = {}): Promise<BuiltApp> {
@@ -32,6 +43,10 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
         ? false
         : {
             level: config.logLevel,
+            timestamp: () => {
+              const now = new Date();
+              return `,"time":"${now.toISOString()}","timeUnix":${now.getTime()}`;
+            },
             redact: {
               paths: [
                 'req.headers.cookie',
@@ -80,6 +95,7 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
     if (config.isProduction) {
+      const docsRequest = request.url === '/docs' || request.url.startsWith('/docs/');
       reply.header(
         'Content-Security-Policy',
         [
@@ -89,8 +105,8 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
           "frame-ancestors 'none'",
           "img-src 'self' data: https:",
           "style-src 'self' 'unsafe-inline'",
-          "script-src 'self'",
-          "connect-src 'self'",
+          docsRequest ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'",
+          docsRequest ? "connect-src 'self' https://api.github.com" : "connect-src 'self'",
           "font-src 'self' data:",
           "manifest-src 'self'",
           "worker-src 'self'",
@@ -140,35 +156,45 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
   registerDashboardRoutes(app, context);
   registerUserRoutes(app, context);
   registerPushRoutes(app, context);
+  registerNotificationRoutes(app, context);
+  registerIntegrationRoutes(app, context);
   registerWebhookRoutes(app, context);
 
-  if (config.serveStatic && existsSync(join(config.staticDir, 'index.html'))) {
+  const webAvailable = config.serveStatic && existsSync(join(config.staticDir, 'index.html'));
+  const docsAvailable = config.serveStatic && existsSync(join(config.docsDir, 'index.html'));
+
+  if (webAvailable) {
     await app.register(fastifyStatic, {
       root: config.staticDir,
       wildcard: false,
-      setHeaders: (reply, filePath) => {
-        const name = filePath.split('/').pop() ?? '';
-        if (
-          name === 'index.html' ||
-          name === 'sw.js' ||
-          name === 'registerSW.js' ||
-          name === 'manifest.webmanifest'
-        ) {
-          reply.header('Cache-Control', 'no-cache');
-        } else if (/\.(js|css|woff2|png|svg)$/.test(name)) {
-          reply.header('Cache-Control', 'public, max-age=31536000, immutable');
-        }
-      }
+      setHeaders: staticCacheHeaders
     });
   } else if (config.serveStatic) {
     app.log.warn(`Web build not found at ${config.staticDir}; API-only mode`);
   }
 
+  if (docsAvailable) {
+    app.get('/docs', async (_request, reply) => reply.redirect('/docs/'));
+    await app.register(fastifyStatic, {
+      root: config.docsDir,
+      prefix: '/docs/',
+      wildcard: true,
+      decorateReply: false,
+      setHeaders: staticCacheHeaders
+    });
+  } else if (config.serveStatic) {
+    app.log.info(`Docs build not found at ${config.docsDir}; /docs is unavailable`);
+  }
+
   app.setNotFoundHandler((request, reply) => {
+    const requestPath = request.url.split('?')[0] ?? '';
     if (request.url.startsWith('/api/')) {
       return reply.status(404).send({ error: { code: 'not_found', message: 'Endpoint not found' } });
     }
-    if (config.serveStatic && request.method === 'GET' && !extname(request.url.split('?')[0] ?? '')) {
+    if (requestPath === '/docs' || requestPath.startsWith('/docs/')) {
+      return reply.status(404).send({ error: { code: 'not_found', message: 'Documentation page not found' } });
+    }
+    if (webAvailable && request.method === 'GET' && !extname(requestPath)) {
       return reply.type('text/html').sendFile('index.html');
     }
     return reply.status(404).send({ error: { code: 'not_found', message: 'Not found' } });

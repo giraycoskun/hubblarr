@@ -1,16 +1,16 @@
-# Dasharr technical plan
+# Hubblarr technical plan
 
-Build Dasharr as an iPhone-first PWA backed by a self-hosted gateway. Target Helmarr's publicly documented management workflows across all 23 listed integrations, while explicitly recording native iOS features that a PWA cannot reproduce.
+Build Hubblarr as an iPhone-first PWA backed by a self-hosted gateway. Target Helmarr's publicly documented management workflows across all 23 listed integrations, while explicitly recording native iOS features that a PWA cannot reproduce.
 
 Status: MVP implemented in this repository; this document remains the target architecture and delivery plan. Research baseline: 30 November 2026. Companion document: [Feature user stories](features-user-stories.md).
 
-**Accepted scope decision:** Dasharr is PWA-only. Native Home/Lock Screen widgets and Siri/App Intents integration are accepted parity exceptions; no native companion or wrapper is planned. In-app dashboard cards, Web Push and supported badges remain in scope. Manual Shortcuts recipes are optional future work, not a release requirement.
+**Accepted scope decision:** Hubblarr is PWA-only. Native Home/Lock Screen widgets and Siri/App Intents integration are accepted parity exceptions; no native companion or wrapper is planned. In-app dashboard cards, Web Push and supported badges remain in scope. Manual Shortcuts recipes are optional future work, not a release requirement.
 
-**MVP implementation status (30 November 2026):** The repository now contains a working self-hosted gateway and iPhone-first PWA. It implements owner setup/sign-in, encrypted service credentials, member grants, Sonarr/Radarr libraries, details, monitoring, searches, releases, add/delete, qBittorrent/SABnzbd queues and controls, a combined dashboard/calendar, Web Push test delivery, Sonarr/Radarr webhook alerts, an offline app shell and an update prompt. `npm test` covers auth, encryption, all four adapters and API integration; the production bundle was smoke-tested. Not yet implemented: the remaining 19 integrations, SSH/SFTP/Wake-on-LAN, durable worker/outbox, automatic webhook configuration and the full device/security release gates in M5. See `README.md` for the exact current surface.
+**MVP implementation status (1 December 2026):** The repository now contains a working self-hosted gateway and iPhone-first PWA. It implements owner setup/sign-in, encrypted service credentials, member grants, Sonarr/Radarr libraries, details, monitoring, searches, releases, add/delete, qBittorrent/SABnzbd queues and controls, a combined dashboard/calendar, Web Push test delivery, Sonarr/Radarr webhook alerts with a durable per-user in-app inbox, unread badge and category-level in-app/push preferences, Seerr request approval plus read-only Bazarr/Prowlarr/Jellyfin integration showcases and read-only Beszel system/container monitoring, an offline app shell and an update prompt. `npm test` covers auth, encryption, all nine adapters, API integration and notification inbox/preferences; the production bundle was smoke-tested. Not yet implemented: the remaining 15 Helmarr integrations, Bazarr/Prowlarr/Jellyfin write actions, SSH/SFTP/Wake-on-LAN, durable notification outbox/retry and deduplication, per-service/event preferences, quiet hours, automatic webhook configuration and the full device/security release gates in M5. See `README.md` for the exact current surface.
 
 ## The parity target is documented behavior, not a native-app clone
 
-The MVP currently uses React, TypeScript, Vite, Fastify and the built-in `node:sqlite` module; the UI uses hand-written CSS tokens rather than Tailwind. This plan assumes a self-hosted, single-household deployment with multiple users and multiple instances of a service. Use Dasharr branding and original UI/assets; do not copy Helmarr's proprietary implementation or artwork.
+The MVP currently uses React, TypeScript, Vite, Fastify and the built-in `node:sqlite` module; the UI uses hand-written CSS tokens rather than Tailwind. This plan assumes a self-hosted, single-household deployment with multiple users and multiple instances of a service. Use Hubblarr branding and original UI/assets; do not copy Helmarr's proprietary implementation or artwork.
 
 Research covered Helmarr's homepage, all 23 service pages, its integration guide, proxy guides, and its public App Store description/release notes. The App Store lookup returned version 2.5.1. These are advertised capabilities, not independently tested app behavior or an exhaustive inventory of every screen. The service pages and App Store listing differ in coverage; use their union and keep discrepancies visible.
 
@@ -24,9 +24,9 @@ Research covered Helmarr's homepage, all 23 service pages, its integration guide
 | Libraries, calendars, requests, downloads, monitoring | Supported through gateway | Same-origin APIs; upstream credentials never returned to the browser. |
 | Push alerts and app-icon badges | Supported with conditions | Web Push for installed Home Screen apps on iOS 16.4+, user permission requested from a tap, feature detection and real-device testing. Delivery timing remains OS/network controlled. |
 | Background monitoring while app is closed | Gateway responsibility | Persistent server jobs and webhooks. Do not rely on an iPhone service worker running continuously or on periodic background sync. |
-| HTTP-only LAN services, private certificates, custom headers | Gateway responsibility | Browser talks HTTPS to Dasharr; gateway connects to explicitly configured upstreams. Prefer trusted TLS; explicitly configured LAN HTTP is a security tradeoff. No global TLS verification bypass. |
+| HTTP-only LAN services, private certificates, custom headers | Gateway responsibility | Browser talks HTTPS to Hubblarr; gateway connects to explicitly configured upstreams. Prefer trusted TLS; explicitly configured LAN HTTP is a security tradeoff. No global TLS verification bypass. |
 | SSH, SFTP and Wake-on-LAN | Gateway responsibility | WSS terminal backed by server-side SSH/SFTP; a reachable gateway on the target LAN sends UDP magic packets. A PWA does not open raw SSH/TCP or UDP sockets. |
-| Device-dependent LAN/WAN auto-switching | Adapted, not identical | One stable Dasharr hostname via split DNS, VPN or reverse proxy. Upstream primary/fallback selection reflects gateway reachability, not the iPhone's Wi-Fi/SSID. |
+| Device-dependent LAN/WAN auto-switching | Adapted, not identical | One stable Hubblarr hostname via split DNS, VPN or reverse proxy. Upstream primary/fallback selection reflects gateway reachability, not the iPhone's Wi-Fi/SSID. |
 | Native Home/Lock Screen widgets | Accepted parity exception | Offer customizable in-app dashboard cards and badges. Native WidgetKit widgets and an iOS companion are out of scope. |
 | Siri and App Intents/Shortcuts integration | Accepted parity exception | Native Siri/App Intents integration is out of scope. Manual Shortcuts recipes using deep links or scoped APIs are optional future work, not required for release. |
 | iOS Keychain storage of service credentials | Different trust model | Encrypt credentials on the user's gateway; keep a secure session cookie on the phone. Browser storage is not a substitute for Keychain. |
@@ -66,7 +66,7 @@ Frontend and backend may be separate workspace packages but ship as one deployme
 
 ### The gateway changes direct-connection semantics
 
-Helmarr advertises direct device-to-service communication. Dasharr's default is phone-to-user-owned-gateway-to-service. It adds an always-on component and centralizes credential risk, but avoids CORS, mixed-content and raw-socket limits and enables reliable server-side work while the PWA is closed.
+Helmarr advertises direct device-to-service communication. Hubblarr's default is phone-to-user-owned-gateway-to-service. It adds an always-on component and centralizes credential risk, but avoids CORS, mixed-content and raw-socket limits and enables reliable server-side work while the PWA is closed.
 
 Use one stable HTTPS hostname for the PWA, ideally resolving locally at home and remotely through a VPN or reverse proxy. Cookies, Web Push subscriptions and installation identity are origin-specific; switching between unrelated LAN and WAN origins is not transparent.
 
@@ -103,9 +103,9 @@ All 23 homepage integration labels are covered. Seerr additionally covers its ad
 
 ### Gateway API and action semantics
 
-Use authenticated resource routes such as `/api/v1/services/:id/health`, `/media`, `/queue` and `/calendar`, plus explicit action routes and service-specific resources. Add aggregate dashboard/calendar endpoints, an SSE events endpoint, an authenticated terminal WebSocket and narrow webhook endpoints. Publish a versioned OpenAPI description for Dasharr itself.
+Use authenticated resource routes such as `/api/v1/services/:id/health`, `/media`, `/queue` and `/calendar`, plus explicit action routes and service-specific resources. Add aggregate dashboard/calendar endpoints, an SSE events endpoint, an authenticated terminal WebSocket and narrow webhook endpoints. Publish a versioned OpenAPI description for Hubblarr itself.
 
-Validate each action against user permissions and adapter capabilities. Return an operation ID for asynchronous commands and distinguish `accepted`, `running`, `succeeded`, `failed` and `unknown`. Upstream acceptance is not completed work. Client retry keys deduplicate submissions in Dasharr; they cannot guarantee exactly-once delivery to an upstream without equivalent support.
+Validate each action against user permissions and adapter capabilities. Return an operation ID for asynchronous commands and distinguish `accepted`, `running`, `succeeded`, `failed` and `unknown`. Upstream acceptance is not completed work. Client retry keys deduplicate submissions in Hubblarr; they cannot guarantee exactly-once delivery to an upstream without equivalent support.
 
 On timeout after a mutation, reconcile with upstream state when possible; otherwise show an unknown outcome and require inspection before retry. Batch operations report per-item results. Deleting metadata, deleting downloaded files and blocklisting a release must be separate, clearly named choices.
 
@@ -137,13 +137,15 @@ Default event/audit retention to 30 days, configurable by the owner; disclose wh
 
 ## Push notifications are delivered by the backend
 
-After explicit opt-in, register service webhooks for Sonarr, Radarr, Lidarr, Seerr-family services and Tautulli where the tested API supports it. Show configuration changes before applying them. Reconcile only Dasharr-owned webhook entries; never replace another tool's connection configuration.
+After explicit opt-in, register service webhooks for Sonarr, Radarr, Lidarr, Seerr-family services and Tautulli where the tested API supports it. Show configuration changes before applying them. Reconcile only Hubblarr-owned webhook entries; never replace another tool's connection configuration.
 
 Webhook endpoints authenticate the source using signatures where supported, otherwise a per-service secret and appropriate network controls. Bound request sizes, redact secrets, deduplicate events and handle out-of-order delivery. Persist an inbox event and a notification-outbox record transactionally before dispatch.
 
 The worker sends standards-based Web Push using VAPID. Maintain subscriptions per user/device, remove expired subscriptions, bound retries and expose delivery diagnostics without equating push-service acceptance with display on the phone. Default lock-screen text to privacy-preserving summaries; detailed titles are opt-in. Badge counts derive from the authenticated user's unread actionable events.
 
-Webhooks need a service-to-gateway route, not necessarily a public inbound endpoint. The gateway needs outbound access to the relevant push service. A phone receiving a push still needs VPN/remote access to open a private Dasharr page. Reverse-proxy login pages can interrupt API calls and WebSockets; test the actual access setup.
+Webhooks need a service-to-gateway route, not necessarily a public inbound endpoint. The gateway needs outbound access to the relevant push service. A phone receiving a push still needs VPN/remote access to open a private Hubblarr page. Reverse-proxy login pages can interrupt API calls and WebSockets; test the actual access setup.
+
+**Implemented MVP:** service webhooks are fanned out to every user granted access to that service. Each recipient gets a durable in-app row unless their category's in-app preference is off, and Web Push is attempted unless its push preference is off. The inbox supports unread/read/all-read with a 300-row per-user retention limit, category preferences are global per user, and device subscriptions are stored per endpoint. Webhook URLs and event selection remain a manual Sonarr/Radarr setup step. The MVP does not yet deduplicate events, persist a notification outbox before delivery, retry failed pushes, offer per-service/event preferences, hide media titles from lock-screen text, or configure upstream webhooks automatically.
 
 ## Treat administrative access as a high-risk feature
 
@@ -176,7 +178,7 @@ The story document assigns each item a target completion milestone. M1 may imple
 ### Verification must exercise the actual trust boundaries
 
 - **Adapter contracts:** sanitized fixtures and live disposable instances for each declared version; verify real returned values, pagination, units, capabilities and errors. Record source versions for fixtures.
-- **State changes:** test a public action through Dasharr and independently observe the upstream state. Include partial batches, duplicate submissions, permission revocation and timeouts after upstream acceptance.
+- **State changes:** test a public action through Hubblarr and independently observe the upstream state. Include partial batches, duplicate submissions, permission revocation and timeouts after upstream acceptance.
 - **Security:** cross-user reads/writes, guessed service IDs, CSRF, expired sessions, webhook forgery/replay, SSRF/redirect/DNS cases, secret leakage, host-key mismatch and WebSocket authorization. Include requester attempts against admin-backed integrations.
 - **Real iPhone:** Safari and installed PWA on the declared minimum and current tested iOS versions; Add to Home Screen, notification permission/denial, locked phone delivery, notification deep links, badges, suspension/resume and service-worker updates. Playwright WebKit is useful but does not establish iPhone Web Push or installation behavior.
 - **Network:** LAN, cellular, VPN, reverse proxy, split DNS, upstream outage, gateway outage, auth challenge and network transition during a write. Verify no blind action replay.

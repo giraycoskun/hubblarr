@@ -18,6 +18,7 @@ import type { ServiceError } from '../../shared/types';
 const libraryQuery = z.object({
   q: z.string().trim().max(200).optional(),
   type: z.enum(['all', 'series', 'movie']).default('all'),
+  missing: z.enum(['true', 'false']).optional(),
   serviceId: z.string().optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(30)
@@ -93,6 +94,9 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
       );
     }
     if (query.type !== 'all') items = items.filter((item) => item.kind === query.type);
+    if (query.missing === 'true') {
+      items = items.filter((item) => (item.trackedStats?.missing ?? 0) > 0);
+    }
     items.sort((a, b) => a.title.localeCompare(b.title) || a.serviceName.localeCompare(b.serviceName));
     const total = items.length;
     const start = (query.page - 1) * query.pageSize;

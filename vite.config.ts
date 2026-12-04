@@ -17,8 +17,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024
       },
       manifest: {
-        name: 'Dasharr',
-        short_name: 'Dasharr',
+        name: 'Hubblarr',
+        short_name: 'Hubblarr',
         description: 'Manage your self-hosted media stack from your iPhone.',
         start_url: '/',
         scope: '/',

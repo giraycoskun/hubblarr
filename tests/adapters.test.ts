@@ -162,6 +162,147 @@ describe('Radarr adapter', () => {
   });
 });
 
+describe('Seerr adapter', () => {
+  it('reports request metrics and recent request showcase', async () => {
+    const { adapter } = setup('seerr');
+    expect(await adapter.ping()).toEqual({ appName: 'Seerr', version: '3.5.0' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Pending', value: '1' },
+      { label: 'Processing', value: '1' },
+      { label: 'Available', value: '2' },
+      { label: 'Requests', value: '6' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+    const requests = integration.sections.find((section) => section.title === 'Recent requests')!;
+    expect(requests.items).toHaveLength(3);
+    expect(requests.items[0]).toMatchObject({ title: 'Sinners', subtitle: 'Demo Owner · Pending', tone: 'warn' });
+    const server = integration.sections.find((section) => section.title === 'Server')!;
+    expect(server.items[0]).toMatchObject({ title: 'Seerr request service', subtitle: 'Version 3.5.0', tone: 'ok' });
+    expect(requests.items[0]!.actions?.map((action) => action.action)).toEqual(['approve', 'decline']);
+    expect(await adapter.requestAction!(101, 'approve')).toEqual({ message: 'Request approved' });
+    expect(await adapter.requestAction!(101, 'decline')).toEqual({ message: 'Request declined' });
+  });
+});
+
+describe('Jellyfin adapter', () => {
+  it('reports library counts, active sessions and server health', async () => {
+    const { adapter } = setup('jellyfin');
+    expect(await adapter.ping()).toEqual({ appName: 'Jellyfin', version: '10.10.7' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Movies', value: '24' },
+      { label: 'Series', value: '8' },
+      { label: 'Episodes', value: '312' },
+      { label: 'Active streams', value: '2' }
+    ]);
+    const integration = await adapter.integration!();
+    const sessions = integration.sections.find((section) => section.title === 'Active sessions')!;
+    expect(sessions.items).toHaveLength(2);
+    expect(sessions.items[0]).toMatchObject({ title: 'Dune: Part Two', tone: 'info' });
+    expect(sessions.items[1]).toMatchObject({ title: 'Severance', tone: 'warn' });
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Demo Jellyfin',
+      subtitle: '10.10.7 · Linux',
+      tone: 'ok'
+    });
+  });
+});
+
+describe('Beszel adapter', () => {
+  it('reports systems, container health and resource attention', async () => {
+    const { adapter } = setup('beszel');
+    expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Systems up', value: '2/3' },
+      { label: 'Avg CPU', value: '59%' },
+      { label: 'Avg memory', value: '66%' },
+      { label: 'Containers', value: '4/5' }
+    ]);
+
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+
+    const attention = integration.sections.find((section) => section.title === 'Attention')!;
+    expect(attention.items.map((item) => item.title)).toEqual([
+      'backup-box is down',
+      'old-importer is unhealthy',
+      'gpu-rig is under load'
+    ]);
+
+    const systems = integration.sections.find((section) => section.title === 'Systems')!;
+    expect(systems.items).toHaveLength(3);
+    expect(systems.items.find((item) => item.title === 'media-server')).toMatchObject({
+      subtitle: 'media-server · linux · up 3d 4h',
+      meta: 'CPU 24% · RAM 61% · Disk 48% · Load 0.82',
+      tone: 'ok'
+    });
+    expect(systems.items.find((item) => item.title === 'gpu-rig')?.tone).toBe('warn');
+
+    const containers = integration.sections.find((section) => section.title === 'Busiest containers')!;
+    expect(containers.items).toHaveLength(5);
+    expect(containers.items[0]).toMatchObject({
+      title: 'jellyfin',
+      subtitle: 'media-server · Up 3 days',
+      meta: 'CPU 16.8% · 2.0 GB',
+      tone: 'ok'
+    });
+    expect(containers.items.find((item) => item.title === 'sonarr')?.meta).toContain('Update available');
+    expect(containers.items.find((item) => item.title === 'paused-test')?.tone).toBe('warn');
+  });
+});
+
+describe('Bazarr adapter', () => {
+  it('reports wanted subtitles, providers and health', async () => {
+    const { adapter } = setup('bazarr');
+    expect(await adapter.ping()).toEqual({ appName: 'Bazarr', version: '1.5.1' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Missing movies', value: '3' },
+      { label: 'Missing episodes', value: '7' },
+      { label: 'Providers', value: '2' },
+      { label: 'Health issues', value: '1' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.sections.find((section) => section.title === 'Wanted movies')!.items[0]).toMatchObject({
+      title: 'Sinners',
+      subtitle: 'English, German',
+      tone: 'warn'
+    });
+    expect(integration.sections.find((section) => section.title === 'Wanted episodes')!.items[0]).toMatchObject({
+      title: 'Severance · 2x05',
+      tone: 'warn'
+    });
+    expect(integration.sections.find((section) => section.title === 'Health')!.items[0]).toMatchObject({
+      title: '/mnt/media/movies',
+      subtitle: 'Folder is not accessible',
+      tone: 'error'
+    });
+  });
+});
+
+describe('Prowlarr adapter', () => {
+  it('reports indexer health and usage metrics', async () => {
+    const { adapter } = setup('prowlarr');
+    expect(await adapter.ping()).toEqual({ appName: 'Prowlarr', version: '1.28.0.4824' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Indexers', value: '3' },
+      { label: 'Enabled', value: '2' },
+      { label: 'Queries', value: '1,270' },
+      { label: 'Grabs', value: '36' }
+    ]);
+    const integration = await adapter.integration!();
+    expect(integration.sections.find((section) => section.title === 'Indexers')!.items[1]).toMatchObject({
+      title: '1337x',
+      subtitle: 'torrent · Enabled',
+      tone: 'ok'
+    });
+    expect(integration.sections.find((section) => section.title === 'Health')!.items[1]).toMatchObject({
+      title: 'TorrentLeech',
+      subtitle: 'Indexer authentication failed',
+      tone: 'error'
+    });
+  });
+});
+
 describe('qBittorrent adapter', () => {
   it('logs in, reports transfer stats and controls torrents', async () => {
     const { adapter } = setup('qbittorrent');
@@ -170,6 +311,16 @@ describe('qBittorrent adapter', () => {
     expect(summary.downloadBps).toBe(12_000_000);
     expect(summary.active).toBe(2);
     expect(summary.paused).toBe(1);
+    expect(summary.statusCounts).toMatchObject({
+      downloading: 1,
+      seeding: 1,
+      paused: 1,
+      queued: 0,
+      checking: 0,
+      error: 0,
+      completed: 0,
+      unknown: 0
+    });
     const queue = await adapter.queue!();
     expect(queue).toHaveLength(3);
     expect(queue[0]!.status).toBe('downloading');
@@ -198,6 +349,16 @@ describe('SABnzbd adapter', () => {
     const summary = await adapter.downloadSummary!();
     expect(summary.downloadBps).toBe(1_433_600);
     expect(summary.freeBytes).toBeCloseTo(820.5 * 1024 ** 3);
+    expect(summary.statusCounts).toMatchObject({
+      downloading: 1,
+      queued: 1,
+      seeding: 0,
+      paused: 0,
+      checking: 0,
+      error: 0,
+      completed: 0,
+      unknown: 0
+    });
     const queue = await adapter.queue!();
     expect(queue).toHaveLength(2);
     expect(queue[0]).toMatchObject({ name: 'The.Studio.S01E03.1080p.WEB-DL', status: 'downloading' });

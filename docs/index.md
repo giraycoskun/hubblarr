@@ -1,0 +1,68 @@
+# Hubblarr
+
+**Your self-hosted media stack, managed from an iPhone Home Screen.**
+
+Hubblarr is an iPhone-first progressive web app backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a hosted control plane or a vendor account.
+
+![Hubblarr dashboard](screenshots/dashboard.png)
+
+## Why it exists
+
+Most media-stack apps are native clients that connect directly from your phone to each service. Hubblarr takes a different route:
+
+- The browser only talks to **your** Hubblarr gateway.
+- The gateway holds the upstream credentials, encrypted at rest.
+- The gateway does the server-side work: queuing, webhooks, retries and Web Push.
+- You install the UI from Safari on iPhone/iPad or Chrome on Android with **Add to Home Screen**; there is no App Store listing.
+
+This gives you one stable private endpoint for the phone and a smaller credential surface on the device. The tradeoff is that you must run the gateway on your LAN or behind a VPN/reverse proxy.
+
+[Read the full comparison with Helmarr and Dasharr](why-hubblarr.md).
+
+## Current surface
+
+| Area | What works |
+| --- | --- |
+| Library | Combined Sonarr/Radarr library, search and filters, item details, missing titles, calendar |
+| Actions | Monitor series/seasons/movies, automatic search, release search and grab, add/remove media |
+| Downloads | qBittorrent and SABnzbd queues, speeds, progress, ETA, pause/resume/delete, per-status torrent counts |
+| Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin and Beszel health showcases |
+| Household | Owner/member accounts, per-service grants, session revocation |
+| Notifications | In-app inbox, unread badge, deep links, category preferences, Web Push test delivery, Sonarr/Radarr webhooks |
+| PWA | Standalone install, offline app shell, update prompt, safe-area layout |
+
+## Architecture
+
+```text
+iPhone PWA  ──HTTPS──>  Hubblarr gateway  ──HTTP(S)──>  Sonarr / Radarr
+  (no upstream                 │                        qBittorrent / SABnzbd
+   credentials)                ├── SQLite (encrypted secrets, sessions, grants)
+                               ├── Web Push (VAPID)
+                               └── service worker for the app shell
+```
+
+The gateway is the only component that holds upstream credentials. This avoids browser CORS and mixed-content restrictions, lets alerts work while the app is closed, and keeps API keys out of localStorage, IndexedDB and browser bundles.
+
+## Status
+
+The MVP is implemented and tested against a local mock stack. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs. First-hand verification against every upstream version is still ongoing.
+
+Remaining Helmarr integrations and the PWA parity exceptions are tracked in [Feature user stories](features-user-stories.md) and the [technical plan](technical-plan.md).
+
+Deployment is described in [Deployment](deployment.md): GitHub Actions tests and notifies Komodo, development builds run in Komodo, and production images are published from version tags to GHCR.
+
+## Install the docs locally
+
+The Docker image builds the docs and serves them at `/docs` on the same origin. To run the source site locally:
+
+```bash
+uvx --from mkdocs-material mkdocs serve
+```
+
+The site is built from this `docs/` directory with Material for MkDocs and deployed to GitHub Pages by `.github/workflows/pages.yml` on `main`.
+
+## License
+
+Hubblarr is **source-available**, not OSI open source. It is licensed under the [PolyForm Strict License 1.0.0](licensing.md): personal, noncommercial self-use only, with no warranty. Commercial use, redistribution and derivative works require a separate license from the copyright holder.
+
+See [Licensing](licensing.md) for the dependency audit and the exact permissions.

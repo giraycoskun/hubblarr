@@ -17,7 +17,7 @@ import {
   Switch
 } from '../components/ui';
 
-const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd'];
+const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin', 'beszel'];
 
 export function ServiceForm() {
   const { id } = useParams();
@@ -33,7 +33,7 @@ export function ServiceForm() {
   });
 
   const [type, setType] = useState<ServiceType>('sonarr');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(SERVICE_META.sonarr.label);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [username, setUsername] = useState('');
@@ -73,19 +73,23 @@ export function ServiceForm() {
     return Object.fromEntries(entries) as Record<string, string>;
   };
 
+  const formInput = (): ServiceInput => {
+    const headers = parseHeaders();
+    return {
+      name: name.trim(),
+      type,
+      baseUrl: baseUrl.trim(),
+      enabled,
+      ...(username.trim() ? { username: username.trim() } : {}),
+      ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      ...(password ? { password } : {}),
+      ...(headers ? { headers } : {})
+    };
+  };
+
   const save = useMutation({
     mutationFn: async () => {
-      const headers = parseHeaders();
-      const input: ServiceInput = {
-        name: name.trim(),
-        type,
-        baseUrl: baseUrl.trim(),
-        enabled,
-        ...(username.trim() ? { username: username.trim() } : {}),
-        ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-        ...(password ? { password } : {}),
-        ...(headers ? { headers } : {})
-      };
+      const input = formInput();
       if (editing) return api.updateService(id!, input);
       return api.createService(input);
     },
@@ -99,11 +103,28 @@ export function ServiceForm() {
     onError: (reason) => setError(errorText(reason))
   });
 
+  const testHook = useMutation({
+    mutationFn: () => api.testWebhook(id!),
+    onSuccess: (result) => {
+      toast.show(
+        result.created > 0
+          ? `Test event created ${result.created} notification${result.created === 1 ? '' : 's'}`
+          : 'Test event sent, but this category is turned off in notification preferences',
+        result.created > 0 ? 'success' : 'default'
+      );
+      if (result.created > 0) void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (reason) => toast.show(errorText(reason), 'error')
+  });
+
   const test = useMutation({
-    mutationFn: () => api.testService(id!),
+    mutationFn: () => api.testService(id!, formInput()),
     onSuccess: (result) => {
       setTestResult(result);
-      if (result.ok) toast.show(`Connected to ${result.appName ?? 'service'}`, 'success');
+      toast.show(
+        result.ok ? `Connected to ${result.appName ?? 'service'}` : result.message ?? 'Connection failed',
+        result.ok ? 'success' : 'error'
+      );
     },
     onError: (reason) => setError(errorText(reason))
   });
@@ -176,7 +197,7 @@ export function ServiceForm() {
       <PageHeader
         eyebrow={editing ? 'Connection' : 'New connection'}
         title={editing ? 'Edit service' : 'Add a service'}
-        subtitle="Dasharr talks to your service from this gateway. Credentials are encrypted at rest."
+        subtitle="Hubblarr talks to your service from this gateway. Credentials are encrypted at rest."
       />
 
       <form className="form-stack" onSubmit={submit}>
@@ -190,6 +211,7 @@ export function ServiceForm() {
                 aria-checked={type === option}
                 className={`type-card ${type === option ? 'type-card-active' : ''}`}
                 onClick={() => {
+                  if (!name.trim() || name === SERVICE_META[type].label) setName(SERVICE_META[option].label);
                   setType(option);
                   setApiKey('');
                   setUsername('');
@@ -245,7 +267,7 @@ export function ServiceForm() {
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder={editing ? 'Leave blank to keep the current key' : 'Settings → General → API Key'}
+              placeholder={editing ? 'Leave blank to keep the current key' : meta.apiKeyPlaceholder ?? 'Settings → General → API Key'}
             />
           </label>
         ) : (
@@ -318,7 +340,7 @@ export function ServiceForm() {
           </div>
           <p>
             In {SERVICE_META[type].label}, open Settings → Connect → Add → Webhook, paste this URL and enable
-            grabs, imports, health issues and test. Dasharr will push those events to your registered phones.
+            grabs, imports, health issues and test. Hubblarr will push those events to your registered phones.
           </p>
           <div className="copy-row">
             <textarea
@@ -334,6 +356,15 @@ export function ServiceForm() {
             </Button>
           </div>
           <small>Treat this URL as a secret. Rotate it by deleting and re-adding the service if it leaks.</small>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<FlaskConical size={16} />}
+            loading={testHook.isPending}
+            onClick={() => testHook.mutate()}
+          >
+            Send test event
+          </Button>
         </section>
       ) : null}
 

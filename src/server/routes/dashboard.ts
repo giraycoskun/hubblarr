@@ -61,6 +61,8 @@ export function registerDashboardRoutes(app: FastifyInstance, context: AppContex
     let libraryTotal = 0;
     let libraryHave = 0;
     let libraryMissing = 0;
+    const movies = { total: 0, have: 0, missing: 0 };
+    const episodes = { total: 0, have: 0, missing: 0 };
     const downloads: DownloadSummary[] = [];
 
     settled.forEach((result, index) => {
@@ -69,9 +71,14 @@ export function registerDashboardRoutes(app: FastifyInstance, context: AppContex
         cards.push(result.value.card);
         if (result.value.library) {
           for (const item of result.value.library) {
-            libraryTotal += item.stats.total ?? 0;
-            libraryHave += item.stats.have ?? 0;
-            libraryMissing += item.stats.missing ?? 0;
+            const health = item.trackedStats ?? item.stats;
+            libraryTotal += health.total ?? 0;
+            libraryHave += health.have ?? 0;
+            libraryMissing += health.missing ?? 0;
+            const bucket = item.kind === 'movie' ? movies : episodes;
+            bucket.total += health.total ?? 0;
+            bucket.have += health.have ?? 0;
+            bucket.missing += health.missing ?? 0;
           }
         }
         if (result.value.download) downloads.push(result.value.download);
@@ -92,7 +99,7 @@ export function registerDashboardRoutes(app: FastifyInstance, context: AppContex
     const upcoming = await upcomingEntries(context, services);
     const data: DashboardData = {
       services: cards,
-      library: { total: libraryTotal, have: libraryHave, missing: libraryMissing },
+      library: { total: libraryTotal, have: libraryHave, missing: libraryMissing, movies, episodes },
       downloads,
       upcoming,
       generatedAt: new Date().toISOString()

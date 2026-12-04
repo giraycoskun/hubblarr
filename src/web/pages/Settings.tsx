@@ -7,6 +7,7 @@ import {
   Download,
   KeyRound,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Smartphone,
@@ -174,7 +175,7 @@ export function SettingsPage() {
             <EmptyState
               icon={<Download size={28} />}
               title="No services yet"
-              message="Connect the services you already run. Dasharr talks to them directly from this gateway."
+              message="Connect the services you already run. Hubblarr talks to them directly from this gateway."
               action={
                 <Link to="/settings/services/new" className="btn btn-primary btn-md">
                   <Plus size={18} />
@@ -213,7 +214,7 @@ export function SettingsPage() {
                         <RefreshCw size={16} className={check?.isFetching ? 'spin' : ''} />
                       </IconButton>
                       <Link to={`/settings/services/${service.id}`} className="icon-btn" aria-label={`Edit ${service.name}`}>
-                        <ChevronRight size={19} />
+                        <Pencil size={17} />
                       </Link>
                       <IconButton
                         label={`Delete ${service.name}`}
@@ -242,7 +243,7 @@ export function SettingsPage() {
               <span className="settings-link-icon"><Bell size={18} /></span>
               <span className="settings-link-copy">
                 <strong>Notifications</strong>
-                <small>Push alerts on this iPhone</small>
+                <small>Push alerts on this device</small>
               </span>
               <ChevronRight size={18} />
             </Link>
@@ -254,7 +255,7 @@ export function SettingsPage() {
             <span className="settings-link-icon"><Bell size={18} /></span>
             <span className="settings-link-copy">
               <strong>Notifications</strong>
-              <small>Push alerts on this iPhone</small>
+              <small>Push alerts on this device</small>
             </span>
             <ChevronRight size={18} />
           </Link>
@@ -285,13 +286,15 @@ export function SettingsPage() {
         <div className="install-card">
           <Smartphone size={22} aria-hidden="true" />
           <div>
-            <h3>Install on your iPhone</h3>
-            <p>Open Dasharr in Safari, tap Share, then “Add to Home Screen”. Notifications and standalone mode need the installed app.</p>
+            <h3>Install on your phone</h3>
+            <p>On iPhone or iPad, open Hubblarr in Safari, tap Share, then “Add to Home Screen”.</p>
+            <p>On Android, open Hubblarr in Chrome, tap the menu, then “Install app” (or “Add to Home screen”).</p>
+            <p>Notifications and standalone mode need the installed app.</p>
           </div>
         </div>
       ) : null}
 
-      <p className="generated-at">Dasharr 0.0.1 · self-hosted gateway</p>
+      <p className="generated-at">Hubblarr 0.0.1 · self-hosted gateway</p>
 
       <ChangePasswordSheet open={passwordOpen} onClose={() => setPasswordOpen(false)} />
 

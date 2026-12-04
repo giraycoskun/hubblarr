@@ -92,9 +92,9 @@ describe('service configuration', () => {
       payload: { eventType: 'Test' }
     });
     expect(hook.statusCode).toBe(200);
-    expect(hook.json()).toEqual({ ok: true, sent: 0 });
+    expect(hook.json()).toEqual({ ok: true, sent: 0, created: 1 });
     expect(
-      test.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'webhook.report'")?.count
+      test.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'notification.ingest'")?.count
     ).toBe(1);
 
     const metadata = await authed(test.app, cookie, {
@@ -125,6 +125,35 @@ describe('service configuration', () => {
     expect(list.json().some((service: { id: string }) => service.id === sabnzbd.id)).toBe(false);
   });
 
+  it('tests unsaved credentials without saving them', async () => {
+    const saved = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${sonarr.id}`,
+      payload: { apiKey: 'wrong-api-key' }
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const withSavedKey = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`
+    });
+    expect(withSavedKey.json()).toMatchObject({ ok: false });
+    expect(withSavedKey.json().message).toMatch(/Authentication failed/);
+
+    const withDraftKey = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`,
+      payload: { baseUrl: `${mock.url}/sonarr`, apiKey: 'test-api-key' }
+    });
+    expect(withDraftKey.json()).toMatchObject({ ok: true, appName: 'Sonarr' });
+
+    const stillSaved = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/test`
+    });
+    expect(stillSaved.json()).toMatchObject({ ok: false });
+  });
+
   it('returns a structured failure for an unreachable service', async () => {
     const dead = await createService(test.app, cookie, {
       name: 'Offline',
@@ -139,14 +168,257 @@ describe('service configuration', () => {
   });
 });
 
+describe('integration showcases', () => {
+  it('exposes custom health metrics and sections for integration services', async () => {
+    const seerr = await createService(test.app, cookie, {
+      name: 'Seerr',
+      type: 'seerr',
+      baseUrl: `${mock.url}/seerr`,
+      apiKey: 'test-api-key'
+    });
+    const bazarr = await createService(test.app, cookie, {
+      name: 'Bazarr',
+      type: 'bazarr',
+      baseUrl: `${mock.url}/bazarr`,
+      apiKey: 'test-api-key'
+    });
+    const prowlarr = await createService(test.app, cookie, {
+      name: 'Prowlarr',
+      type: 'prowlarr',
+      baseUrl: `${mock.url}/prowlarr`,
+      apiKey: 'test-api-key'
+    });
+    const jellyfin = await createService(test.app, cookie, {
+      name: 'Jellyfin',
+      type: 'jellyfin',
+      baseUrl: `${mock.url}/jellyfin`,
+      apiKey: 'test-api-key'
+    });
+    const beszel = await createService(test.app, cookie, {
+      name: 'Beszel',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
+      apiKey: 'test-api-key'
+    });
+
+    const seerrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${seerr.id}/integration`
+    });
+    expect(seerrView.statusCode).toBe(200);
+    expect(seerrView.json().service).toMatchObject({ name: 'Seerr', type: 'seerr' });
+    expect(seerrView.json().health).toMatchObject({ status: 'ok', appName: 'Seerr' });
+    expect(seerrView.json().metrics).toEqual([
+      { label: 'Pending', value: '1' },
+      { label: 'Processing', value: '1' },
+      { label: 'Available', value: '2' },
+      { label: 'Requests', value: '6' }
+    ]);
+    expect(seerrView.json().sections[0].items[0]).toMatchObject({
+      title: 'Sinners',
+      tone: 'warn',
+      actions: [{ label: 'Approve', action: 'approve' }, { label: 'Decline', action: 'decline' }]
+    });
+
+    const approved = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/approve`
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(approved.json()).toEqual({ message: 'Request approved' });
+    const declined = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/decline`
+    });
+    expect(declined.json()).toEqual({ message: 'Request declined' });
+
+    const member = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'requests', displayName: 'Requests Member', password: 'another-good-password' }
+    });
+    const memberCookie = await login(test.app, 'requests', 'another-good-password');
+    const forbidden = await authed(test.app, memberCookie, {
+      method: 'POST',
+      url: `/api/services/${seerr.id}/integration/requests/101/approve`
+    });
+    expect(member.statusCode).toBe(200);
+    expect(forbidden.statusCode).toBe(403);
+
+    const bazarrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${bazarr.id}/integration`
+    });
+    expect(bazarrView.statusCode).toBe(200);
+    expect(bazarrView.json().metrics).toEqual([
+      { label: 'Missing movies', value: '3' },
+      { label: 'Missing episodes', value: '7' },
+      { label: 'Providers', value: '2' },
+      { label: 'Health issues', value: '1' }
+    ]);
+
+    const prowlarrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${prowlarr.id}/integration`
+    });
+    expect(prowlarrView.statusCode).toBe(200);
+    expect(prowlarrView.json().metrics).toEqual([
+      { label: 'Indexers', value: '3' },
+      { label: 'Enabled', value: '2' },
+      { label: 'Queries', value: '1,270' },
+      { label: 'Grabs', value: '36' }
+    ]);
+    expect(prowlarrView.json().sections.find((section: { title: string }) => section.title === 'Health').items).toHaveLength(2);
+
+    const jellyfinView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${jellyfin.id}/integration`
+    });
+    expect(jellyfinView.statusCode).toBe(200);
+    expect(jellyfinView.json().metrics).toEqual([
+      { label: 'Movies', value: '24' },
+      { label: 'Series', value: '8' },
+      { label: 'Episodes', value: '312' },
+      { label: 'Active streams', value: '2' }
+    ]);
+    expect(jellyfinView.json().sections.find((section: { title: string }) => section.title === 'Active sessions').items).toHaveLength(2);
+
+    const beszelView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${beszel.id}/integration`
+    });
+    expect(beszelView.statusCode).toBe(200);
+    expect(beszelView.json().health).toMatchObject({ status: 'ok', appName: 'Beszel', version: '0.21.2' });
+    expect(beszelView.json().metrics).toEqual([
+      { label: 'Systems up', value: '2/3' },
+      { label: 'Avg CPU', value: '59%' },
+      { label: 'Avg memory', value: '66%' },
+      { label: 'Containers', value: '4/5' }
+    ]);
+    expect(
+      beszelView.json().sections.find((section: { title: string }) => section.title === 'Attention').items
+    ).toHaveLength(3);
+    expect(
+      beszelView.json().sections.find((section: { title: string }) => section.title === 'Busiest containers').items[0]
+    ).toMatchObject({ title: 'jellyfin', tone: 'ok' });
+
+    const unsupported = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${sonarr.id}/integration`
+    });
+    expect(unsupported.statusCode).toBe(400);
+    expect(unsupported.json().error.code).toBe('not_integration_service');
+  });
+});
+
+describe('notification inbox', () => {
+  it('stores events, tracks unread state and honors category preferences', async () => {
+    const testEvent = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    expect(testEvent.statusCode).toBe(200);
+    expect(testEvent.json()).toMatchObject({ ok: true, created: 1, sent: 0 });
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications' });
+    expect(inbox.statusCode).toBe(200);
+    expect(inbox.json().unread).toBe(1);
+    expect(inbox.json().items[0]).toMatchObject({
+      serviceName: 'Sonarr',
+      category: 'test',
+      title: 'Sonarr webhook connected',
+      url: '/settings/notifications'
+    });
+    const notificationId = inbox.json().items[0].id as string;
+
+    const read = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/notifications/${notificationId}/read`
+    });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().unread).toBe(0);
+
+    const preferences = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: '/api/notification-preferences',
+      payload: { preferences: [{ category: 'test', inApp: false, push: false }] }
+    });
+    expect(preferences.statusCode).toBe(200);
+    expect(preferences.json().find((preference: { category: string }) => preference.category === 'test')).toMatchObject({
+      inApp: false,
+      push: false
+    });
+
+    const disabledEvent = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    expect(disabledEvent.json()).toMatchObject({ ok: true, created: 0, sent: 0 });
+    const after = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications' });
+    expect(after.json().items).toHaveLength(1);
+    expect(after.json().unread).toBe(0);
+  });
+
+  it('marks every notification read and scopes events to granted services', async () => {
+    const second = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${radarr.id}/webhook/test`
+    });
+    expect(second.statusCode).toBe(200);
+    const allRead = await authed(test.app, cookie, { method: 'POST', url: '/api/notifications/read-all' });
+    expect(allRead.statusCode).toBe(200);
+    expect(allRead.json().unread).toBe(0);
+
+    const created = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'notify', displayName: 'Notify Member', password: 'another-good-password' }
+    });
+    const memberId = created.json().user.id as string;
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [radarr.id] }
+    });
+    const memberCookie = await login(test.app, 'notify', 'another-good-password');
+    const memberInbox = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(memberInbox.json().items).toHaveLength(0);
+
+    await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/webhook/test`
+    });
+    const stillEmpty = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(stillEmpty.json().items).toHaveLength(0);
+
+    await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${radarr.id}/webhook/test`
+    });
+    const granted = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications' });
+    expect(granted.json().items).toHaveLength(1);
+    expect(granted.json().items[0].serviceName).toBe('Radarr');
+  });
+});
+
 describe('dashboard, library and calendar', () => {
   it('aggregates real values across services', async () => {
+    const unreleased = mock.state.movies.find((movie) => movie.title === 'Sinners')!;
+    unreleased.monitored = true;
+    unreleased.status = 'announced';
+
     const dashboard = await authed(test.app, cookie, { method: 'GET', url: '/api/dashboard' });
     expect(dashboard.statusCode).toBe(200);
     const data = dashboard.json();
     expect(data.services).toHaveLength(4);
     expect(data.services.every((service: { health: { status: string } }) => service.health.status === 'ok')).toBe(true);
-    expect(data.library).toEqual({ total: 33, have: 29, missing: 4 });
+    expect(data.library).toEqual({
+      total: 20,
+      have: 17,
+      missing: 3,
+      movies: { total: 1, have: 1, missing: 0 },
+      episodes: { total: 19, have: 16, missing: 3 }
+    });
     expect(data.downloads).toHaveLength(2);
     expect(data.upcoming.length).toBeGreaterThanOrEqual(2);
 
@@ -163,6 +435,14 @@ describe('dashboard, library and calendar', () => {
     expect(search.json().items[0].title).toBe('Dune: Part Two');
     const paged = await authed(test.app, cookie, { method: 'GET', url: '/api/library?page=2&pageSize=2' });
     expect(paged.json().items).toHaveLength(2);
+
+    const missing = await authed(test.app, cookie, { method: 'GET', url: '/api/library?missing=true' });
+    expect(missing.statusCode).toBe(200);
+    expect(missing.json().total).toBe(1);
+    expect(missing.json().items[0]).toMatchObject({
+      title: 'Severance',
+      trackedStats: { total: 19, have: 16, missing: 3 }
+    });
   });
 
   it('returns item details and a sorted combined calendar', async () => {
@@ -301,6 +581,16 @@ describe('downloads', () => {
     expect(data.clients).toHaveLength(2);
     expect(data.items).toHaveLength(5);
     expect(data.errors).toEqual([]);
+    expect(data.clients.find((client: { serviceType: string }) => client.serviceType === 'qbittorrent').statusCounts).toMatchObject({
+      downloading: 1,
+      seeding: 1,
+      paused: 1,
+      queued: 0
+    });
+    expect(data.clients.find((client: { serviceType: string }) => client.serviceType === 'sabnzbd').statusCounts).toMatchObject({
+      downloading: 1,
+      queued: 1
+    });
 
     const pause = await authed(test.app, cookie, {
       method: 'POST',
