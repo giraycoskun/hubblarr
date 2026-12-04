@@ -34,15 +34,16 @@ Stacks. Runtime env files and data live on their assigned hosts under
 
 ## First-run setup token
 
-Set a fixed token in each environment's runtime env file before the first
-start:
+Set a fixed token in the Komodo Stack Environment before the first start:
 
 ```bash
 openssl rand -hex 16
 ```
 
-Add the result as `HUBBLARR_SETUP_TOKEN=...` in
-`/opt/stacks/hubblarr-dev/.env` and `/opt/stacks/hubblarr/.env`.
+Add the result as `HUBBLARR_SETUP_TOKEN` for the `hubblarr-dev` and `hubblarr`
+Stacks. The compose files pass `${HUBBLARR_SETUP_TOKEN}` into the container,
+so set it in Komodo rather than only in a runtime file. For plain Docker
+Compose, use the `.env` file instead.
 
 The gateway prints the active token at startup while no owner account exists.
 When the variable is set, that value is used and printed. Otherwise the gateway
@@ -57,9 +58,9 @@ docker exec <hubblarr-container> npm run setup-token
 Add `-- --rotate` to replace a generated token explicitly. The token is deleted
 once the owner account exists.
 
-Complete the owner setup, then remove the variable from the env file. It is
-ignored once an owner exists, but keeping it out of the environment avoids
-leaving a known setup secret around.
+Complete the owner setup, then remove the variable from the stack
+environment. It is ignored once an owner exists, but keeping it out of the
+environment avoids leaving a known setup secret around.
 
 Set the Actions variable `KOMODO_URL` to the tailnet HTTPS endpoint.
 The deploy jobs use `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` with Tailscale
