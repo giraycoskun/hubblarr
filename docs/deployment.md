@@ -44,14 +44,18 @@ openssl rand -hex 16
 Add the result as `HUBBLARR_SETUP_TOKEN=...` in
 `/opt/stacks/hubblarr-dev/.env` and `/opt/stacks/hubblarr/.env`.
 
-When the variable is set, the gateway uses that value and does not write a
-token to the logs. If it is unset, the gateway generates a token, prints it in
-the container logs, and rotates it on every restart until the owner account
-exists. To issue a new token without restarting, run:
+The gateway prints the active token at startup while no owner account exists.
+When the variable is set, that value is used and printed. Otherwise the gateway
+generates a token, stores it encrypted, prints it, and keeps it valid across
+restarts; generated tokens expire 24 hours after creation. To print the active
+token without restarting, run:
 
 ```bash
 docker exec <hubblarr-container> npm run setup-token
 ```
+
+Add `-- --rotate` to replace a generated token explicitly. The token is deleted
+once the owner account exists.
 
 Complete the owner setup, then remove the variable from the env file. It is
 ignored once an owner exists, but keeping it out of the environment avoids

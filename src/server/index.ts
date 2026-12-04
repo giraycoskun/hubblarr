@@ -6,17 +6,19 @@ const config = loadConfig();
 const db = new Db(config.databasePath);
 const { app, context } = await buildApp(config, db);
 
-const setupToken = context.auth.rotateSetupToken();
+const setupToken = context.auth.ensureSetupToken();
 if (setupToken) {
   app.log.warn('---------------------------------------------------------------');
-  app.log.warn('Hubblarr first-run setup token (valid for 24 hours):');
+  app.log.warn('Hubblarr first-run setup token:');
   app.log.warn(setupToken);
-  app.log.warn('Open the app and enter this token to create the owner account.');
-  app.log.warn('Set HUBBLARR_SETUP_TOKEN in the stack environment to choose this token instead of reading it from logs.');
-  app.log.warn('To issue a new token later, run "npm run setup-token" in the container.');
+  app.log.warn('Enter it in the setup screen to create the owner account.');
+  if (config.setupToken) {
+    app.log.warn('Source: HUBBLARR_SETUP_TOKEN environment variable. It stays valid until setup completes.');
+  } else {
+    app.log.warn('This generated token survives restarts and expires 24 hours after creation.');
+    app.log.warn('To print the same token again, run "npm run setup-token" in the container.');
+  }
   app.log.warn('---------------------------------------------------------------');
-} else if (context.store.countUsers() === 0 && config.setupToken) {
-  app.log.warn('Hubblarr first-run setup is pending; use the fixed HUBBLARR_SETUP_TOKEN from the environment.');
 }
 
 const shutdown = async (signal: string) => {

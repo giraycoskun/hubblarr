@@ -14,8 +14,9 @@ export function registerAuthRoutes(app: FastifyInstance, context: AppContext): v
     const found = context.auth.authenticate(sessionToken(request));
     const setupRequired = context.store.countUsers() === 0;
     if (setupRequired) {
-      const freshToken = context.auth.ensureSetupToken();
-      if (freshToken) request.log.warn(`New first-run setup token: ${freshToken}`);
+      const previous = context.auth.getSetupToken();
+      const token = context.auth.ensureSetupToken();
+      if (token && token !== previous) request.log.warn(`New first-run setup token: ${token}`);
     }
     return {
       setupRequired,

@@ -12,7 +12,7 @@ import { TEST_PASSWORD } from './helpers';
 const dirs: string[] = [];
 const databases: Db[] = [];
 
-function createAuth(env: NodeJS.ProcessEnv = {}): AuthService {
+function createAuth(env: NodeJS.ProcessEnv = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hubblarr-setup-token-'));
   dirs.push(dir);
   const config = loadConfig({
@@ -23,7 +23,8 @@ function createAuth(env: NodeJS.ProcessEnv = {}): AuthService {
   });
   const db = new Db(':memory:');
   databases.push(db);
-  return new AuthService(new Store(db, config.masterKey), config);
+  const store = new Store(db, config.masterKey);
+  return { auth: new AuthService(store, config), store, config };
 }
 
 afterEach(() => {
@@ -32,12 +33,47 @@ afterEach(() => {
 });
 
 describe('first-run setup tokens', () => {
-  it('rotates the pending token and rejects the replaced token', async () => {
-    const auth = createAuth();
+  it('reuses the generated token across a restart and accepts it', async () => {
+    const { auth, store, config } = createAuth();
 
-    const first = auth.rotateSetupToken();
-    const second = auth.rotateSetupToken();
+    const first = auth.ensureSetupToken();
     expect(first).toBeTruthy();
+    expect(auth.ensureSetupToken()).toBe(first);
+
+    const restarted = new AuthService(store, config);
+    expect(restarted.ensureSetupToken()).toBe(first);
+
+    const result = await restarted.setup({
+      token: first!,
+      username: 'owner',
+      displayName: 'Owner',
+      password: TEST_PASSWORD
+    });
+    expect(result.user.role).toBe('owner');
+    expect(restarted.ensureSetupToken()).toBeUndefined();
+  });
+
+  it('returns the fixed environment token without generating one', async () => {
+    const { auth } = createAuth({ HUBBLARR_SETUP_TOKEN: 'fixed-setup-token' });
+
+    expect(auth.ensureSetupToken()).toBe('fixed-setup-token');
+    expect(auth.getSetupToken()).toBe('fixed-setup-token');
+    expect(auth.rotateSetupToken()).toBeUndefined();
+
+    const result = await auth.setup({
+      token: 'fixed-setup-token',
+      username: 'owner',
+      displayName: 'Owner',
+      password: TEST_PASSWORD
+    });
+    expect(result.user.role).toBe('owner');
+  });
+
+  it('replaces the token only when rotation is explicit', async () => {
+    const { auth } = createAuth();
+
+    const first = auth.ensureSetupToken();
+    const second = auth.rotateSetupToken();
     expect(second).toBeTruthy();
     expect(second).not.toBe(first);
 
@@ -47,22 +83,6 @@ describe('first-run setup tokens', () => {
 
     const result = await auth.setup({
       token: second!,
-      username: 'owner',
-      displayName: 'Owner',
-      password: TEST_PASSWORD
-    });
-    expect(result.user.role).toBe('owner');
-    expect(auth.rotateSetupToken()).toBeUndefined();
-  });
-
-  it('uses the fixed environment token and does not generate one', async () => {
-    const auth = createAuth({ HUBBLARR_SETUP_TOKEN: 'fixed-setup-token' });
-
-    expect(auth.ensureSetupToken()).toBeUndefined();
-    expect(auth.rotateSetupToken()).toBeUndefined();
-
-    const result = await auth.setup({
-      token: 'fixed-setup-token',
       username: 'owner',
       displayName: 'Owner',
       password: TEST_PASSWORD

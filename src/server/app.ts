@@ -43,6 +43,10 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
         ? false
         : {
             level: config.logLevel,
+            timestamp: () => {
+              const now = new Date();
+              return `,"time":"${now.toISOString()}","timeUnix":${now.getTime()}`;
+            },
             redact: {
               paths: [
                 'req.headers.cookie',
