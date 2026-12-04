@@ -35,3 +35,19 @@ this repository's `dev` ref and release tag refs. If the identity checks
 `job_workflow_ref`, allow `.github/workflows/deploy.yml`. Give the Komodo
 service user Write on the Build and on both Stacks for the update and deploy
 requests, with permission to inspect containers.
+
+## Rollback and data
+
+To roll back in Komodo, set the production Stack to the previous release's
+Compose commit, `IMAGE_TAG` and digest-pinned `IMAGE_REF` before deploying it.
+Keep a backup of the production database and master key before upgrades.
+The development and production databases and credentials are separate.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Tailscale connection fails | Check the OIDC subject, audience and `tag:ci` access to the Komodo HTTPS endpoint. |
+| Komodo rejects the API request | Check the service credentials, resource permissions and container inspection permission. |
+| Production image pull fails | Check the Stack's GHCR read account and the digest from the publish job. |
+| Build or deploy fails | Open the update ID printed by the workflow in Komodo. |
