@@ -32,6 +32,31 @@ Komodo and disable Git webhooks, image polling and automatic updates for these
 Stacks. Runtime env files and data live on their assigned hosts under
 `/opt/stacks/hubblarr-dev` and `/opt/stacks/hubblarr`.
 
+## First-run setup token
+
+Set a fixed token in each environment's runtime env file before the first
+start:
+
+```bash
+openssl rand -hex 16
+```
+
+Add the result as `HUBBLARR_SETUP_TOKEN=...` in
+`/opt/stacks/hubblarr-dev/.env` and `/opt/stacks/hubblarr/.env`.
+
+When the variable is set, the gateway uses that value and does not write a
+token to the logs. If it is unset, the gateway generates a token, prints it in
+the container logs, and rotates it on every restart until the owner account
+exists. To issue a new token without restarting, run:
+
+```bash
+docker exec <hubblarr-container> npm run setup-token
+```
+
+Complete the owner setup, then remove the variable from the env file. It is
+ignored once an owner exists, but keeping it out of the environment avoids
+leaving a known setup secret around.
+
 Set the Actions variable `KOMODO_URL` to the tailnet HTTPS endpoint.
 The deploy jobs use `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` with Tailscale
 workload identity federation, and `KOMODO_API_KEY` and `KOMODO_API_SECRET` to
@@ -55,4 +80,5 @@ The development and production databases and credentials are separate.
 | Tailscale connection fails | Check the OIDC subject, audience and `tag:ci` access to the Komodo HTTPS endpoint. |
 | Komodo rejects the API request | Check the service credentials, resource permissions and container inspection permission. |
 | Production image pull fails | Check the Stack's GHCR read account and the digest from the publish job. |
+| Setup token is missing from logs | Check the `hubblarr` service logs in Komodo, run `docker exec <hubblarr-container> npm run setup-token`, or set `HUBBLARR_SETUP_TOKEN` in the stack env file and recreate it. |
 | Build or deploy fails | Open the update ID printed by the workflow in Komodo. |

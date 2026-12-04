@@ -20,21 +20,15 @@ export interface Config {
   logLevel: string;
 }
 
-/** New HUBBLARR_* names win; DASHARR_* remains readable for 0.0.1 upgrades. */
-function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
-  return env[`HUBBLARR_${name}`] ?? env[`DASHARR_${name}`];
-}
-
 export function parseMasterKey(value: string): Buffer {
   const trimmed = value.trim();
   const key = /^[0-9a-fA-F]{64}$/.test(trimmed) ? Buffer.from(trimmed, 'hex') : Buffer.from(trimmed, 'base64');
-  if (key.length !== 32) throw new Error('HUBBLARR_MASTER_KEY (or legacy DASHARR_MASTER_KEY) must encode exactly 32 bytes (base64 or 64 hex characters)');
+  if (key.length !== 32) throw new Error('HUBBLARR_MASTER_KEY must encode exactly 32 bytes (base64 or 64 hex characters)');
   return key;
 }
 
 function loadOrCreateMasterKey(dataDir: string, env: NodeJS.ProcessEnv): Buffer {
-  const configured = envValue(env, 'MASTER_KEY');
-  if (configured) return parseMasterKey(configured);
+  if (env.HUBBLARR_MASTER_KEY) return parseMasterKey(env.HUBBLARR_MASTER_KEY);
   const keyPath = resolve(dataDir, 'master.key');
   if (existsSync(keyPath)) return parseMasterKey(readFileSync(keyPath, 'utf8'));
   const key = randomBytes(32);
@@ -42,38 +36,30 @@ function loadOrCreateMasterKey(dataDir: string, env: NodeJS.ProcessEnv): Buffer 
   return key;
 }
 
-/** Keep using the 0.0.1 database when it has not been renamed yet. */
-function databasePath(dataDir: string): string {
-  const current = resolve(dataDir, 'hubblarr.db');
-  if (existsSync(current)) return current;
-  const legacy = resolve(dataDir, 'dasharr.db');
-  return existsSync(legacy) ? legacy : current;
-}
-
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const dataDir = resolve(envValue(env, 'DATA_DIR') ?? './data');
+  const dataDir = resolve(env.HUBBLARR_DATA_DIR ?? './data');
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const isProduction = env.NODE_ENV === 'production';
-  const staticDir = resolve(envValue(env, 'STATIC_DIR') ?? './dist/web');
-  const docsDir = resolve(envValue(env, 'DOCS_DIR') ?? './dist/docs');
-  const secureCookiesValue = envValue(env, 'SECURE_COOKIES');
+  const staticDir = resolve(env.HUBBLARR_STATIC_DIR ?? './dist/web');
+  const docsDir = resolve(env.HUBBLARR_DOCS_DIR ?? './dist/docs');
+  const secureCookiesValue = env.HUBBLARR_SECURE_COOKIES;
   const secureCookies = secureCookiesValue ? secureCookiesValue === 'true' : isProduction;
-  const serveStaticValue = envValue(env, 'SERVE_STATIC');
+  const serveStaticValue = env.HUBBLARR_SERVE_STATIC;
   return {
-    host: envValue(env, 'HOST') ?? '0.0.0.0',
-    port: Number(envValue(env, 'PORT') ?? env.PORT ?? 8787),
+    host: env.HUBBLARR_HOST ?? '0.0.0.0',
+    port: Number(env.HUBBLARR_PORT ?? env.PORT ?? 8787),
     dataDir,
-    databasePath: databasePath(dataDir),
-    appOrigin: envValue(env, 'APP_ORIGIN')?.replace(/\/$/, ''),
-    webhookBaseUrl: envValue(env, 'WEBHOOK_BASE_URL')?.replace(/\/$/, ''),
+    databasePath: resolve(dataDir, 'hubblarr.db'),
+    appOrigin: env.HUBBLARR_APP_ORIGIN?.replace(/\/$/, ''),
+    webhookBaseUrl: env.HUBBLARR_WEBHOOK_BASE_URL?.replace(/\/$/, ''),
     masterKey: loadOrCreateMasterKey(dataDir, env),
-    setupToken: envValue(env, 'SETUP_TOKEN')?.trim() || undefined,
+    setupToken: env.HUBBLARR_SETUP_TOKEN?.trim() || undefined,
     secureCookies,
     serveStatic: serveStaticValue ? serveStaticValue === 'true' : existsSync(staticDir),
     staticDir,
     docsDir,
-    sessionTtlDays: Number(envValue(env, 'SESSION_DAYS') ?? 30),
+    sessionTtlDays: Number(env.HUBBLARR_SESSION_DAYS ?? 30),
     isProduction,
-    logLevel: envValue(env, 'LOG_LEVEL') ?? (isProduction ? 'info' : 'debug')
+    logLevel: env.HUBBLARR_LOG_LEVEL ?? (isProduction ? 'info' : 'debug')
   };
 }

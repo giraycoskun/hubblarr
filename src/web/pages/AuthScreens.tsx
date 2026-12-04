@@ -61,7 +61,7 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
   return (
     <AuthFrame
       title="Set up Hubblarr"
-      subtitle="Paste the setup token from the server logs, then create the owner account."
+      subtitle="Paste the setup token from the container logs, then create the owner account."
     >
       <form className="form-stack" onSubmit={submit}>
         <label className="field">
@@ -73,8 +73,12 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="Token from the gateway logs"
+            placeholder="Token from the container logs"
           />
+          <small>
+            Set HUBBLARR_SETUP_TOKEN in the stack environment, or find the generated token in the container logs.
+            To issue a new one, run npm run setup-token in the container.
+          </small>
         </label>
         <div className="field-row">
           <label className="field">

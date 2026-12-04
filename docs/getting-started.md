@@ -34,7 +34,7 @@ HUBBLARR_SETUP_TOKEN="$(openssl rand -hex 16)" \
 npm start
 ```
 
-Open the app, paste the setup token and create the owner account. The token is printed once at startup when no owner exists.
+Open the app, paste the setup token and create the owner account. Set `HUBBLARR_SETUP_TOKEN` to choose the token yourself, or leave it unset to have the gateway generate one and print it in the container logs. A generated token is rotated on every restart while setup is pending; `npm run setup-token` issues a new one on demand.
 
 Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN before using it from an iPhone.
 
@@ -46,15 +46,13 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_HOST` | `0.0.0.0` | Bind address. |
 | `HUBBLARR_DATA_DIR` | `./data` | SQLite database and generated master key. |
 | `HUBBLARR_MASTER_KEY` | generated in `HUBBLARR_DATA_DIR/master.key` | 32-byte base64 or 64-hex key used to encrypt service credentials. Back it up separately. |
-| `HUBBLARR_SETUP_TOKEN` | generated | Fixed first-run setup token for deployment automation. |
+| `HUBBLARR_SETUP_TOKEN` | generated | Fixed first-run setup token. When set, it is used instead of a generated token and is never written to the logs. |
 | `HUBBLARR_SECURE_COOKIES` | `true` in production | Set `false` only for a local HTTP trial. |
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL reachable by Sonarr/Radarr for webhooks. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
 | `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`; the Docker image fills this automatically. |
-
-The gateway currently recognises `DASHARR_*` variables and a legacy `dasharr.db` when the new names are absent, so an existing 0.0.1 deployment keeps its data. New deployments should use the `HUBBLARR_*` names.
 
 **Back up the database and `master.key` separately.** If the master key is lost, upstream credentials cannot be recovered and must be entered again.
 
@@ -66,7 +64,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` for a local HTTP trial. Set it to `true` when serving Hubblarr over HTTPS. The `/data` volume holds SQLite and the master key.
+The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` for a local HTTP trial. Set it to `true` when serving Hubblarr over HTTPS. The `/data` volume holds SQLite and the master key. If you did not set `HUBBLARR_SETUP_TOKEN`, read the generated token with `docker compose logs hubblarr`, or issue a fresh one with `docker compose exec hubblarr npm run setup-token`.
 
 The Docker image builds the Material docs and serves them from the same gateway at `/docs`.
 

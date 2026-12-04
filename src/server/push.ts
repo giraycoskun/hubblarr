@@ -40,8 +40,7 @@ export class PushService {
       this.store.setSetting(PUBLIC_KEY_SETTING, generated.publicKey);
       this.store.setSetting(PRIVATE_KEY_SETTING, this.store.box.encrypt(generated.privateKey, PRIVATE_KEY_AAD));
     }
-    this.subject =
-      process.env.HUBBLARR_VAPID_SUBJECT ?? process.env.DASHARR_VAPID_SUBJECT ?? 'mailto:admin@hubblarr.local';
+    this.subject = process.env.HUBBLARR_VAPID_SUBJECT ?? 'mailto:admin@hubblarr.local';
     void config;
   }
 

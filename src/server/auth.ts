@@ -25,13 +25,23 @@ export class AuthService {
     private readonly config: Config
   ) {}
 
-  /** Returns a fresh token only when one was generated and should be shown once in the logs. */
+  /** Returns a pending token only when the caller should print it. */
   ensureSetupToken(): string | undefined {
     if (this.store.countUsers() > 0) return undefined;
     if (this.config.setupToken) return undefined;
     const stored = this.store.getSetting(SETUP_TOKEN_KEY);
     const expiresAt = this.store.getSetting(SETUP_TOKEN_EXPIRES_KEY);
     if (stored && expiresAt && new Date(expiresAt).getTime() > Date.now()) return undefined;
+    return this.rotateSetupToken();
+  }
+
+  /**
+   * Replaces any pending token with a fresh one. Startup calls this so the
+   * current logs always contain a token that has not expired.
+   */
+  rotateSetupToken(): string | undefined {
+    if (this.store.countUsers() > 0) return undefined;
+    if (this.config.setupToken) return undefined;
     const token = randomToken(24);
     this.store.setSetting(SETUP_TOKEN_KEY, hashToken(token));
     this.store.setSetting(SETUP_TOKEN_EXPIRES_KEY, new Date(Date.now() + SETUP_TOKEN_TTL_MS).toISOString());

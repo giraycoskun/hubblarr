@@ -6,8 +6,8 @@ services:
     env_file:
       - /opt/stacks/hubblarr/.env
     environment:
-      DASHARR_APP_ORIGIN: https://hubblarr.vps.giraycoskun.dev
-      DASHARR_SECURE_COOKIES: "true"
+      HUBBLARR_APP_ORIGIN: https://hubblarr.vps.giraycoskun.dev
+      HUBBLARR_SECURE_COOKIES: "true"
     volumes:
       - /opt/stacks/hubblarr/data:/data
     networks:
