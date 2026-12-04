@@ -13,7 +13,7 @@ Most media-stack apps are native clients that connect directly from your phone t
 - The browser only talks to **your** Hubblarr gateway.
 - The gateway holds the upstream credentials, encrypted at rest.
 - The gateway does the server-side work: queuing, webhooks, retries and Web Push.
-- You install the UI from Safari with **Add to Home Screen**; there is no App Store listing.
+- You install the UI from Safari on iPhone/iPad or Chrome on Android with **Add to Home Screen**; there is no App Store listing.
 
 This gives you one stable private endpoint for the phone and a smaller credential surface on the device. The tradeoff is that you must run the gateway on your LAN or behind a VPN/reverse proxy.
 

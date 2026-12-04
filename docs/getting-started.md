@@ -70,16 +70,16 @@ The Docker image builds the Material docs and serves them from the same gateway 
 
 For the GitHub Actions and Komodo development/production pipeline, see [Deployment](deployment.md).
 
-## Install on iPhone
+## Install on your phone
 
-1. Open the HTTPS URL in Safari.
-2. Tap **Share → Add to Home Screen**.
+1. Open the HTTPS URL.
+2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
 4. In **Settings → Notifications**, enable notifications and send a push test.
 5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**.
 6. Use the bell in the app bar for the inbox, unread state and deep links.
 
-Web Push on iPhone requires an installed Home Screen web app and a user permission prompt. Delivery timing is controlled by iOS and Focus settings.
+Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings.
 
 ## Development
 

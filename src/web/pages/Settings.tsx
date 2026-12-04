@@ -243,7 +243,7 @@ export function SettingsPage() {
               <span className="settings-link-icon"><Bell size={18} /></span>
               <span className="settings-link-copy">
                 <strong>Notifications</strong>
-                <small>Push alerts on this iPhone</small>
+                <small>Push alerts on this device</small>
               </span>
               <ChevronRight size={18} />
             </Link>
@@ -255,7 +255,7 @@ export function SettingsPage() {
             <span className="settings-link-icon"><Bell size={18} /></span>
             <span className="settings-link-copy">
               <strong>Notifications</strong>
-              <small>Push alerts on this iPhone</small>
+              <small>Push alerts on this device</small>
             </span>
             <ChevronRight size={18} />
           </Link>
@@ -286,8 +286,10 @@ export function SettingsPage() {
         <div className="install-card">
           <Smartphone size={22} aria-hidden="true" />
           <div>
-            <h3>Install on your iPhone</h3>
-            <p>Open Hubblarr in Safari, tap Share, then “Add to Home Screen”. Notifications and standalone mode need the installed app.</p>
+            <h3>Install on your phone</h3>
+            <p>On iPhone or iPad, open Hubblarr in Safari, tap Share, then “Add to Home Screen”.</p>
+            <p>On Android, open Hubblarr in Chrome, tap the menu, then “Install app” (or “Add to Home screen”).</p>
+            <p>Notifications and standalone mode need the installed app.</p>
           </div>
         </div>
       ) : null}

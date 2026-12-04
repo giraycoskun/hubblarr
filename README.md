@@ -103,16 +103,16 @@ The image builds the Material docs in a separate stage and serves them from the 
 
 For the Komodo-managed development and production pipeline, including the GitHub secrets, Tailscale access and release-tag flow, see [Deployment](docs/deployment.md).
 
-## Using it on iPhone
+## Using it on your phone
 
-1. Open the HTTPS URL in Safari.
-2. Tap **Share → Add to Home Screen**.
+1. Open the HTTPS URL.
+2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
 4. In **Settings → Notifications**, enable notifications on the device and send a push test.
 5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**. Enable grabs, imports, health issues and test, then use **Send test event** in Hubblarr.
 6. Use the bell in the app bar to open the inbox. Mark alerts read, follow their deep link, or turn whole categories of in-app and push alerts off under **Settings → Notifications**.
 
-Web Push on iPhone requires an installed Home Screen web app and a user permission prompt. Delivery timing is controlled by iOS and Focus settings. Native widget and Siri/App Intents integration are accepted exceptions for the PWA-only scope.
+Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. Native widget and Siri/App Intents integration are accepted exceptions for the PWA-only scope.
 
 ## Development
 

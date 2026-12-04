@@ -3180,6 +3180,10 @@ textarea::placeholder {
   line-height: 1.5;
 }
 
+.install-card p + p {
+  margin-top: 4px;
+}
+
 .notice-warn {
   border-color: rgba(251, 191, 36, 0.24);
   background: rgba(251, 191, 36, 0.06);
