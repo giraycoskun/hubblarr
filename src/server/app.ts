@@ -21,6 +21,7 @@ import { registerUserRoutes } from './routes/users';
 import { registerPushRoutes } from './routes/push';
 import { registerNotificationRoutes } from './routes/notifications';
 import { registerIntegrationRoutes } from './routes/integrations';
+import { registerIntegrationRequestRoutes } from './routes/integration-requests';
 import { registerSystemRoutes } from './routes/system';
 import { registerWebhookRoutes } from './routes/webhooks';
 
@@ -162,6 +163,7 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
   registerPushRoutes(app, context);
   registerNotificationRoutes(app, context);
   registerIntegrationRoutes(app, context);
+  registerIntegrationRequestRoutes(app, context);
   registerWebhookRoutes(app, context);
 
   const webAvailable = config.serveStatic && existsSync(join(config.staticDir, 'index.html'));

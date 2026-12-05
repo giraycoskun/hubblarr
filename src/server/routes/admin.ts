@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import {
+  adminIntegrationRequestStatusSchema,
   adminLoginSchema,
   adminPasswordSchema,
   adminRoleSchema,
@@ -33,6 +34,14 @@ export function registerAdminRoutes(app: FastifyInstance, context: AppContext): 
   app.get('/api/admin/overview', admin, async () => context.admin.overview());
 
   app.get('/api/admin/users', admin, async () => context.admin.listUsers());
+
+  app.get('/api/admin/integration-requests', admin, async () => context.admin.listIntegrationRequests());
+
+  app.put('/api/admin/integration-requests/:id', admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = parse(adminIntegrationRequestStatusSchema, request.body);
+    return context.admin.setIntegrationRequestStatus(id, body.status);
+  });
 
   app.post('/api/admin/users', admin, async (request) => {
     const body = parse(adminUserSchema, request.body);

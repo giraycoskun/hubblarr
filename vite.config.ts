@@ -13,7 +13,7 @@ export default defineConfig({
       filename: 'sw.ts',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024
       },
       manifest: {

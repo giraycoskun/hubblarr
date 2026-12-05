@@ -3,9 +3,15 @@ import { statSync } from 'node:fs';
 import type { Config } from './config';
 import { hashPassword, hashToken } from './crypto';
 import { HttpError } from './errors';
-import { type Store, toPublicUser } from './store';
+import { type IntegrationRequestRow, type Store, toPublicUser } from './store';
 import { APP_VERSION } from '../shared/version';
-import type { AdminOverview, AdminUserRow, Role } from '../shared/types';
+import type {
+  AdminIntegrationRequest,
+  AdminOverview,
+  AdminUserRow,
+  IntegrationRequestStatus,
+  Role
+} from '../shared/types';
 
 export const ADMIN_COOKIE = 'hubblarr_admin';
 const ADMIN_TTL_MS = 12 * 60 * 60 * 1000;
@@ -126,7 +132,9 @@ export class AdminService {
         failedLogins24h:
           this.store.countAuditSince(since24h, { action: 'auth.login', result: 'failure' }) +
           this.store.countAuditSince(since24h, { action: 'admin.login', result: 'failure' }),
-        newUsers7d: this.store.countUsersCreatedSince(since7)
+        newUsers7d: this.store.countUsersCreatedSince(since7),
+        integrationRequests: this.store.countIntegrationRequests(),
+        pendingIntegrationRequests: this.store.countPendingIntegrationRequests()
       },
       signups: fillSeries(this.store.signupSeries(since14), since14, days),
       activity: fillSeries(this.store.auditSeries(since14), since14, days),
@@ -151,6 +159,17 @@ export class AdminService {
       activeSessions: Number(row.active_sessions),
       serviceIds: this.store.listGrantedServiceIds(row.id)
     }));
+  }
+
+  listIntegrationRequests(): AdminIntegrationRequest[] {
+    return this.store.listIntegrationRequests().map((row) => this.integrationRequestRow(row));
+  }
+
+  setIntegrationRequestStatus(id: string, status: IntegrationRequestStatus): AdminIntegrationRequest {
+    const row = this.store.setIntegrationRequestStatus(id, status);
+    if (!row) throw new HttpError(404, 'request_not_found', 'Integration request not found');
+    this.store.audit({ action: 'admin.integration_request.status', target: id, result: 'success' });
+    return this.integrationRequestRow(row);
   }
 
   async createUser(input: { username: string; displayName: string; password: string; role: Role }): Promise<AdminUserRow> {
@@ -223,6 +242,16 @@ export class AdminService {
       updatedAt: row.updated_at,
       activeSessions: this.store.countSessionsForUser(id),
       serviceIds: this.store.listGrantedServiceIds(id)
+    };
+  }
+
+  private integrationRequestRow(row: IntegrationRequestRow): AdminIntegrationRequest {
+    return {
+      id: row.id,
+      message: row.message,
+      status: row.status,
+      createdAt: row.created_at,
+      ...(row.handled_at ? { handledAt: row.handled_at } : {})
     };
   }
 

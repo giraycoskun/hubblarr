@@ -154,6 +154,17 @@ const MIGRATIONS: string[] = [
 
   DROP TABLE services;
   ALTER TABLE services_new RENAME TO services;
+  `,
+  `
+  CREATE TABLE integration_requests (
+    id TEXT PRIMARY KEY,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'handled')),
+    created_at TEXT NOT NULL,
+    handled_at TEXT
+  );
+  CREATE INDEX integration_requests_status_created_idx
+    ON integration_requests(status, created_at DESC);
   `
 ];
 

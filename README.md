@@ -67,7 +67,7 @@ HUBBLARR_ADMIN_TOKEN="$(openssl rand -hex 16)" \
 npm start
 ```
 
-Open the app and create an account. Signup is open: new accounts start as members and receive access to all services that exist at signup. The separate operator token opens `/admin` for analytics and account administration, including creating owners and changing roles. The token is never printed; set it with `HUBBLARR_ADMIN_TOKEN`.
+Open the app and create an account. Signup is open: new accounts start as members and receive access to all services that exist at signup. The separate operator token opens `/admin` for analytics, integration requests and account administration, including creating owners and changing roles. The token is never printed; set it with `HUBBLARR_ADMIN_TOKEN`.
 
 Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN before using it from an iPhone. The installed PWA and Web Push require a secure origin.
 
@@ -142,7 +142,7 @@ uvx --from mkdocs-material mkdocs serve
 ## Security notes
 
 - Upstream credentials, proxy headers, webhook secrets and the VAPID private key are encrypted at rest; the master key is supplied outside the database.
-- Signup is open; new members receive access to the services that exist at signup. The `/admin` analytics and account console is protected by `HUBBLARR_ADMIN_TOKEN`.
+- Signup is open; new members receive access to the services that exist at signup. The `/admin` analytics, integration requests and account console is protected by `HUBBLARR_ADMIN_TOKEN`.
 - Owner-only service configuration, server-enforced member grants on API, dashboard, media, downloads and webhook delivery.
 - Same-origin mutation checks and SameSite session cookies; no CORS proxy.
 - Metadata endpoints are blocked for upstream URLs and redirects are restricted to the configured host. Custom headers and private LAN targets remain an explicit owner decision.

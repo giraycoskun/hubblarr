@@ -1,6 +1,7 @@
 import type {
   ActionOutcome,
   AddOptions,
+  AdminIntegrationRequest,
   AdminOverview,
   AdminStatus,
   AdminUserRow,
@@ -8,6 +9,7 @@ import type {
   CalendarResponse,
   DashboardData,
   IntegrationData,
+  IntegrationRequestStatus,
   DownloadsData,
   LibraryItemDetail,
   LibraryResponse,
@@ -105,6 +107,11 @@ export interface LibraryQuery {
 
 export const api = {
   authStatus: () => request<AuthStatus>('/api/auth/status'),
+  requestIntegration: (message: string) =>
+    request<{ ok: true; id: string }>('/api/integration-requests', {
+      method: 'POST',
+      body: { message }
+    }),
   register: (body: { username: string; displayName: string; password: string }) =>
     request<{ user: PublicUser }>('/api/auth/register', { method: 'POST', body }),
   login: (body: { username: string; password: string }) =>
@@ -119,6 +126,13 @@ export const api = {
   adminLogout: () => request<{ ok: true }>('/api/admin/logout', { method: 'POST' }),
   adminOverview: () => request<AdminOverview>('/api/admin/overview'),
   adminUsers: () => request<AdminUserRow[]>('/api/admin/users'),
+  adminIntegrationRequests: () =>
+    request<AdminIntegrationRequest[]>('/api/admin/integration-requests'),
+  adminSetIntegrationRequestStatus: (requestId: string, status: IntegrationRequestStatus) =>
+    request<AdminIntegrationRequest>(`/api/admin/integration-requests/${requestId}`, {
+      method: 'PUT',
+      body: { status }
+    }),
   adminCreateUser: (body: { username: string; displayName: string; password: string; role: Role }) =>
     request<AdminUserRow>('/api/admin/users', { method: 'POST', body }),
   adminSetRole: (userId: string, role: Role) =>

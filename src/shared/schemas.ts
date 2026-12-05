@@ -140,6 +140,18 @@ export const notificationPreferencesSchema = z.object({
     .max(3)
 });
 
+export const integrationRequestSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(3, 'Tell us a little more about the integration')
+    .max(1000, 'Keep the request under 1000 characters')
+});
+
+export const adminIntegrationRequestStatusSchema = z.object({
+  status: z.enum(['new', 'handled'])
+});
+
 export const grantSchema = z.object({
   serviceIds: z.array(z.string().uuid()).max(100)
 });

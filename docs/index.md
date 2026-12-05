@@ -30,7 +30,7 @@ This gives you one stable private endpoint for the phone and a smaller credentia
 | Downloads | qBittorrent and SABnzbd queues, speeds, progress, ETA, pause/resume/delete, per-status torrent counts |
 | Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin and Beszel health showcases |
 | Household | Open member signup, owner/member roles, per-service grants, session revocation |
-| Operator console | Token-protected `/admin` with signup/activity analytics and user administration |
+| Operator console | Token-protected `/admin` with signup/activity analytics, integration requests and user administration |
 | Notifications | In-app inbox, unread badge, deep links, category preferences, Web Push test delivery, Sonarr/Radarr webhooks |
 | PWA | Standalone install, offline app shell, update prompt, safe-area layout |
 

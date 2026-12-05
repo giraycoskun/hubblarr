@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   BarChart3,
+  CheckCircle2,
   KeyRound,
   LogOut,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   UserCog,
   Users,
@@ -404,6 +406,22 @@ export function AdminPage() {
     enabled: authenticated,
     retry: false
   });
+  const integrationRequests = useQuery({
+    queryKey: ['admin', 'integration-requests'],
+    queryFn: api.adminIntegrationRequests,
+    enabled: authenticated,
+    retry: false
+  });
+
+  const updateRequest = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'new' | 'handled' }) =>
+      api.adminSetIntegrationRequestStatus(id, status),
+    onSuccess: (updated) => {
+      toast.show(updated.status === 'handled' ? 'Request marked handled' : 'Request reopened', 'success');
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+    },
+    onError: (reason) => toast.show(errorText(reason), 'error')
+  });
 
   const create = useMutation({
     mutationFn: api.adminCreateUser,
@@ -468,7 +486,7 @@ export function AdminPage() {
         <PageHeader
           eyebrow="Operator console"
           title="Admin"
-          subtitle="Usage, growth, services and household accounts."
+          subtitle="Usage, growth, services, requests and household accounts."
           action={
             <Button
               size="sm"
@@ -477,6 +495,7 @@ export function AdminPage() {
               onClick={() => {
                 void overview.refetch();
                 void users.refetch();
+                void integrationRequests.refetch();
               }}
             >
               Refresh
@@ -531,6 +550,63 @@ export function AdminPage() {
               <div><span>Database</span><strong>{formatBytes(overview.data.app.databaseBytes)}</strong></div>
               <div><span>Memory RSS</span><strong>{formatBytes(overview.data.app.memoryRssBytes)}</strong></div>
               <div><span>Node</span><strong>{overview.data.app.nodeVersion}</strong></div>
+            </section>
+
+            <section className="admin-panel">
+              <div className="admin-panel-head">
+                <div>
+                  <p className="eyebrow">Feedback</p>
+                  <h2>Integration requests</h2>
+                </div>
+                <span className="admin-panel-total">
+                  {overview.data.totals.pendingIntegrationRequests} new · {overview.data.totals.integrationRequests} total
+                </span>
+              </div>
+              {integrationRequests.isPending ? (
+                <Skeleton className="admin-requests-skeleton" />
+              ) : integrationRequests.isError ? (
+                <ErrorBanner
+                  message={errorText(integrationRequests.error)}
+                  onRetry={() => void integrationRequests.refetch()}
+                />
+              ) : integrationRequests.data.length === 0 ? (
+                <p className="muted-text">
+                  No integration requests yet. Requests submitted from the landing page appear here.
+                </p>
+              ) : (
+                <div className="admin-request-list">
+                  {integrationRequests.data.map((item) => (
+                    <article
+                      className={`admin-request ${item.status === 'new' ? 'admin-request-new' : ''}`}
+                      key={item.id}
+                    >
+                      <div className="admin-request-top">
+                        <span className={`admin-request-state admin-request-state-${item.status}`}>
+                          {item.status === 'new' ? 'New' : 'Handled'}
+                        </span>
+                        <small>{formatDate(item.createdAt)}</small>
+                      </div>
+                      <p>{item.message}</p>
+                      <div className="admin-request-actions">
+                        <Button
+                          size="sm"
+                          variant={item.status === 'new' ? 'secondary' : 'ghost'}
+                          icon={item.status === 'new' ? <CheckCircle2 size={15} /> : <RotateCcw size={14} />}
+                          loading={updateRequest.isPending && updateRequest.variables?.id === item.id}
+                          onClick={() =>
+                            updateRequest.mutate({
+                              id: item.id,
+                              status: item.status === 'new' ? 'handled' : 'new'
+                            })
+                          }
+                        >
+                          {item.status === 'new' ? 'Mark handled' : 'Reopen'}
+                        </Button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="admin-panel">

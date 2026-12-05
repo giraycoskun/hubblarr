@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Db, nowIso } from './db';
 import { randomToken, SecretBox } from './crypto';
 import type {
+  IntegrationRequestStatus,
   NotificationCategory,
   NotificationItem,
   NotificationPreference,
@@ -88,6 +89,14 @@ interface PushRow {
   auth: string;
   created_at: string;
   last_used_at: string | null;
+}
+
+export interface IntegrationRequestRow {
+  id: string;
+  message: string;
+  status: IntegrationRequestStatus;
+  created_at: string;
+  handled_at: string | null;
 }
 
 export function toPublicUser(row: UserRow): PublicUser {
@@ -665,6 +674,53 @@ export class Store {
 
   countUnreadNotificationsAll(): number {
     return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM notifications WHERE read_at IS NULL')?.count ?? 0;
+  }
+
+  createIntegrationRequest(message: string): IntegrationRequestRow {
+    const id = randomUUID();
+    this.db.run(
+      'INSERT INTO integration_requests (id, message, status, created_at) VALUES (?, ?, ?, ?)',
+      id,
+      message,
+      'new',
+      nowIso()
+    );
+    return this.findIntegrationRequestById(id)!;
+  }
+
+  findIntegrationRequestById(id: string): IntegrationRequestRow | undefined {
+    return this.db.get<IntegrationRequestRow>('SELECT * FROM integration_requests WHERE id = ?', id);
+  }
+
+  listIntegrationRequests(limit = 100): IntegrationRequestRow[] {
+    return this.db.all<IntegrationRequestRow>(
+      `SELECT * FROM integration_requests
+       ORDER BY CASE WHEN status = 'new' THEN 0 ELSE 1 END, created_at DESC
+       LIMIT ?`,
+      Math.max(1, Math.min(limit, 200))
+    );
+  }
+
+  setIntegrationRequestStatus(id: string, status: IntegrationRequestStatus): IntegrationRequestRow | undefined {
+    this.db.run(
+      'UPDATE integration_requests SET status = ?, handled_at = ? WHERE id = ?',
+      status,
+      status === 'handled' ? nowIso() : null,
+      id
+    );
+    return this.findIntegrationRequestById(id);
+  }
+
+  countIntegrationRequests(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM integration_requests')?.count ?? 0;
+  }
+
+  countPendingIntegrationRequests(): number {
+    return (
+      this.db.get<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM integration_requests WHERE status = 'new'"
+      )?.count ?? 0
+    );
   }
 
   countAuditEvents(): number {

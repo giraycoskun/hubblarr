@@ -23,6 +23,7 @@ export const QUEUE_STATUSES: QueueStatus[] = [
 export type ServiceStatus = 'ok' | 'error' | 'unknown';
 export type Role = 'owner' | 'member';
 export type NotificationCategory = 'library' | 'health' | 'test';
+export type IntegrationRequestStatus = 'new' | 'handled';
 
 export interface PublicUser {
   id: string;
@@ -63,6 +64,8 @@ export interface AdminTotals {
   auditEvents: number;
   failedLogins24h: number;
   newUsers7d: number;
+  integrationRequests: number;
+  pendingIntegrationRequests: number;
 }
 
 export interface AdminSeriesPoint {
@@ -104,6 +107,14 @@ export interface AdminUserRow {
   lastSeenAt?: string;
   activeSessions: number;
   serviceIds: string[];
+}
+
+export interface AdminIntegrationRequest {
+  id: string;
+  message: string;
+  status: IntegrationRequestStatus;
+  createdAt: string;
+  handledAt?: string;
 }
 
 export interface ServiceSummary {

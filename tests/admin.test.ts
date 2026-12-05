@@ -51,6 +51,79 @@ describe('admin console', () => {
     expect(overview.json().app.version).toBeTruthy();
   });
 
+  it('accepts public integration requests and lets the admin board manage them', async () => {
+    const invalid = await test.app.inject({
+      method: 'POST',
+      url: '/api/integration-requests',
+      payload: { message: 'x' }
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const created = await test.app.inject({
+      method: 'POST',
+      url: '/api/integration-requests',
+      payload: { message: 'Please add Lidarr for music libraries.' }
+    });
+    expect(created.statusCode).toBe(200);
+    expect(created.json().id).toBeTruthy();
+
+    for (let index = 0; index < 4; index += 1) {
+      const extra = await test.app.inject({
+        method: 'POST',
+        url: '/api/integration-requests',
+        payload: { message: `Additional integration request ${index + 1}` }
+      });
+      expect(extra.statusCode).toBe(200);
+    }
+    const limited = await test.app.inject({
+      method: 'POST',
+      url: '/api/integration-requests',
+      payload: { message: 'This request should be rate limited.' }
+    });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json().error.code).toBe('too_many_requests');
+
+    const denied = await test.app.inject({
+      method: 'GET',
+      url: '/api/admin/integration-requests'
+    });
+    expect(denied.statusCode).toBe(401);
+
+    const admin = await adminLogin(test.app);
+    const list = await adminAuthed(test.app, admin, {
+      method: 'GET',
+      url: '/api/admin/integration-requests'
+    });
+    expect(list.statusCode).toBe(200);
+    const requests = list.json() as Array<{ id: string; message: string; status: string }>;
+    expect(requests).toHaveLength(5);
+    const lidarr = requests.find((entry) => entry.message === 'Please add Lidarr for music libraries.');
+    expect(lidarr).toBeTruthy();
+    expect(lidarr?.status).toBe('new');
+
+    const overview = await adminAuthed(test.app, admin, {
+      method: 'GET',
+      url: '/api/admin/overview'
+    });
+    expect(overview.json().totals.integrationRequests).toBe(5);
+    expect(overview.json().totals.pendingIntegrationRequests).toBe(5);
+
+    const handled = await adminAuthed(test.app, admin, {
+      method: 'PUT',
+      url: `/api/admin/integration-requests/${lidarr!.id}`,
+      payload: { status: 'handled' }
+    });
+    expect(handled.statusCode).toBe(200);
+    expect(handled.json().status).toBe('handled');
+    expect(handled.json().handledAt).toBeTruthy();
+
+    const after = await adminAuthed(test.app, admin, {
+      method: 'GET',
+      url: '/api/admin/overview'
+    });
+    expect(after.json().totals.pendingIntegrationRequests).toBe(4);
+  });
+
   it('creates users and manages grants, roles, passwords and sessions', async () => {
     const ownerCookie = await setupOwner(test.app);
     const memberCookie = await register(test.app, 'member');

@@ -3774,6 +3774,76 @@ textarea::placeholder {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.admin-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.admin-request {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-request-new {
+  border-color: rgba(92, 225, 198, 0.24);
+  background: rgba(92, 225, 198, 0.04);
+}
+
+.admin-request-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-request-top small {
+  color: var(--muted-2);
+  font-size: 10px;
+}
+
+.admin-request-state {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-request-state-new {
+  color: var(--accent);
+  background: rgba(45, 212, 191, 0.1);
+}
+
+.admin-request-state-handled {
+  color: var(--muted-2);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.admin-request p {
+  margin: 9px 0 10px;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-request-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-request-actions .btn {
+  min-height: 32px;
+}
+
 .admin-users {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3903,7 +3973,8 @@ textarea::placeholder {
 }
 
 .admin-users-skeleton,
-.admin-overview-skeleton {
+.admin-overview-skeleton,
+.admin-requests-skeleton {
   min-height: 120px;
 }
 
@@ -3953,15 +4024,38 @@ textarea::placeholder {
   position: relative;
   min-height: 100dvh;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: calc(26px + env(safe-area-inset-top, 0px)) 22px calc(26px + var(--safe-bottom));
-  overflow: hidden;
+  padding: calc(30px + env(safe-area-inset-top, 0px)) 22px calc(38px + var(--safe-bottom));
+  overflow-x: clip;
+  background: #030609;
+}
+
+.landing-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(3, 6, 9, 0.9) 0%, rgba(3, 6, 9, 0.75) 30%, rgba(3, 6, 9, 0.32) 58%, rgba(3, 6, 9, 0.08) 100%),
+    linear-gradient(180deg, rgba(3, 6, 9, 0.15) 0%, rgba(3, 6, 9, 0.15) 55%, rgba(3, 6, 9, 0.9) 100%),
+    url("/images/hubble-nebula.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+.landing-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(900px 700px at 10% 48%, rgba(3, 6, 9, 0.34), transparent 72%),
+    linear-gradient(180deg, transparent 60%, rgba(2, 4, 8, 0.42) 100%);
+  pointer-events: none;
 }
 
 .landing-inner {
   position: relative;
-  width: min(980px, 100%);
+  z-index: 1;
+  width: min(1080px, 100%);
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -4030,6 +4124,28 @@ textarea::placeholder {
   flex-direction: column;
   gap: 18px;
   max-width: 840px;
+}
+
+.landing-eyebrow-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.landing-demo-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid rgba(251, 146, 60, 0.38);
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.12);
+  color: #fdba74;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .landing-hero h1 {
@@ -4111,6 +4227,130 @@ textarea::placeholder {
   margin-top: 2px;
 }
 
+.landing-integrations {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 22px;
+  background: rgba(4, 10, 15, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.landing-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.landing-section-head h2 {
+  margin-top: 5px;
+  color: var(--text);
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  font-weight: 750;
+}
+
+.landing-integration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.landing-integration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.landing-integration .service-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.landing-integration > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.landing-integration strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.landing-integration span {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.landing-integration-note {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.landing-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(148, 163, 184, 0.13);
+}
+
+.landing-footer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.landing-footer-top > p {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.landing-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.landing-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-2);
+  font-size: 11px;
+  transition: color 140ms ease;
+}
+
+.landing-footer-links a:hover {
+  color: var(--accent);
+}
+
+.landing-footer-legal {
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .auth-back {
   align-self: flex-start;
   color: var(--muted-2);
@@ -4119,8 +4359,11 @@ textarea::placeholder {
 
 @media (max-width: 680px) {
   .landing-shell {
-    align-items: flex-start;
     padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(28px + var(--safe-bottom));
+  }
+
+  .landing-shell::before {
+    background-position: center, center, 74% center;
   }
 
   .landing-inner {
@@ -4148,5 +4391,32 @@ textarea::placeholder {
 
   .landing-features {
     grid-template-columns: 1fr;
+  }
+
+  .landing-integrations {
+    padding: 16px;
+  }
+
+  .landing-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .landing-section-head .btn {
+    width: 100%;
+  }
+
+  .landing-integration-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-integration {
+    padding: 10px;
+  }
+
+  .landing-footer-top {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
