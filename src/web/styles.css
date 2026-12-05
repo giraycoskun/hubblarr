@@ -3974,6 +3974,34 @@ textarea::placeholder {
   gap: 16px;
 }
 
+.landing-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.landing-docs-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid rgba(92, 225, 198, 0.24);
+  border-radius: 999px;
+  background: rgba(92, 225, 198, 0.06);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.landing-docs-link:hover {
+  border-color: rgba(92, 225, 198, 0.48);
+  background: rgba(92, 225, 198, 0.11);
+}
+
 .landing-version {
   display: inline-flex;
   align-items: center;
@@ -4018,6 +4046,12 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 16px;
   line-height: 1.55;
+}
+
+.landing-lede em {
+  color: var(--text);
+  font-style: normal;
+  font-weight: 650;
 }
 
 .landing-actions {
@@ -4097,6 +4131,11 @@ textarea::placeholder {
     align-items: flex-start;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .landing-top-meta {
+    justify-content: flex-start;
+    width: 100%;
   }
 
   .landing-hero h1 {

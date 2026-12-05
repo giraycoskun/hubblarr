@@ -1,4 +1,13 @@
-import { Activity, ArrowRight, Server, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Server,
+  ShieldCheck,
+  Smartphone,
+  Users
+} from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { Button } from '../components/ui';
 import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
@@ -20,17 +29,25 @@ export function LandingPage({
             <Logo size={46} />
             <span>Hubblarr</span>
           </div>
-          <span className="landing-version">
-            v{APP_VERSION}
-            {APP_PRERELEASE ? <em>pre-release</em> : null}
-          </span>
+          <div className="landing-top-meta">
+            <span className="landing-version">
+              v{APP_VERSION}
+              {APP_PRERELEASE ? <em>pre-release</em> : null}
+            </span>
+            <a className="landing-docs-link" href="/docs/" target="_blank" rel="noreferrer">
+              <BookOpen size={16} aria-hidden="true" />
+              <span>Go to Technical Docs</span>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          </div>
         </header>
 
         <main className="landing-hero">
-          <p className="eyebrow">Your media stack</p>
-          <h1>One calm place for your media stack.</h1>
+          <p className="eyebrow">Self-hosted media, in focus</p>
+          <h1>A clearer view of your media universe.</h1>
           <p className="landing-lede">
-            Hubblarr is a self-hosted gateway and installable web app for Sonarr, Radarr,
+            Named after the Hubble telescope and the <em>*arr</em> apps it brings together,
+            Hubblarr is one self-hosted gateway and installable web app for Sonarr, Radarr,
             qBittorrent, SABnzbd, Seerr and the rest of your stack.
           </p>
 
