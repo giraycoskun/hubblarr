@@ -2,37 +2,50 @@
 
 ## Project license
 
-Hubblarr is released under the **PolyForm Strict License 1.0.0**.
-
-> **This is source-available, not OSI open source.** The license prohibits
-> commercial use, distribution and derivative works, so it does not meet the
-> Open Source Definition.
+Hubblarr is free software released under the **GNU Affero General Public License,
+version 3 only** (`AGPL-3.0-only`). The AGPL is approved by the Open Source
+Initiative.
 
 In plain language:
 
-- You may read the source and run it for **personal, noncommercial self-use**.
-- You may self-host it for your own household.
-- You may **not** sell it, offer it as a paid service, bundle it into a commercial product or use it for business operations.
-- You may **not** redistribute the software or publish modified versions under this license.
-- The software comes **as is, without warranty**, and the licensor is not liable for damages.
+- You may run Hubblarr for personal, household, or commercial purposes.
+- You may study, modify, and redistribute the source under the AGPL.
+- If you modify Hubblarr and let people use it over a network, section 13 requires
+  you to offer those users the corresponding source of your modified version.
+- If you distribute the software, include the license, preserve notices, and keep
+  derivative works under the AGPL.
+- The software comes **as is, without warranty**.
 
-The controlling terms are in the [LICENSE](https://github.com/giraycoskun/hubblarr/blob/main/LICENSE) file. If you need commercial use, redistribution, or the right to publish modifications, request a separate written license from the copyright holder.
+The controlling terms are in the [LICENSE](https://github.com/giraycoskun/hubblarr/blob/main/LICENSE)
+file. This page is a plain-language summary, not legal advice.
 
-This page is a plain-language summary, not legal advice.
+### License transition
+
+The `v0.1.0` release was published under the PolyForm Strict License 1.0.0. The
+AGPL applies to this development line from the next release onward. This change
+does not retroactively relicense `v0.1.0`; copies obtained under PolyForm Strict
+remain governed by those terms.
 
 ## Why this license
 
-The project is intended for people running their own media stack. The license is deliberately restrictive so that:
+Hubblarr is a self-hosted gateway that people may also expose to a household over
+a network. The AGPL keeps the project open while ensuring that improvements to a
+network-hosted version remain available to its users.
 
-- no one turns Hubblarr into a paid hosted service;
-- no one republishes a modified build as an official product;
-- the copyright holder retains the option to grant commercial or collaboration licenses.
+- Commercial self-hosting and paid support are allowed.
+- A modified version offered as a network service must publish its source.
+- No one can turn a modified Hubblarr into a proprietary hosted service without
+  meeting the AGPL's source-offer requirement.
+- The license is OSI-approved and compatible with the project's dependency tree.
 
-The project name, logo and original UI assets are not granted for independent commercial use.
+The project name, logo, and original UI assets are not granted as trademarks for
+independent commercial use. The AGPL licenses copyright and patent rights in the
+code; it does not grant permission to impersonate the official project.
 
 ## Dependency audit
 
-The production dependency tree was checked with `license-checker` against the lockfile on **1 December 2026**:
+The production dependency tree was checked with `license-checker` against the
+lockfile on **5 December 2026**:
 
 ```bash
 npx license-checker --production --excludePrivatePackages --summary
@@ -49,20 +62,30 @@ npx license-checker --production --excludePrivatePackages --markdown
 | MPL-2.0 | 1 |
 | **Total** | **104** |
 
-The full development tree additionally contains BSD-2-Clause, 0BSD, CC0/MIT dual-licensed packages and `caniuse-lite` under CC-BY-4.0.
+The full development tree additionally contains BSD-2-Clause, 0BSD, CC0/MIT
+dual-licensed packages and `caniuse-lite` under CC-BY-4.0.
 
-**No GPL, AGPL or LGPL packages were found.** The permissive licenses above allow Hubblarr's own source to remain under the PolyForm Strict License, provided copyright and license notices are preserved.
+**No GPL, AGPL or LGPL packages were found.** The permissive, BlueOak, and
+MPL-2.0 dependencies above are compatible with Hubblarr's own AGPL-3.0-only
+license, provided copyright and license notices are preserved.
 
 ### MPL-2.0: `web-push`
 
-`web-push@3.6.7` is MPL-2.0. MPL-2.0 is file-level copyleft and does not require the larger work to be relicensed. Hubblarr uses the package unmodified; its source is available from [web-push-libs/web-push](https://github.com/web-push-libs/web-push) and from npm.
+`web-push@3.6.7` is MPL-2.0. MPL-2.0 is file-level copyleft and compatible with
+the AGPL. Hubblarr uses the package unmodified; its source is available from
+[web-push-libs/web-push](https://github.com/web-push-libs/web-push) and from npm.
 
 ### CC-BY-4.0: `caniuse-lite`
 
-`caniuse-lite` is build tooling for browser compatibility data, not a runtime dependency. Attribution is included in the notices.
+`caniuse-lite` is build tooling for browser compatibility data, not a runtime
+dependency. Attribution is included in the notices.
 
-See [Third-party notices](third-party-notices.md) for the dependency inventory and special notices. The canonical file is also at the repository root: [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/hubblarr/blob/main/THIRD_PARTY_NOTICES.md).
+See [Third-party notices](third-party-notices.md) for the dependency inventory and
+special notices. The canonical file is also at the repository root:
+[`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/hubblarr/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## What this means for contributors
 
-Because the PolyForm Strict License does not grant a right to make changes or new works, contributions require the copyright holder's permission. Contact the owner before opening a substantial pull request; do not assume that a public repository is an open-source contribution project.
+Contributions are welcome. By submitting a pull request, you agree that your
+contribution may be distributed under `AGPL-3.0-only` and confirm that you have
+the right to license it on those terms.

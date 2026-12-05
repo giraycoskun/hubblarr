@@ -27,7 +27,7 @@ Hubblarr is therefore a different trust and deployment model, not a clone of eit
 | Native widgets / Siri | **Not available** (accepted PWA limitation) | Helmarr advertises native dashboard widgets | Native platform capabilities; check vendor docs |
 | Offline behaviour | Cached app shell; data and actions need the gateway | Native app caching rules | Native app caching rules |
 | Updates | You deploy the gateway; the PWA updates through its service worker | App Store updates | App Store / Play updates |
-| Source and licensing | Source-available under the PolyForm Strict License; personal self-use only | Public source is not linked from the vendor site; app-store terms apply | Public source is not linked from the vendor site; free tier plus Premium |
+| Source and licensing | Open source under the GNU AGPL-3.0-only; modified network deployments must offer their source | Public source is not linked from the vendor site; app-store terms apply | Public source is not linked from the vendor site; free tier plus Premium |
 | Cost model | No vendor subscription; you pay for your own server | Check the current App Store listing | Free tier; Premium subscription/lifetime options |
 
 ## What the gateway changes

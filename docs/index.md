@@ -66,6 +66,6 @@ The site is built from this `docs/` directory with Material for MkDocs and deplo
 
 ## License
 
-Hubblarr is **source-available**, not OSI open source. It is licensed under the [PolyForm Strict License 1.0.0](licensing.md): personal, noncommercial self-use only, with no warranty. Commercial use, redistribution and derivative works require a separate license from the copyright holder.
+Hubblarr is free software licensed under the [GNU Affero General Public License v3.0 only](licensing.md) (`AGPL-3.0-only`), an OSI-approved copyleft license. You can run, study, modify and share it; if you offer a modified version as a network service, you must offer users the corresponding source. There is no warranty.
 
-See [Licensing](licensing.md) for the dependency audit and the exact permissions.
+The `v0.1.0` release remains under the PolyForm Strict License 1.0.0; the AGPL applies from the next release onward. See [Licensing](licensing.md) for the dependency audit and the exact terms.

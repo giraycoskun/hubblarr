@@ -9,7 +9,7 @@ Hubblarr is built with the following production dependencies and their transitiv
 - Repository: [web-push-libs/web-push](https://github.com/web-push-libs/web-push)
 - License: Mozilla Public License 2.0
 - The package is used unmodified. Its MPL-covered source is available from the repository above and from npm.
-- MPL-2.0 is file-level copyleft: it does not require Hubblarr's own files to be relicensed. Hubblarr's source remains under the PolyForm Strict License.
+- MPL-2.0 is file-level copyleft and compatible with the AGPL. Hubblarr's own source is licensed under AGPL-3.0-only.
 
 ### caniuse-lite — CC-BY-4.0 (build tooling only)
 

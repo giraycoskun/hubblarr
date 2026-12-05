@@ -5,7 +5,7 @@ site_url: !ENV [MKDOCS_SITE_URL, "https://giraycoskun.github.io/hubblarr/"]
 repo_url: https://github.com/giraycoskun/hubblarr
 repo_name: Hubblarr
 edit_uri: edit/main/docs/
-copyright: Copyright &copy; 2026 Giray Coşkun. Source-available under the PolyForm Strict License; no warranty.
+copyright: Copyright &copy; 2026 Giray Coşkun. Open source under the GNU AGPL-3.0-only; no warranty.
 strict: true
 
 theme:
