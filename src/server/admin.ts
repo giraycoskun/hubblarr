@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { statSync } from 'node:fs';
 import type { Config } from './config';
 import { hashPassword, hashToken } from './crypto';
 import { HttpError } from './errors';
 import { type Store, toPublicUser } from './store';
+import { APP_VERSION } from '../shared/version';
 import type { AdminOverview, AdminUserRow, Role } from '../shared/types';
 
 export const ADMIN_COOKIE = 'hubblarr_admin';
@@ -259,12 +259,6 @@ export class AdminService {
   }
 
   private appInfo() {
-    let version = 'unknown';
-    try {
-      version = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).version;
-    } catch {
-      // Keep the fallback when the package file is unavailable.
-    }
     let databaseBytes = 0;
     try {
       databaseBytes = statSync(this.config.databasePath).size;
@@ -272,7 +266,7 @@ export class AdminService {
       // A fresh database may not exist yet.
     }
     return {
-      version,
+      version: APP_VERSION,
       uptimeSeconds: Math.round(process.uptime()),
       nodeVersion: process.version,
       databaseBytes,

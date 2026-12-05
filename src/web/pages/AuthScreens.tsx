@@ -9,10 +9,12 @@ import { errorText } from '../lib';
 function AuthFrame({
   title,
   subtitle,
+  onBack,
   children
 }: {
   title: string;
   subtitle: string;
+  onBack?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -24,6 +26,11 @@ function AuthFrame({
           <Logo size={58} />
           <span>Hubblarr</span>
         </div>
+        {onBack ? (
+          <button type="button" className="text-link auth-back" onClick={onBack}>
+            ← Back to home
+          </button>
+        ) : null}
         <div className="auth-copy">
           <p className="eyebrow">Your media stack</p>
           <h1>{title}</h1>
@@ -38,7 +45,15 @@ function AuthFrame({
   );
 }
 
-export function RegisterScreen({ onComplete, onSignIn }: { onComplete: () => void; onSignIn: () => void }) {
+export function RegisterScreen({
+  onComplete,
+  onSignIn,
+  onBack
+}: {
+  onComplete: () => void;
+  onSignIn: () => void;
+  onBack: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: api.register,
@@ -61,6 +76,7 @@ export function RegisterScreen({ onComplete, onSignIn }: { onComplete: () => voi
     <AuthFrame
       title="Create your account"
       subtitle="Sign up to use the services shared by this Hubblarr household."
+      onBack={onBack}
     >
       <form className="form-stack" onSubmit={submit}>
         <div className="field-row">
@@ -104,7 +120,15 @@ export function RegisterScreen({ onComplete, onSignIn }: { onComplete: () => voi
   );
 }
 
-export function LoginScreen({ onComplete, onCreateAccount }: { onComplete: () => void; onCreateAccount: () => void }) {
+export function LoginScreen({
+  onComplete,
+  onCreateAccount,
+  onBack
+}: {
+  onComplete: () => void;
+  onCreateAccount: () => void;
+  onBack: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: api.login,
@@ -123,7 +147,11 @@ export function LoginScreen({ onComplete, onCreateAccount }: { onComplete: () =>
   };
 
   return (
-    <AuthFrame title="Welcome back" subtitle="Sign in to check your queues, library and server health.">
+    <AuthFrame
+      title="Welcome back"
+      subtitle="Sign in to check your queues, library and server health."
+      onBack={onBack}
+    >
       <form className="form-stack" onSubmit={submit}>
         <label className="field">
           <span>Username</span>

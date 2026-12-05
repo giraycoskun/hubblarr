@@ -15,6 +15,7 @@ import {
   Users
 } from 'lucide-react';
 import { api } from '../api';
+import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { useAuth } from '../hooks';
 import { errorText } from '../lib';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -294,7 +295,7 @@ export function SettingsPage() {
         </div>
       ) : null}
 
-      <p className="generated-at">Hubblarr 0.1.0 · self-hosted gateway</p>
+      <p className="generated-at">Hubblarr {APP_VERSION}{APP_PRERELEASE ? ' · pre-release' : ''} · self-hosted gateway</p>
 
       <ChangePasswordSheet open={passwordOpen} onClose={() => setPasswordOpen(false)} />
 

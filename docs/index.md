@@ -4,6 +4,8 @@
 
 Hubblarr is an iPhone-first progressive web app backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a hosted control plane or a vendor account.
 
+**Pre-release:** this is version `0.1.0`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
+
 ![Hubblarr dashboard](screenshots/dashboard.png)
 
 ## Why it exists

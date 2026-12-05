@@ -4,7 +4,7 @@ An iPhone-first progressive web app for managing a self-hosted media stack. Hubb
 
 **Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs, served by the gateway at `/docs`, and deployed to GitHub Pages from `main`.
 
-**Status:** MVP implemented in this repository. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md).
+**Status:** Pre-release `0.1.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md).
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
