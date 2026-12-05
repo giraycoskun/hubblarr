@@ -218,6 +218,43 @@ export class Store {
     return this.db.all<UserRow>('SELECT * FROM users ORDER BY created_at ASC');
   }
 
+  updateUserRole(userId: string, role: Role): void {
+    this.db.run('UPDATE users SET role = ?, updated_at = ? WHERE id = ?', role, nowIso(), userId);
+  }
+
+  countOwners(): number {
+    return this.db.get<{ count: number }>("SELECT COUNT(*) AS count FROM users WHERE role = 'owner'")?.count ?? 0;
+  }
+
+  listUsersWithActivity(): Array<UserRow & { last_seen_at?: string; active_sessions: number }> {
+    return this.db.all<UserRow & { last_seen_at?: string; active_sessions: number }>(
+      `SELECT u.*, MAX(s.last_seen_at) AS last_seen_at,
+         SUM(CASE WHEN s.expires_at > ? THEN 1 ELSE 0 END) AS active_sessions
+       FROM users u LEFT JOIN sessions s ON s.user_id = u.id
+       GROUP BY u.id
+       ORDER BY u.created_at ASC`,
+      nowIso()
+    );
+  }
+
+  countUsersCreatedSince(since: string): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users WHERE created_at >= ?', since)?.count ?? 0;
+  }
+
+  countActiveSessions(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM sessions WHERE expires_at > ?', nowIso())?.count ?? 0;
+  }
+
+  countSessionsForUser(userId: string): number {
+    return (
+      this.db.get<{ count: number }>(
+        'SELECT COUNT(*) AS count FROM sessions WHERE user_id = ? AND expires_at > ?',
+        userId,
+        nowIso()
+      )?.count ?? 0
+    );
+  }
+
   updatePassword(userId: string, passwordHash: string): void {
     this.db.run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', passwordHash, nowIso(), userId);
   }
@@ -425,6 +462,24 @@ export class Store {
       .map((row) => row.service_id);
   }
 
+  countServices(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM services')?.count ?? 0;
+  }
+
+  countEnabledServices(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM services WHERE enabled = 1')?.count ?? 0;
+  }
+
+  countGrants(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM service_grants')?.count ?? 0;
+  }
+
+  listServiceGrantCounts(): Array<{ service_id: string; count: number }> {
+    return this.db.all<{ service_id: string; count: number }>(
+      'SELECT service_id, COUNT(*) AS count FROM service_grants GROUP BY service_id'
+    );
+  }
+
 
   createNotification(input: {
     userId: string;
@@ -598,6 +653,75 @@ export class Store {
 
   touchPushSubscription(endpoint: string): void {
     this.db.run('UPDATE push_subscriptions SET last_used_at = ? WHERE endpoint = ?', nowIso(), endpoint);
+  }
+
+  countPushSubscriptions(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM push_subscriptions')?.count ?? 0;
+  }
+
+  countNotifications(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM notifications')?.count ?? 0;
+  }
+
+  countUnreadNotificationsAll(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM notifications WHERE read_at IS NULL')?.count ?? 0;
+  }
+
+  countAuditEvents(): number {
+    return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM audit_log')?.count ?? 0;
+  }
+
+  countAuditSince(since: string, filter: { action?: string; result?: string } = {}): number {
+    const clauses = ['created_at >= ?'];
+    const params: unknown[] = [since];
+    if (filter.action) {
+      clauses.push('action = ?');
+      params.push(filter.action);
+    }
+    if (filter.result) {
+      clauses.push('result = ?');
+      params.push(filter.result);
+    }
+    return (
+      this.db.get<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM audit_log WHERE ${clauses.join(' AND ')}`,
+        ...params
+      )?.count ?? 0
+    );
+  }
+
+  signupSeries(since: string): Array<{ date: string; count: number }> {
+    return this.db.all<{ date: string; count: number }>(
+      `SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS count
+       FROM users WHERE created_at >= ?
+       GROUP BY date ORDER BY date ASC`,
+      since
+    );
+  }
+
+  auditSeries(since: string): Array<{ date: string; count: number }> {
+    return this.db.all<{ date: string; count: number }>(
+      `SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS count
+       FROM audit_log WHERE created_at >= ?
+       GROUP BY date ORDER BY date ASC`,
+      since
+    );
+  }
+
+  listAudit(limit = 20): Array<{
+    id: string;
+    action: string;
+    target: string | null;
+    result: string;
+    created_at: string;
+    username: string | null;
+  }> {
+    return this.db.all(
+      `SELECT a.id, a.action, a.target, a.result, a.created_at, u.username
+       FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
+       ORDER BY a.created_at DESC LIMIT ?`,
+      Math.max(1, Math.min(limit, 100))
+    );
   }
 
   audit(input: { userId?: string; action: string; target?: string; result: string }): void {

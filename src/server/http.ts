@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastif
 import { z } from 'zod';
 import type { PublicUser } from '../shared/types';
 import { SESSION_COOKIE } from './auth';
+import { ADMIN_COOKIE } from './admin';
 import type { AppContext } from './context';
 import { HttpError } from './errors';
 import { createServiceAdapter } from './services/factory';
@@ -38,6 +39,30 @@ export function setSessionCookie(
 export function clearSessionCookie(request: FastifyRequest, reply: FastifyReply, context: AppContext): void {
   const secure = context.config.secureCookies || request.protocol === 'https';
   reply.clearCookie(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure });
+}
+
+export function setAdminCookie(request: FastifyRequest, reply: FastifyReply, context: AppContext, value: string): void {
+  const secure = context.config.secureCookies || request.protocol === 'https';
+  reply.setCookie(ADMIN_COOKIE, value, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure,
+    maxAge: 12 * 60 * 60
+  });
+}
+
+export function clearAdminCookie(request: FastifyRequest, reply: FastifyReply, context: AppContext): void {
+  const secure = context.config.secureCookies || request.protocol === 'https';
+  reply.clearCookie(ADMIN_COOKIE, { path: '/', httpOnly: true, sameSite: 'strict', secure });
+}
+
+export function requireAdmin(context: AppContext): preHandlerHookHandler {
+  return async (request) => {
+    if (!context.admin.verifyCookie(request.cookies[ADMIN_COOKIE])) {
+      throw new HttpError(401, 'admin_unauthorized', 'Admin sign-in required');
+    }
+  };
 }
 
 export function requireAuth(context: AppContext): preHandlerHookHandler {

@@ -6,6 +6,7 @@ services:
     env_file:
       - /opt/stacks/hubblarr-dev/.env
     environment:
+      HUBBLARR_ADMIN_TOKEN: ${HUBBLARR_ADMIN_TOKEN}
       HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN}
     ports:
       - "127.0.0.1:14322:8787"

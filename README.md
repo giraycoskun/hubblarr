@@ -63,11 +63,11 @@ Open `http://localhost:8787` and sign in with **`demo` / `hubblarr-demo`**. The 
 npm install
 npm run build
 HUBBLARR_DATA_DIR=./data \
-HUBBLARR_SETUP_TOKEN="$(openssl rand -hex 16)" \
+HUBBLARR_ADMIN_TOKEN="$(openssl rand -hex 16)" \
 npm start
 ```
 
-Open the app, paste the setup token, and create the owner account. Set `HUBBLARR_SETUP_TOKEN` to choose the token yourself, or leave it unset to have the gateway generate one. The active token is printed at startup and stays valid across restarts; `npm run setup-token` prints it again. A generated token expires 24 hours after creation.
+Open the app and create an account. Signup is open: new accounts start as members and receive access to all services that exist at signup. The separate operator token opens `/admin` for analytics and account administration, including creating owners and changing roles. The token is never printed; set it with `HUBBLARR_ADMIN_TOKEN`.
 
 Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN before using it from an iPhone. The installed PWA and Web Push require a secure origin.
 
@@ -79,7 +79,8 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_HOST` | `0.0.0.0` | Bind address. |
 | `HUBBLARR_DATA_DIR` | `./data` | SQLite database and generated master key. |
 | `HUBBLARR_MASTER_KEY` | generated in `HUBBLARR_DATA_DIR/master.key` | 32-byte base64 or 64-hex key used to encrypt service credentials. Back it up separately. |
-| `HUBBLARR_SETUP_TOKEN` | generated | Fixed first-run setup token. When set, it is used instead of a generated token and is printed at startup while setup is pending. |
+| `HUBBLARR_ADMIN_TOKEN` | none | Operator token for `/admin`. When unset, the admin console is disabled. |
+| `HUBBLARR_SETUP_TOKEN` | none | Legacy alias for `HUBBLARR_ADMIN_TOKEN`; used only when the new name is unset. |
 | `HUBBLARR_SECURE_COOKIES` | `true` in production | Set `false` only for local HTTP development. |
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin, e.g. `https://hubblarr.example.com`, used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL that upstream services use to reach Hubblarr webhooks, e.g. an internal LAN address when the public UI is behind SSO. |
@@ -93,11 +94,11 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 
 ```bash
 cp .env.example .env
-# Set HUBBLARR_MASTER_KEY, HUBBLARR_SETUP_TOKEN and HUBBLARR_SECURE_COOKIES
+# Set HUBBLARR_MASTER_KEY, HUBBLARR_ADMIN_TOKEN and HUBBLARR_SECURE_COOKIES
 docker compose up --build
 ```
 
-The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` so a local HTTP trial works. Set it to `true` when you access Hubblarr through HTTPS. The `/data` volume holds SQLite and the master key. Read the active token with `docker compose logs hubblarr`, or print it again with `docker compose exec hubblarr npm run setup-token`.
+The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` so a local HTTP trial works. Set it to `true` when you access Hubblarr through HTTPS. The `/data` volume holds SQLite and the master key. With `HUBBLARR_ADMIN_TOKEN` set, the admin console is available at `/admin`; without it, the console is disabled but signup and the app still work.
 
 The image builds the Material docs in a separate stage and serves them from the same gateway at `/docs`.
 
@@ -141,6 +142,7 @@ uvx --from mkdocs-material mkdocs serve
 ## Security notes
 
 - Upstream credentials, proxy headers, webhook secrets and the VAPID private key are encrypted at rest; the master key is supplied outside the database.
+- Signup is open; new members receive access to the services that exist at signup. The `/admin` analytics and account console is protected by `HUBBLARR_ADMIN_TOKEN`.
 - Owner-only service configuration, server-enforced member grants on API, dashboard, media, downloads and webhook delivery.
 - Same-origin mutation checks and SameSite session cookies; no CORS proxy.
 - Metadata endpoints are blocked for upstream URLs and redirects are restricted to the configured host. Custom headers and private LAN targets remain an explicit owner decision.

@@ -6,6 +6,7 @@ services:
     env_file:
       - /opt/stacks/hubblarr/.env
     environment:
+      HUBBLARR_ADMIN_TOKEN: ${HUBBLARR_ADMIN_TOKEN}
       HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN}
       HUBBLARR_APP_ORIGIN: https://hubblarr.vps.giraycoskun.dev
       HUBBLARR_SECURE_COOKIES: "true"

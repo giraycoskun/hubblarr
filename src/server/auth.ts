@@ -1,18 +1,14 @@
 import type { Config } from './config';
-import { timingSafeEqual } from 'node:crypto';
 import { hashPassword, hashToken, randomToken, verifyPassword } from './crypto';
 import { HttpError } from './errors';
 import type { PublicUser } from '../shared/types';
 import { type Store, toPublicUser, type UserRow } from './store';
 
 export const SESSION_COOKIE = 'hubblarr_session';
-const SETUP_TOKEN_KEY = 'setup_token_hash';
-const SETUP_TOKEN_CIPHERTEXT_KEY = 'setup_token_ciphertext';
-const SETUP_TOKEN_EXPIRES_KEY = 'setup_token_expires_at';
-const SETUP_TOKEN_AAD = 'hubblarr-setup-token';
-const SETUP_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
+const REGISTRATION_WINDOW_MS = 60 * 60 * 1000;
+const REGISTRATION_MAX = 10;
 
 interface LoginAttempt {
   count: number;
@@ -21,76 +17,31 @@ interface LoginAttempt {
 
 export class AuthService {
   private readonly attempts = new Map<string, LoginAttempt>();
+  private readonly registrations = new Map<string, LoginAttempt>();
 
   constructor(
     private readonly store: Store,
     private readonly config: Config
   ) {}
 
-  /** Returns the active token, creating one only when none exists or it expired. */
-  ensureSetupToken(): string | undefined {
-    if (this.store.countUsers() > 0) return undefined;
-    if (this.config.setupToken) return this.config.setupToken;
-    const existing = this.readSetupToken();
-    if (existing) return existing;
-    return this.rotateSetupToken();
-  }
-
-  /** Returns the active token without creating or replacing one. */
-  getSetupToken(): string | undefined {
-    if (this.store.countUsers() > 0) return undefined;
-    if (this.config.setupToken) return this.config.setupToken;
-    return this.readSetupToken();
-  }
-
-  /** Replaces any pending generated token with a fresh one. */
-  rotateSetupToken(): string | undefined {
-    if (this.store.countUsers() > 0) return undefined;
-    if (this.config.setupToken) return undefined;
-    const token = randomToken(24);
-    this.store.setSetting(SETUP_TOKEN_KEY, hashToken(token));
-    this.store.setSetting(SETUP_TOKEN_CIPHERTEXT_KEY, this.store.box.encrypt(token, SETUP_TOKEN_AAD));
-    this.store.setSetting(SETUP_TOKEN_EXPIRES_KEY, new Date(Date.now() + SETUP_TOKEN_TTL_MS).toISOString());
-    return token;
-  }
-
-  private readSetupToken(): string | undefined {
-    const hash = this.store.getSetting(SETUP_TOKEN_KEY);
-    const ciphertext = this.store.getSetting(SETUP_TOKEN_CIPHERTEXT_KEY);
-    const expiresAt = this.store.getSetting(SETUP_TOKEN_EXPIRES_KEY);
-    if (!hash || !ciphertext || !expiresAt) return undefined;
-    if (new Date(expiresAt).getTime() <= Date.now()) return undefined;
-    try {
-      const token = this.store.box.decrypt(ciphertext, SETUP_TOKEN_AAD);
-      return hashToken(token) === hash ? token : undefined;
-    } catch {
-      return undefined;
+  async register(
+    input: { username: string; displayName: string; password: string },
+    context: { ip: string }
+  ): Promise<{ user: PublicUser; sessionToken: string }> {
+    this.assertRegistrationAllowed(context.ip);
+    if (this.store.findUserByUsername(input.username)) {
+      throw new HttpError(409, 'username_taken', 'That username is already in use');
     }
-  }
-
-  async setup(input: {
-    token: string;
-    username: string;
-    displayName: string;
-    password: string;
-  }): Promise<{ user: PublicUser; sessionToken: string }> {
-    if (this.store.countUsers() > 0) {
-      throw new HttpError(409, 'setup_complete', 'Hubblarr is already set up');
-    }
-    if (!this.validSetupToken(input.token)) {
-      throw new HttpError(403, 'invalid_setup_token', 'That setup token is not valid or has expired');
-    }
-    const passwordHash = await hashPassword(input.password);
     const user = this.store.createUser({
       username: input.username,
       displayName: input.displayName,
-      passwordHash,
-      role: 'owner'
+      passwordHash: await hashPassword(input.password),
+      role: 'member'
     });
-    this.store.deleteSetting(SETUP_TOKEN_KEY);
-    this.store.deleteSetting(SETUP_TOKEN_CIPHERTEXT_KEY);
-    this.store.deleteSetting(SETUP_TOKEN_EXPIRES_KEY);
-    this.store.audit({ userId: user.id, action: 'auth.setup', result: 'success' });
+    const serviceIds = this.store.listServices().map((service) => service.id);
+    if (serviceIds.length) this.store.setGrants(user.id, serviceIds);
+    this.recordRegistration(context.ip);
+    this.store.audit({ userId: user.id, action: 'auth.register', result: 'success' });
     return { user: toPublicUser(user), sessionToken: this.createSession(user.id) };
   }
 
@@ -147,15 +98,25 @@ export class AuthService {
     return token;
   }
 
-  private validSetupToken(token: string): boolean {
-    if (this.config.setupToken) {
-      return timingSafeEqual(Buffer.from(hashToken(token)), Buffer.from(hashToken(this.config.setupToken)));
+  private assertRegistrationAllowed(ip: string): void {
+    const attempt = this.registrations.get(ip);
+    if (!attempt) return;
+    if (attempt.resetAt <= Date.now()) {
+      this.registrations.delete(ip);
+      return;
     }
-    const stored = this.store.getSetting(SETUP_TOKEN_KEY);
-    const expiresAt = this.store.getSetting(SETUP_TOKEN_EXPIRES_KEY);
-    if (!stored || !expiresAt) return false;
-    if (new Date(expiresAt).getTime() <= Date.now()) return false;
-    return hashToken(token) === stored;
+    if (attempt.count >= REGISTRATION_MAX) {
+      throw new HttpError(429, 'too_many_signups', 'Too many accounts were created from this address. Try again later.');
+    }
+  }
+
+  private recordRegistration(ip: string): void {
+    const attempt = this.registrations.get(ip);
+    if (!attempt || attempt.resetAt <= Date.now()) {
+      this.registrations.set(ip, { count: 1, resetAt: Date.now() + REGISTRATION_WINDOW_MS });
+      return;
+    }
+    attempt.count += 1;
   }
 
   private assertNotRateLimited(key: string): void {

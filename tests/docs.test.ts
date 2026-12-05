@@ -35,7 +35,7 @@ async function appFor(files: { dir: string; web: string; docs: string }) {
     dataDir: files.dir,
     databasePath: join(files.dir, 'hubblarr.db'),
     masterKey: randomBytes(32),
-    setupToken: 'test-token',
+    adminToken: 'test-token',
     secureCookies: false,
     serveStatic: true,
     staticDir: files.web,

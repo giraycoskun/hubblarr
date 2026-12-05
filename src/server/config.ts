@@ -10,7 +10,7 @@ export interface Config {
   appOrigin?: string;
   webhookBaseUrl?: string;
   masterKey: Buffer;
-  setupToken?: string;
+  adminToken?: string;
   secureCookies: boolean;
   serveStatic: boolean;
   staticDir: string;
@@ -53,7 +53,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     appOrigin: env.HUBBLARR_APP_ORIGIN?.replace(/\/$/, ''),
     webhookBaseUrl: env.HUBBLARR_WEBHOOK_BASE_URL?.replace(/\/$/, ''),
     masterKey: loadOrCreateMasterKey(dataDir, env),
-    setupToken: env.HUBBLARR_SETUP_TOKEN?.trim() || undefined,
+    adminToken:
+      env.HUBBLARR_ADMIN_TOKEN?.trim() || env.HUBBLARR_SETUP_TOKEN?.trim() || undefined,
     secureCookies,
     serveStatic: serveStaticValue ? serveStaticValue === 'true' : existsSync(staticDir),
     staticDir,

@@ -7,7 +7,7 @@ import { buildApp } from '../src/server/app';
 import type { Config } from '../src/server/config';
 import { Db } from '../src/server/db';
 
-export const TEST_SETUP_TOKEN = 'test-setup-token';
+export const TEST_ADMIN_TOKEN = 'test-admin-token';
 export const TEST_PASSWORD = 'correct-horse-battery';
 
 export interface TestApp {
@@ -26,7 +26,7 @@ export async function createTestApp(): Promise<TestApp> {
     dataDir,
     databasePath: join(dataDir, 'hubblarr.db'),
     masterKey: randomBytes(32),
-    setupToken: TEST_SETUP_TOKEN,
+    adminToken: TEST_ADMIN_TOKEN,
     secureCookies: false,
     serveStatic: false,
     staticDir: join(dataDir, 'web'),
@@ -50,24 +50,57 @@ export async function createTestApp(): Promise<TestApp> {
   };
 }
 
+export async function adminLogin(app: FastifyInstance): Promise<string> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/admin/login',
+    payload: { token: TEST_ADMIN_TOKEN }
+  });
+  if (response.statusCode !== 200) throw new Error(`Admin login failed: ${response.statusCode} ${response.body}`);
+  const cookie = response.cookies.find((item) => item.name === 'hubblarr_admin');
+  if (!cookie) throw new Error('Admin login did not set a cookie');
+  return cookie.value;
+}
+
+export function adminAuthed(
+  app: FastifyInstance,
+  cookie: string,
+  options: Omit<InjectOptions, 'cookies'>
+) {
+  return app.inject({ ...options, cookies: { hubblarr_admin: cookie } });
+}
+
 export async function setupOwner(
   app: FastifyInstance,
   username = 'owner',
   password = TEST_PASSWORD
 ): Promise<string> {
+  const adminCookie = await adminLogin(app);
+  const created = await adminAuthed(app, adminCookie, {
+    method: 'POST',
+    url: '/api/admin/users',
+    payload: { username, displayName: 'Owner', password, role: 'owner' }
+  });
+  if (created.statusCode !== 200) {
+    throw new Error(`Owner creation failed: ${created.statusCode} ${created.body}`);
+  }
+  return login(app, username, password);
+}
+
+export async function register(
+  app: FastifyInstance,
+  username = 'member',
+  password = TEST_PASSWORD,
+  displayName = 'Member'
+): Promise<string> {
   const response = await app.inject({
     method: 'POST',
-    url: '/api/auth/setup',
-    payload: {
-      token: TEST_SETUP_TOKEN,
-      username,
-      displayName: 'Owner',
-      password
-    }
+    url: '/api/auth/register',
+    payload: { username, displayName, password }
   });
-  if (response.statusCode !== 200) throw new Error(`Setup failed: ${response.statusCode} ${response.body}`);
+  if (response.statusCode !== 200) throw new Error(`Registration failed: ${response.statusCode} ${response.body}`);
   const cookie = response.cookies.find((item) => item.name === 'hubblarr_session');
-  if (!cookie) throw new Error('Setup did not set a session cookie');
+  if (!cookie) throw new Error('Registration did not set a session cookie');
   return cookie.value;
 }
 

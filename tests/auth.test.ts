@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { authed, createTestApp, login, setupOwner, TEST_PASSWORD, TEST_SETUP_TOKEN, type TestApp } from './helpers';
+import { authed, createTestApp, login, register, setupOwner, TEST_PASSWORD, type TestApp } from './helpers';
 
 let test: TestApp;
 
@@ -11,31 +11,31 @@ afterEach(async () => {
   await test.cleanup();
 });
 
-describe('first-run setup and sessions', () => {
-  it('requires a valid setup token and creates exactly one owner', async () => {
+describe('open signup and sessions', () => {
+  it('creates a member through open signup and rejects duplicate usernames', async () => {
     const status = await test.app.inject({ method: 'GET', url: '/api/auth/status' });
     expect(status.statusCode).toBe(200);
-    expect(status.json().setupRequired).toBe(true);
+    expect(status.json().user).toBeNull();
 
-    const bad = await test.app.inject({
+    const invalid = await test.app.inject({
       method: 'POST',
-      url: '/api/auth/setup',
-      payload: { token: 'wrong', username: 'owner', displayName: 'Owner', password: TEST_PASSWORD }
+      url: '/api/auth/register',
+      payload: { username: 'ab', displayName: 'A', password: 'short' }
     });
-    expect(bad.statusCode).toBe(403);
+    expect(invalid.statusCode).toBe(400);
 
-    const cookie = await setupOwner(test.app);
+    const cookie = await register(test.app, 'member');
     const me = await authed(test.app, cookie, { method: 'GET', url: '/api/auth/me' });
     expect(me.statusCode).toBe(200);
-    expect(me.json().user).toMatchObject({ username: 'owner', role: 'owner' });
+    expect(me.json().user).toMatchObject({ username: 'member', role: 'member' });
     expect(me.json().user.password_hash).toBeUndefined();
 
-    const second = await test.app.inject({
+    const duplicate = await test.app.inject({
       method: 'POST',
-      url: '/api/auth/setup',
-      payload: { token: TEST_SETUP_TOKEN, username: 'other', displayName: 'Other', password: TEST_PASSWORD }
+      url: '/api/auth/register',
+      payload: { username: 'member', displayName: 'Other', password: TEST_PASSWORD }
     });
-    expect(second.statusCode).toBe(409);
+    expect(duplicate.statusCode).toBe(409);
   });
 
   it('signs in, rejects a bad password and ends the session on logout', async () => {

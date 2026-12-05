@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, KeyRound, ShieldCheck, WifiOff } from 'lucide-react';
+import { ArrowRight, ShieldCheck, UserPlus, WifiOff } from 'lucide-react';
 import { api } from '../api';
 import { Logo } from '../components/Logo';
 import { Button } from '../components/ui';
@@ -38,10 +38,10 @@ function AuthFrame({
   );
 }
 
-export function SetupScreen({ onComplete }: { onComplete: () => void }) {
+export function RegisterScreen({ onComplete, onSignIn }: { onComplete: () => void; onSignIn: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: api.setup,
+    mutationFn: api.register,
     onSuccess: onComplete,
     onError: (reason) => setError(errorText(reason))
   });
@@ -51,7 +51,6 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
     setError(null);
     const data = new FormData(event.currentTarget);
     mutation.mutate({
-      token: String(data.get('token') ?? '').trim(),
       displayName: String(data.get('displayName') ?? '').trim(),
       username: String(data.get('username') ?? '').trim(),
       password: String(data.get('password') ?? '')
@@ -60,26 +59,10 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
 
   return (
     <AuthFrame
-      title="Set up"
-      subtitle="Paste the setup token from the container logs, then create the owner account."
+      title="Create your account"
+      subtitle="Sign up to use the services shared by this Hubblarr household."
     >
       <form className="form-stack" onSubmit={submit}>
-        <label className="field">
-          <span>Setup token</span>
-          <input
-            name="token"
-            type="password"
-            required
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="Token from the container logs"
-          />
-          <small>
-            Set HUBBLARR_SETUP_TOKEN in the stack environment, or find the generated token in the container logs.
-            To print it again, run npm run setup-token in the container.
-          </small>
-        </label>
         <div className="field-row">
           <label className="field">
             <span>Your name</span>
@@ -93,7 +76,7 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="owner"
+              placeholder="yourname"
             />
           </label>
         </div>
@@ -110,15 +93,18 @@ export function SetupScreen({ onComplete }: { onComplete: () => void }) {
           <small>Use at least 10 characters. Hubblarr stores only a salted hash.</small>
         </label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
-        <Button type="submit" variant="primary" loading={mutation.isPending} icon={<KeyRound size={18} />}>
-          Create owner account
+        <Button type="submit" variant="primary" loading={mutation.isPending} icon={<UserPlus size={18} />}>
+          Create account
         </Button>
+        <p className="auth-switch">
+          Already have an account? <button type="button" className="text-link" onClick={onSignIn}>Sign in</button>
+        </p>
       </form>
     </AuthFrame>
   );
 }
 
-export function LoginScreen({ onComplete }: { onComplete: () => void }) {
+export function LoginScreen({ onComplete, onCreateAccount }: { onComplete: () => void; onCreateAccount: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: api.login,
@@ -158,6 +144,9 @@ export function LoginScreen({ onComplete }: { onComplete: () => void }) {
         <Button type="submit" variant="primary" loading={mutation.isPending} icon={<ArrowRight size={18} />}>
           Sign in
         </Button>
+        <p className="auth-switch">
+          New here? <button type="button" className="text-link" onClick={onCreateAccount}>Create an account</button>
+        </p>
       </form>
     </AuthFrame>
   );

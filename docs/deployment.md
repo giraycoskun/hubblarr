@@ -32,35 +32,33 @@ Komodo and disable Git webhooks, image polling and automatic updates for these
 Stacks. Runtime env files and data live on their assigned hosts under
 `/opt/stacks/hubblarr-dev` and `/opt/stacks/hubblarr`.
 
-## First-run setup token
+## Admin token and signup
 
-Set a fixed token in the Komodo Stack Environment before the first start:
+Signup is open. Every new account starts as a member and receives access to the
+services that exist at signup. Service configuration and household management
+remain owner-only.
+
+Set the operator token in the Komodo Stack Environment:
 
 ```bash
 openssl rand -hex 16
 ```
 
-Add the result as `HUBBLARR_SETUP_TOKEN` for the `hubblarr-dev` and `hubblarr`
-Stacks. The compose files pass `${HUBBLARR_SETUP_TOKEN}` into the container,
-so set it in Komodo rather than only in a runtime file. For plain Docker
-Compose, use the `.env` file instead.
+Add the result as `HUBBLARR_ADMIN_TOKEN` for the `hubblarr-dev` and `hubblarr`
+Stacks. The compose files pass `${HUBBLARR_ADMIN_TOKEN}` and the legacy
+`${HUBBLARR_SETUP_TOKEN}` into the container; `HUBBLARR_ADMIN_TOKEN` wins. For
+plain Docker Compose, use the `.env` file instead. If neither is set, the admin
+console is disabled but signup and the app still work.
 
-The gateway prints the active token at startup while no owner account exists.
-When the variable is set, that value is used and printed. Otherwise the gateway
-generates a token, stores it encrypted, prints it, and keeps it valid across
-restarts; generated tokens expire 24 hours after creation. To print the active
-token without restarting, run:
+The admin console is served at `/admin`. It shows user, session, service, grant,
+push-device, notification and failed-login totals; 14-day signup and audit
+charts; recent audit events; app version, uptime, database size and memory. It
+can create users, change roles, grant service access, reset passwords, revoke
+sessions and delete accounts. The last owner cannot be demoted or deleted;
+create another owner first.
 
-```bash
-docker exec <hubblarr-container> npm run setup-token
-```
-
-Add `-- --rotate` to replace a generated token explicitly. The token is deleted
-once the owner account exists.
-
-Complete the owner setup, then remove the variable from the stack
-environment. It is ignored once an owner exists, but keeping it out of the
-environment avoids leaving a known setup secret around.
+Signup is rate-limited to 10 accounts per IP per hour. New accounts start with
+all services that exist at signup; adjust access from `/admin`.
 
 Set the Actions variable `KOMODO_URL` to the tailnet HTTPS endpoint.
 The deploy jobs use `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` with Tailscale
@@ -85,5 +83,6 @@ The development and production databases and credentials are separate.
 | Tailscale connection fails | Check the OIDC subject, audience and `tag:ci` access to the Komodo HTTPS endpoint. |
 | Komodo rejects the API request | Check the service credentials, resource permissions and container inspection permission. |
 | Production image pull fails | Check the Stack's GHCR read account and the digest from the publish job. |
-| Setup token is missing from logs | Check the `hubblarr` service logs in Komodo, run `docker exec <hubblarr-container> npm run setup-token`, or set `HUBBLARR_SETUP_TOKEN` in the stack env file and recreate it. |
+| Admin console says not configured | Set `HUBBLARR_ADMIN_TOKEN` in the stack environment and recreate the stack. |
+| Signup returns too many signups | The per-IP signup limit is 10 per hour; wait or create the account from `/admin`. |
 | Build or deploy fails | Open the update ID printed by the workflow in Komodo. |

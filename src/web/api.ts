@@ -1,6 +1,9 @@
 import type {
   ActionOutcome,
   AddOptions,
+  AdminOverview,
+  AdminStatus,
+  AdminUserRow,
   AuthStatus,
   CalendarResponse,
   DashboardData,
@@ -14,6 +17,7 @@ import type {
   PublicUser,
   PushConfig,
   Release,
+  Role,
   ServiceInput,
   ServiceSummary,
   ServiceTestResult,
@@ -64,7 +68,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
   if (!response.ok) {
     const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
-    if (response.status === 401 && !path.startsWith('/api/auth/login') && !path.startsWith('/api/auth/setup')) {
+    if (
+      response.status === 401 &&
+      !path.startsWith('/api/auth/login') &&
+      !path.startsWith('/api/auth/register') &&
+      !path.startsWith('/api/admin/')
+    ) {
       window.dispatchEvent(new CustomEvent('hubblarr:unauthorized'));
     }
     throw new ApiError(
@@ -96,13 +105,32 @@ export interface LibraryQuery {
 
 export const api = {
   authStatus: () => request<AuthStatus>('/api/auth/status'),
-  setup: (body: { token: string; username: string; displayName: string; password: string }) =>
-    request<{ user: PublicUser }>('/api/auth/setup', { method: 'POST', body }),
+  register: (body: { username: string; displayName: string; password: string }) =>
+    request<{ user: PublicUser }>('/api/auth/register', { method: 'POST', body }),
   login: (body: { username: string; password: string }) =>
     request<{ user: PublicUser }>('/api/auth/login', { method: 'POST', body }),
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<{ ok: true }>('/api/auth/password', { method: 'POST', body }),
+
+  adminStatus: () => request<AdminStatus>('/api/admin/status'),
+  adminLogin: (token: string) =>
+    request<{ ok: true }>('/api/admin/login', { method: 'POST', body: { token } }),
+  adminLogout: () => request<{ ok: true }>('/api/admin/logout', { method: 'POST' }),
+  adminOverview: () => request<AdminOverview>('/api/admin/overview'),
+  adminUsers: () => request<AdminUserRow[]>('/api/admin/users'),
+  adminCreateUser: (body: { username: string; displayName: string; password: string; role: Role }) =>
+    request<AdminUserRow>('/api/admin/users', { method: 'POST', body }),
+  adminSetRole: (userId: string, role: Role) =>
+    request<AdminUserRow>(`/api/admin/users/${userId}/role`, { method: 'PUT', body: { role } }),
+  adminSetGrants: (userId: string, serviceIds: string[]) =>
+    request<AdminUserRow>(`/api/admin/users/${userId}/grants`, { method: 'PUT', body: { serviceIds } }),
+  adminResetPassword: (userId: string, newPassword: string) =>
+    request<{ ok: true }>(`/api/admin/users/${userId}/password`, { method: 'POST', body: { newPassword } }),
+  adminRevokeSessions: (userId: string) =>
+    request<{ ok: true }>(`/api/admin/users/${userId}/revoke-sessions`, { method: 'POST' }),
+  adminDeleteUser: (userId: string) =>
+    request<{ ok: true }>(`/api/admin/users/${userId}`, { method: 'DELETE' }),
 
   dashboard: () => request<DashboardData>('/api/dashboard'),
   services: () => request<ServiceSummary[]>('/api/services'),

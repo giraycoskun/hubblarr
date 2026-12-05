@@ -5,12 +5,14 @@ import { existsSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { Config } from './config';
 import { Db } from './db';
+import { AdminService } from './admin';
 import { AuthService } from './auth';
 import { PushService } from './push';
 import { Store } from './store';
 import { HttpError, UpstreamError } from './errors';
 import type { AppContext } from './context';
 import { registerAuthRoutes } from './routes/auth';
+import { registerAdminRoutes } from './routes/admin';
 import { registerServiceRoutes } from './routes/services';
 import { registerMediaRoutes } from './routes/media';
 import { registerDownloadRoutes } from './routes/downloads';
@@ -67,6 +69,7 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
     config,
     store,
     auth: new AuthService(store, config),
+    admin: new AdminService(store, config),
     push: new PushService(store, config)
   };
 
@@ -150,6 +153,7 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
 
   registerSystemRoutes(app);
   registerAuthRoutes(app, context);
+  registerAdminRoutes(app, context);
   registerServiceRoutes(app, context);
   registerMediaRoutes(app, context);
   registerDownloadRoutes(app, context);

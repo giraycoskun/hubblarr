@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { api, ApiError } from './api';
 import { Layout } from './components/Layout';
 import { Logo } from './components/Logo';
 import { Button, EmptyState } from './components/ui';
-import { AuthUnavailable, LoginScreen, SetupScreen } from './pages/AuthScreens';
+import { AuthUnavailable, LoginScreen, RegisterScreen } from './pages/AuthScreens';
+import { AdminPage } from './pages/Admin';
 import { AuthProvider } from './hooks';
 import { Dashboard } from './pages/Dashboard';
 import { LibraryPage } from './pages/Library';
@@ -51,6 +52,8 @@ function NotFoundPage() {
 
 export default function App() {
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const [showRegister, setShowRegister] = useState(false);
   const auth = useQuery({
     queryKey: ['auth'],
     queryFn: api.authStatus,
@@ -61,22 +64,33 @@ export default function App() {
   useEffect(() => {
     const onUnauthorized = () => {
       queryClient.setQueryData(['auth'], (current: typeof auth.data) =>
-        current ? { ...current, user: null } : { setupRequired: false, user: null, pushEnabled: true }
+        current ? { ...current, user: null } : { user: null, pushEnabled: true }
       );
     };
     window.addEventListener('hubblarr:unauthorized', onUnauthorized);
     return () => window.removeEventListener('hubblarr:unauthorized', onUnauthorized);
   }, [queryClient, auth.data]);
 
+  if (location.pathname === '/admin' || location.pathname.startsWith('/admin/')) {
+    return <AdminPage />;
+  }
+
   if (auth.isPending) return <Splash />;
   if (auth.isError) {
     return <AuthUnavailable onRetry={() => void auth.refetch()} />;
   }
-  if (auth.data.setupRequired) {
-    return <SetupScreen onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })} />;
-  }
   if (!auth.data.user) {
-    return <LoginScreen onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })} />;
+    return showRegister ? (
+      <RegisterScreen
+        onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })}
+        onSignIn={() => setShowRegister(false)}
+      />
+    ) : (
+      <LoginScreen
+        onComplete={() => void queryClient.invalidateQueries({ queryKey: ['auth'] })}
+        onCreateAccount={() => setShowRegister(true)}
+      />
+    );
   }
 
   return (

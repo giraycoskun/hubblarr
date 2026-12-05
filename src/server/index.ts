@@ -6,19 +6,10 @@ const config = loadConfig();
 const db = new Db(config.databasePath);
 const { app, context } = await buildApp(config, db);
 
-const setupToken = context.auth.ensureSetupToken();
-if (setupToken) {
-  app.log.warn('---------------------------------------------------------------');
-  app.log.warn('Hubblarr first-run setup token:');
-  app.log.warn(setupToken);
-  app.log.warn('Enter it in the setup screen to create the owner account.');
-  if (config.setupToken) {
-    app.log.warn('Source: HUBBLARR_SETUP_TOKEN environment variable. It stays valid until setup completes.');
-  } else {
-    app.log.warn('This generated token survives restarts and expires 24 hours after creation.');
-    app.log.warn('To print the same token again, run "npm run setup-token" in the container.');
-  }
-  app.log.warn('---------------------------------------------------------------');
+if (config.adminToken) {
+  app.log.info('Admin console available at /admin');
+} else {
+  app.log.warn('Admin console disabled: set HUBBLARR_ADMIN_TOKEN to enable /admin');
 }
 
 const shutdown = async (signal: string) => {

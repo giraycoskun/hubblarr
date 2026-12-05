@@ -45,4 +45,22 @@ describe('configuration', () => {
     expect(config.secureCookies).toBe(true);
     expect(config.logLevel).toBe('info');
   });
+
+  it('prefers HUBBLARR_ADMIN_TOKEN and falls back to HUBBLARR_SETUP_TOKEN', () => {
+    const key = randomBytes(32).toString('base64');
+    const preferred = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_ADMIN_TOKEN: 'admin-token',
+      HUBBLARR_SETUP_TOKEN: 'legacy-token'
+    });
+    expect(preferred.adminToken).toBe('admin-token');
+
+    const fallback = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_SETUP_TOKEN: 'legacy-token'
+    });
+    expect(fallback.adminToken).toBe('legacy-token');
+  });
 });

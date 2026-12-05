@@ -36,8 +36,7 @@ export const createServiceSchema = z
 
 export const updateServiceSchema = z.object(serviceFields).partial();
 
-export const setupSchema = z.object({
-  token: z.string().trim().min(1).max(500),
+export const registerSchema = z.object({
   username: z
     .string()
     .trim()
@@ -67,6 +66,22 @@ export const addUserSchema = z.object({
     .regex(/^[a-zA-Z0-9._-]+$/, 'Use letters, numbers, dots, dashes or underscores'),
   displayName: z.string().trim().min(1).max(60),
   password: z.string().min(10, 'Use at least 10 characters').max(200)
+});
+
+export const adminLoginSchema = z.object({
+  token: z.string().trim().min(1).max(500)
+});
+
+export const adminUserSchema = addUserSchema.extend({
+  role: z.enum(['owner', 'member']).default('member')
+});
+
+export const adminRoleSchema = z.object({
+  role: z.enum(['owner', 'member'])
+});
+
+export const adminPasswordSchema = z.object({
+  newPassword: z.string().min(10, 'Use at least 10 characters').max(200)
 });
 
 export const monitorSchema = z.object({

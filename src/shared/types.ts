@@ -32,9 +32,78 @@ export interface PublicUser {
 }
 
 export interface AuthStatus {
-  setupRequired: boolean;
   user: PublicUser | null;
   pushEnabled: boolean;
+}
+
+export interface AdminStatus {
+  configured: boolean;
+  authenticated: boolean;
+}
+
+export interface AdminAppInfo {
+  version: string;
+  uptimeSeconds: number;
+  nodeVersion: string;
+  databaseBytes: number;
+  memoryRssBytes: number;
+}
+
+export interface AdminTotals {
+  users: number;
+  owners: number;
+  members: number;
+  activeSessions: number;
+  services: number;
+  enabledServices: number;
+  grants: number;
+  pushDevices: number;
+  notifications: number;
+  unreadNotifications: number;
+  auditEvents: number;
+  failedLogins24h: number;
+  newUsers7d: number;
+}
+
+export interface AdminSeriesPoint {
+  date: string;
+  count: number;
+}
+
+export interface AdminServiceRow {
+  id: string;
+  name: string;
+  type: ServiceType;
+  enabled: boolean;
+  grants: number;
+  createdAt: string;
+}
+
+export interface AdminAuditRow {
+  id: string;
+  action: string;
+  target?: string;
+  result: string;
+  createdAt: string;
+  user?: string;
+}
+
+export interface AdminOverview {
+  app: AdminAppInfo;
+  totals: AdminTotals;
+  signups: AdminSeriesPoint[];
+  activity: AdminSeriesPoint[];
+  services: AdminServiceRow[];
+  recentActivity: AdminAuditRow[];
+}
+
+export interface AdminUserRow {
+  user: PublicUser;
+  createdAt: string;
+  updatedAt: string;
+  lastSeenAt?: string;
+  activeSessions: number;
+  serviceIds: string[];
 }
 
 export interface ServiceSummary {
