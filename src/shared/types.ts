@@ -24,6 +24,7 @@ export type ServiceStatus = 'ok' | 'error' | 'unknown';
 export type Role = 'owner' | 'member';
 export type NotificationCategory = 'library' | 'health' | 'test';
 export type IntegrationRequestStatus = 'new' | 'handled';
+export type DeploymentEnvironment = 'development' | 'production';
 
 export interface PublicUser {
   id: string;
@@ -35,6 +36,7 @@ export interface PublicUser {
 export interface AuthStatus {
   user: PublicUser | null;
   pushEnabled: boolean;
+  deployment: DeploymentEnvironment;
 }
 
 export interface AdminStatus {

@@ -66,7 +66,7 @@ export default function App() {
   useEffect(() => {
     const onUnauthorized = () => {
       queryClient.setQueryData(['auth'], (current: typeof auth.data) =>
-        current ? { ...current, user: null } : { user: null, pushEnabled: true }
+        current ? { ...current, user: null } : { user: null, pushEnabled: true, deployment: 'production' }
       );
     };
     window.addEventListener('hubblarr:unauthorized', onUnauthorized);
@@ -122,7 +122,7 @@ export default function App() {
   return (
     <AuthProvider user={auth.data.user}>
       <Routes>
-      <Route element={<Layout />}>
+      <Route element={<Layout deployment={auth.data.deployment} />}>
         <Route index element={<Dashboard />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="library/:serviceId/:itemId" element={<MediaDetail />} />

@@ -42,6 +42,7 @@ async function appFor(files: { dir: string; web: string; docs: string }) {
     docsDir: files.docs,
     sessionTtlDays: 30,
     isProduction: true,
+    deploymentEnv: 'production',
     logLevel: 'silent'
   };
   const db = new Db(':memory:');

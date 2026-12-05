@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import type { DeploymentEnvironment } from '../shared/types';
 
 export interface Config {
   host: string;
@@ -17,6 +18,7 @@ export interface Config {
   docsDir: string;
   sessionTtlDays: number;
   isProduction: boolean;
+  deploymentEnv: DeploymentEnvironment;
   logLevel: string;
 }
 
@@ -45,6 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const secureCookiesValue = env.HUBBLARR_SECURE_COOKIES;
   const secureCookies = secureCookiesValue ? secureCookiesValue === 'true' : isProduction;
   const serveStaticValue = env.HUBBLARR_SERVE_STATIC;
+  const deploymentEnv: DeploymentEnvironment =
+    env.HUBBLARR_DEPLOYMENT_ENV?.trim().toLowerCase() === 'development' ? 'development' : 'production';
   return {
     host: env.HUBBLARR_HOST ?? '0.0.0.0',
     port: Number(env.HUBBLARR_PORT ?? env.PORT ?? 8787),
@@ -61,6 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     docsDir,
     sessionTtlDays: Number(env.HUBBLARR_SESSION_DAYS ?? 30),
     isProduction,
+    deploymentEnv,
     logLevel: env.HUBBLARR_LOG_LEVEL ?? (isProduction ? 'info' : 'debug')
   };
 }

@@ -48,6 +48,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_MASTER_KEY` | generated in `HUBBLARR_DATA_DIR/master.key` | 32-byte base64 or 64-hex key used to encrypt service credentials. Back it up separately. |
 | `HUBBLARR_ADMIN_TOKEN` | none | Operator token for `/admin`. When unset, the admin console is disabled. |
 | `HUBBLARR_SETUP_TOKEN` | none | Legacy alias for `HUBBLARR_ADMIN_TOKEN`; used only when the new name is unset. |
+| `HUBBLARR_DEPLOYMENT_ENV` | `production` | Set to `development` on the dev Stack to show the DEV badge in the app header. |
 | `HUBBLARR_SECURE_COOKIES` | `true` in production | Set `false` only for a local HTTP trial. |
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL reachable by Sonarr/Radarr for webhooks. |

@@ -4,9 +4,10 @@ import { Activity, Bell, CalendarDays, Download, House, LibraryBig, Settings, Sp
 import { useQuery } from '@tanstack/react-query';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { api } from '../api';
+import type { DeploymentEnvironment } from '../../shared/types';
 import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { Logo } from './Logo';
-import { Button } from './ui';
+import { Button, DevelopmentFlag } from './ui';
 
 const TABS = [
   { to: '/', label: 'Home', icon: House },
@@ -82,8 +83,9 @@ function UpdateBanner({ online }: { online: boolean }) {
   );
 }
 
-export function Layout() {
+export function Layout({ deployment }: { deployment: DeploymentEnvironment }) {
   const online = useOnline();
+  const development = deployment === 'development';
   return (
     <div className="shell">
       <ScrollToTop />
@@ -115,12 +117,13 @@ export function Layout() {
       </aside>
 
       <div className="app-frame">
-        <header className="app-bar">
+        <header className={`app-bar ${development ? 'app-bar-dev' : ''}`}>
           <NavLink to="/" className="brand" aria-label="Hubblarr home">
             <Logo size={30} />
             <span>Hubblarr</span>
           </NavLink>
           <div className="app-bar-actions">
+            {development ? <DevelopmentFlag /> : null}
             <NotificationsBell />
             <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
               <span className="connection-dot" aria-hidden="true" />

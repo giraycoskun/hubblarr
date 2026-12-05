@@ -33,6 +33,7 @@ export async function createTestApp(): Promise<TestApp> {
     docsDir: join(dataDir, 'docs'),
     sessionTtlDays: 30,
     isProduction: false,
+    deploymentEnv: 'production',
     logLevel: 'silent'
   };
   const db = new Db(':memory:');

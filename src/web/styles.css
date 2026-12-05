@@ -214,6 +214,30 @@ img {
   letter-spacing: 0.02em;
 }
 
+.deployment-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(251, 146, 60, 0.36);
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.11);
+  color: #fdba74;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.deployment-flag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fb923c;
+}
+
 .connection-dot {
   width: 7px;
   height: 7px;
@@ -3752,6 +3776,10 @@ textarea::placeholder {
 
   .detail-actions .btn {
     min-width: 100%;
+  }
+
+  .app-bar-dev .connection-pill {
+    display: none;
   }
 }
 

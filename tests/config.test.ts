@@ -34,6 +34,22 @@ describe('configuration', () => {
     expect(config.secureCookies).toBe(false);
   });
 
+  it('marks only the development deployment', () => {
+    const key = randomBytes(32).toString('base64');
+    const production = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key
+    });
+    expect(production.deploymentEnv).toBe('production');
+
+    const development = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_DEPLOYMENT_ENV: 'development'
+    });
+    expect(development.deploymentEnv).toBe('development');
+  });
+
   it('uses production defaults for cookies and logging', () => {
     const dir = tempDir();
     const key = randomBytes(32).toString('base64');

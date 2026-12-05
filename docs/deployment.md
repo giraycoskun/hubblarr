@@ -8,6 +8,8 @@ workflow is `.github/workflows/deploy.yml`.
 | Development | Push to `dev` | `compose.dev.yaml` | Local Komodo build tagged with the commit hash and `-dev` |
 | Production | Push `vX.Y.Z` from `main` history | `compose.prod.yaml` | Release tag on GHCR with the image digest pinned |
 
+The development Compose file sets `HUBBLARR_DEPLOYMENT_ENV=development`; production sets it to `production`. Only the development deployment shows the `DEV` flag in the app header.
+
 A dev push runs CI before joining the tailnet. The deployment job confirms the
 tested commit is still at the tip of `dev`, pins the `hubblarr-dev` Build to it
 and waits for the build to finish. It checks the branch tip again before

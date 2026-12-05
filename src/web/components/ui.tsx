@@ -48,6 +48,14 @@ export function IconButton({ label, children, className = '', ...props }: IconBu
   );
 }
 
+export function DevelopmentFlag() {
+  return (
+    <span className="deployment-flag" title="Development deployment">
+      DEV
+    </span>
+  );
+}
+
 export function Spinner() {
   return <span className="spinner" aria-hidden="true" />;
 }

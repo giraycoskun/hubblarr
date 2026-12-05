@@ -14,7 +14,8 @@ export function registerAuthRoutes(app: FastifyInstance, context: AppContext): v
     const found = context.auth.authenticate(sessionToken(request));
     return {
       user: found?.user ?? null,
-      pushEnabled: true
+      pushEnabled: true,
+      deployment: context.config.deploymentEnv
     };
   });
 

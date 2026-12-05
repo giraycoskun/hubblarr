@@ -16,6 +16,7 @@ describe('open signup and sessions', () => {
     const status = await test.app.inject({ method: 'GET', url: '/api/auth/status' });
     expect(status.statusCode).toBe(200);
     expect(status.json().user).toBeNull();
+    expect(status.json().deployment).toBe('production');
 
     const invalid = await test.app.inject({
       method: 'POST',
