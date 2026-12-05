@@ -94,6 +94,7 @@ interface PushRow {
 export interface IntegrationRequestRow {
   id: string;
   message: string;
+  contact: string | null;
   status: IntegrationRequestStatus;
   created_at: string;
   handled_at: string | null;
@@ -676,12 +677,13 @@ export class Store {
     return this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM notifications WHERE read_at IS NULL')?.count ?? 0;
   }
 
-  createIntegrationRequest(message: string): IntegrationRequestRow {
+  createIntegrationRequest(message: string, contact?: string): IntegrationRequestRow {
     const id = randomUUID();
     this.db.run(
-      'INSERT INTO integration_requests (id, message, status, created_at) VALUES (?, ?, ?, ?)',
+      'INSERT INTO integration_requests (id, message, contact, status, created_at) VALUES (?, ?, ?, ?, ?)',
       id,
       message,
+      contact ?? null,
       'new',
       nowIso()
     );

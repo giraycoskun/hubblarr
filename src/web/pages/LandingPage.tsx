@@ -50,12 +50,14 @@ export function LandingPage({
   const toast = useToast();
   const [requestOpen, setRequestOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [contact, setContact] = useState('');
   const [requestError, setRequestError] = useState<string | null>(null);
   const request = useMutation({
-    mutationFn: (body: string) => api.requestIntegration(body),
+    mutationFn: (body: { message: string; contact?: string }) => api.requestIntegration(body),
     onSuccess: () => {
       toast.show('Thanks — your request is on the admin board.', 'success');
       setMessage('');
+      setContact('');
       setRequestError(null);
       setRequestOpen(false);
     },
@@ -80,7 +82,7 @@ export function LandingPage({
       return;
     }
     setRequestError(null);
-    request.mutate(trimmed);
+    request.mutate({ message: trimmed, ...(contact.trim() ? { contact: contact.trim() } : {}) });
   };
 
   return (
@@ -262,6 +264,18 @@ export function LandingPage({
               {message.length}/1000 · No account needed. Your message appears on the operator
               console.
             </small>
+          </label>
+          <label className="field">
+            <span>Email (optional)</span>
+            <input
+              type="email"
+              value={contact}
+              onChange={(event) => setContact(event.target.value)}
+              maxLength={200}
+              autoComplete="email"
+              placeholder="you@example.com"
+            />
+            <small>Only shared with the operator so they can follow up.</small>
           </label>
           {requestError ? (
             <p className="form-error" role="alert">

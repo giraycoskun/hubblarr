@@ -57,6 +57,10 @@ can create users, change roles, grant service access, reset passwords, revoke
 sessions and delete accounts. The last owner cannot be demoted or deleted;
 create another owner first.
 
+The public landing page also accepts integration requests. A requester can leave
+an optional email address for follow-up; contact details are stored only in the
+admin queue and are never shown on the landing page.
+
 Signup is rate-limited to 10 accounts per IP per hour. New accounts start with
 all services that exist at signup; adjust access from `/admin`.
 

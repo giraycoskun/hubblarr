@@ -107,10 +107,10 @@ export interface LibraryQuery {
 
 export const api = {
   authStatus: () => request<AuthStatus>('/api/auth/status'),
-  requestIntegration: (message: string) =>
+  requestIntegration: (body: { message: string; contact?: string }) =>
     request<{ ok: true; id: string }>('/api/integration-requests', {
       method: 'POST',
-      body: { message }
+      body
     }),
   register: (body: { username: string; displayName: string; password: string }) =>
     request<{ user: PublicUser }>('/api/auth/register', { method: 'POST', body }),

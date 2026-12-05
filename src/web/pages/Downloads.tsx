@@ -150,7 +150,7 @@ export function DownloadsPage() {
   if (downloads.isPending) {
     return (
       <div className="page">
-        <PageHeader eyebrow="Live" title="Activity" />
+        <PageHeader eyebrow="Live" title="Downloads" />
         <div className="client-grid">
           <Skeleton className="card-skeleton" />
           <Skeleton className="card-skeleton" />
@@ -164,7 +164,7 @@ export function DownloadsPage() {
   if (downloads.isError && !downloads.data) {
     return (
       <div className="page">
-        <PageHeader eyebrow="Live" title="Activity" />
+        <PageHeader eyebrow="Live" title="Downloads" />
         <ErrorBanner message={errorText(downloads.error)} onRetry={() => void downloads.refetch()} />
       </div>
     );
@@ -177,7 +177,7 @@ export function DownloadsPage() {
     <div className="page">
       <PageHeader
         eyebrow="Live"
-        title="Activity"
+        title="Downloads"
         subtitle={`${data.items.length} in queue · refreshed ${new Date(data.generatedAt).toLocaleTimeString()}`}
         action={
           <IconButton label="Refresh downloads" onClick={() => void downloads.refetch()}>

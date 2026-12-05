@@ -4,6 +4,7 @@ import { Activity, Bell, CalendarDays, Download, House, LibraryBig, Settings, Sp
 import { useQuery } from '@tanstack/react-query';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { api } from '../api';
+import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { Logo } from './Logo';
 import { Button } from './ui';
 
@@ -11,7 +12,7 @@ const TABS = [
   { to: '/', label: 'Home', icon: House },
   { to: '/library', label: 'Library', icon: LibraryBig },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { to: '/downloads', label: 'Activity', icon: Activity },
+  { to: '/downloads', label: 'Downloads', icon: Activity },
   { to: '/settings', label: 'Settings', icon: Settings }
 ];
 
@@ -89,29 +90,55 @@ export function Layout() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="app-bar">
-        <NavLink to="/" className="brand" aria-label="Hubblarr home">
-          <Logo size={30} />
+      <aside className="side-nav" aria-label="Desktop navigation">
+        <NavLink to="/" className="side-brand" aria-label="Hubblarr home">
+          <Logo size={34} />
           <span>Hubblarr</span>
         </NavLink>
-        <div className="app-bar-actions">
-          <NotificationsBell />
-          <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
-            <span className="connection-dot" aria-hidden="true" />
-            {online ? 'Self-hosted' : 'Offline'}
-          </span>
-        </div>
-      </header>
+        <nav className="side-nav-links" aria-label="Primary">
+          {TABS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) => `side-link ${isActive ? 'side-link-active' : ''}`}
+            >
+              <Icon size={20} strokeWidth={2} aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <p className="side-version">
+          v{APP_VERSION}
+          {APP_PRERELEASE ? ' · pre-release' : ''}
+        </p>
+      </aside>
 
-      {!online ? (
-        <div className="offline-banner" role="status">
-          You are offline. Showing cached data; changes may fail until you reconnect.
-        </div>
-      ) : null}
+      <div className="app-frame">
+        <header className="app-bar">
+          <NavLink to="/" className="brand" aria-label="Hubblarr home">
+            <Logo size={30} />
+            <span>Hubblarr</span>
+          </NavLink>
+          <div className="app-bar-actions">
+            <NotificationsBell />
+            <span className={`connection-pill ${online ? 'online' : 'offline'}`}>
+              <span className="connection-dot" aria-hidden="true" />
+              {online ? 'Self-hosted' : 'Offline'}
+            </span>
+          </div>
+        </header>
 
-      <main className="app-main" id="main">
-        <Outlet />
-      </main>
+        {!online ? (
+          <div className="offline-banner" role="status">
+            You are offline. Showing cached data; changes may fail until you reconnect.
+          </div>
+        ) : null}
+
+        <main className="app-main" id="main">
+          <Outlet />
+        </main>
+      </div>
 
       <nav className="tab-bar" aria-label="Primary">
         {TABS.map(({ to, label, icon: Icon }) => (

@@ -86,6 +86,7 @@ export interface AdminAuditRow {
   id: string;
   action: string;
   target?: string;
+  targetLabel?: string;
   result: string;
   createdAt: string;
   user?: string;
@@ -112,6 +113,7 @@ export interface AdminUserRow {
 export interface AdminIntegrationRequest {
   id: string;
   message: string;
+  contact?: string;
   status: IntegrationRequestStatus;
   createdAt: string;
   handledAt?: string;

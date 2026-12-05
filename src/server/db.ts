@@ -165,6 +165,9 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX integration_requests_status_created_idx
     ON integration_requests(status, created_at DESC);
+  `,
+  `
+  ALTER TABLE integration_requests ADD COLUMN contact TEXT;
   `
 ];
 

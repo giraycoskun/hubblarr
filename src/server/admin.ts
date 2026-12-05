@@ -106,7 +106,15 @@ export class AdminService {
     const users = this.store.listUsers();
     const owners = users.filter((user) => user.role === 'owner').length;
     const grantCounts = new Map(this.store.listServiceGrantCounts().map((row) => [row.service_id, row.count]));
-    const services = this.store.listServices().map((service) => ({
+    const serviceRecords = this.store.listServices();
+    const serviceNames = new Map(serviceRecords.map((service) => [service.id, service.name]));
+    const userNames = new Map(
+      users.flatMap((user) => [
+        [user.id, user.display_name] as const,
+        [user.username, user.display_name] as const
+      ])
+    );
+    const services = serviceRecords.map((service) => ({
       id: service.id,
       name: service.name,
       type: service.type,
@@ -139,14 +147,18 @@ export class AdminService {
       signups: fillSeries(this.store.signupSeries(since14), since14, days),
       activity: fillSeries(this.store.auditSeries(since14), since14, days),
       services,
-      recentActivity: this.store.listAudit(20).map((row) => ({
-        id: row.id,
-        action: row.action,
-        ...(row.target ? { target: row.target } : {}),
-        result: row.result,
-        createdAt: row.created_at,
-        ...(row.username ? { user: row.username } : {})
-      }))
+      recentActivity: this.store.listAudit(20).map((row) => {
+        const targetLabel = this.auditTargetLabel(row.action, row.target, serviceNames, userNames);
+        return {
+          id: row.id,
+          action: row.action,
+          ...(row.target ? { target: row.target } : {}),
+          ...(targetLabel ? { targetLabel } : {}),
+          result: row.result,
+          createdAt: row.created_at,
+          ...(row.username ? { user: row.username } : {})
+        };
+      })
     };
   }
 
@@ -249,10 +261,30 @@ export class AdminService {
     return {
       id: row.id,
       message: row.message,
+      ...(row.contact ? { contact: row.contact } : {}),
       status: row.status,
       createdAt: row.created_at,
       ...(row.handled_at ? { handledAt: row.handled_at } : {})
     };
+  }
+
+  private auditTargetLabel(
+    action: string,
+    target: string | null,
+    serviceNames: Map<string, string>,
+    userNames: Map<string, string>
+  ): string | undefined {
+    if (!target) return undefined;
+    if (action === 'integration.request' || action.startsWith('admin.integration_request.')) {
+      return 'Integration request';
+    }
+    if (action.startsWith('integration.request.')) {
+      const [serviceId, requestId] = target.split(':');
+      if (!serviceId) return target;
+      const serviceName = serviceNames.get(serviceId);
+      if (serviceName) return `${serviceName} request${requestId ? ` #${requestId}` : ''}`;
+    }
+    return serviceNames.get(target) ?? userNames.get(target) ?? target;
   }
 
   private findUser(id: string) {

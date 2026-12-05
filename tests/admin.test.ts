@@ -59,10 +59,17 @@ describe('admin console', () => {
     });
     expect(invalid.statusCode).toBe(400);
 
+    const invalidContact = await test.app.inject({
+      method: 'POST',
+      url: '/api/integration-requests',
+      payload: { message: 'Please add Lidarr.', contact: 'not-an-email' }
+    });
+    expect(invalidContact.statusCode).toBe(400);
+
     const created = await test.app.inject({
       method: 'POST',
       url: '/api/integration-requests',
-      payload: { message: 'Please add Lidarr for music libraries.' }
+      payload: { message: 'Please add Lidarr for music libraries.', contact: 'viewer@example.com' }
     });
     expect(created.statusCode).toBe(200);
     expect(created.json().id).toBeTruthy();
@@ -95,10 +102,11 @@ describe('admin console', () => {
       url: '/api/admin/integration-requests'
     });
     expect(list.statusCode).toBe(200);
-    const requests = list.json() as Array<{ id: string; message: string; status: string }>;
+    const requests = list.json() as Array<{ id: string; message: string; contact?: string; status: string }>;
     expect(requests).toHaveLength(5);
     const lidarr = requests.find((entry) => entry.message === 'Please add Lidarr for music libraries.');
     expect(lidarr).toBeTruthy();
+    expect(lidarr?.contact).toBe('viewer@example.com');
     expect(lidarr?.status).toBe('new');
 
     const overview = await adminAuthed(test.app, admin, {

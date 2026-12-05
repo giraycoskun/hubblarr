@@ -56,18 +56,23 @@ export function PageHeader({
   eyebrow,
   title,
   subtitle,
+  icon,
   action
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
+  icon?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <header className="page-head">
       <div className="page-head-copy">
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1>{title}</h1>
+        <div className="page-head-title-row">
+          {icon ? <span className="page-head-icon">{icon}</span> : null}
+          <h1>{title}</h1>
+        </div>
         {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
       </div>
       {action ? <div className="page-head-action">{action}</div> : null}

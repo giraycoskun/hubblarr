@@ -1,11 +1,15 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
   Activity,
+  ArrowDownRight,
   BarChart3,
   CheckCircle2,
   KeyRound,
   LogOut,
+  Mail,
+  MessageSquarePlus,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -75,7 +79,34 @@ function formatDay(value: string): string {
 }
 
 function actionLabel(action: string): string {
-  return action.replace(/\./g, ' ');
+  const labels: Record<string, string> = {
+    'admin.login': 'operator sign-in',
+    'admin.user.create': 'user created',
+    'admin.user.role': 'role changed',
+    'admin.user.grants': 'access changed',
+    'admin.user.password': 'password reset',
+    'admin.user.sessions': 'sessions revoked',
+    'admin.user.delete': 'user deleted',
+    'admin.integration_request.status': 'request status changed',
+    'auth.login': 'sign in',
+    'auth.register': 'account created',
+    'auth.password_change': 'password changed',
+    'integration.request': 'integration requested',
+    'integration.request.approve': 'request approved',
+    'integration.request.decline': 'request declined',
+    'library.add': 'added to library',
+    'library.search': 'library search',
+    'notification.ingest': 'notification delivered',
+    'release.grab': 'release grabbed',
+    'service.create': 'service added',
+    'service.update': 'service updated',
+    'service.delete': 'service removed',
+    'user.create': 'member created',
+    'user.grants': 'member access changed',
+    'user.password_reset': 'member password reset',
+    'user.delete': 'member removed'
+  };
+  return labels[action] ?? action.replace(/\./g, ' ');
 }
 
 function SeriesBars({ points, label }: { points: AdminSeriesPoint[]; label: string }) {
@@ -475,6 +506,9 @@ export function AdminPage() {
           <span>Hubblarr admin</span>
         </div>
         <div className="admin-bar-actions">
+          <Link to="/" className="text-link admin-back-link">
+            Back to app
+          </Link>
           <span className="admin-pill"><ShieldCheck size={14} /> Operator</span>
           <Button size="sm" variant="ghost" loading={logout.isPending} icon={<LogOut size={16} />} onClick={() => logout.mutate()}>
             Sign out
@@ -511,7 +545,7 @@ export function AdminPage() {
         ) : overview.data ? (
           <>
             <section className="admin-stats" aria-label="Overview statistics">
-              <StatCard icon={<Users size={18} />} label="Users" value={overview.data.totals.users} hint={`${overview.data.totals.owners} owner / ${overview.data.totals.members} members`} />
+              <StatCard icon={<Users size={18} />} label="Users" value={overview.data.totals.users} hint={`${overview.data.totals.owners} owner${overview.data.totals.owners === 1 ? '' : 's'} / ${overview.data.totals.members} member${overview.data.totals.members === 1 ? '' : 's'}`} />
               <StatCard icon={<Activity size={18} />} label="Active sessions" value={overview.data.totals.activeSessions} />
               <StatCard icon={<Wrench size={18} />} label="Services" value={overview.data.totals.services} hint={`${overview.data.totals.enabledServices} enabled`} />
               <StatCard icon={<UserCog size={18} />} label="Service grants" value={overview.data.totals.grants} />
@@ -521,38 +555,22 @@ export function AdminPage() {
               <StatCard icon={<Users size={18} />} label="Push devices" value={overview.data.totals.pushDevices} />
             </section>
 
-            <div className="admin-charts">
-              <section className="admin-panel">
-                <div className="admin-panel-head">
-                  <div>
-                    <p className="eyebrow">Growth</p>
-                    <h2>New accounts</h2>
-                  </div>
-                  <span className="admin-panel-total">{overview.data.totals.users} total</span>
-                </div>
-                <SeriesBars points={overview.data.signups} label="New accounts per day" />
-              </section>
-              <section className="admin-panel">
-                <div className="admin-panel-head">
-                  <div>
-                    <p className="eyebrow">Activity</p>
-                    <h2>Audit events</h2>
-                  </div>
-                  <span className="admin-panel-total">{overview.data.totals.auditEvents} total</span>
-                </div>
-                <SeriesBars points={overview.data.activity} label="Audit events per day" />
-              </section>
-            </div>
+            {overview.data.totals.pendingIntegrationRequests > 0 ? (
+              <a className="admin-attention" href="#integration-requests">
+                <MessageSquarePlus size={18} aria-hidden="true" />
+                <span>
+                  <strong>
+                    {overview.data.totals.pendingIntegrationRequests} integration request
+                    {overview.data.totals.pendingIntegrationRequests === 1 ? '' : 's'}{' '}
+                    {overview.data.totals.pendingIntegrationRequests === 1 ? 'needs' : 'need'} review
+                  </strong>
+                  <small>Open the feedback queue</small>
+                </span>
+                <ArrowDownRight size={17} aria-hidden="true" />
+              </a>
+            ) : null}
 
-            <section className="admin-panel admin-app-info">
-              <div><span>App version</span><strong>{overview.data.app.version}</strong></div>
-              <div><span>Uptime</span><strong>{formatUptime(overview.data.app.uptimeSeconds)}</strong></div>
-              <div><span>Database</span><strong>{formatBytes(overview.data.app.databaseBytes)}</strong></div>
-              <div><span>Memory RSS</span><strong>{formatBytes(overview.data.app.memoryRssBytes)}</strong></div>
-              <div><span>Node</span><strong>{overview.data.app.nodeVersion}</strong></div>
-            </section>
-
-            <section className="admin-panel">
+            <section className="admin-panel admin-requests-panel" id="integration-requests">
               <div className="admin-panel-head">
                 <div>
                   <p className="eyebrow">Feedback</p>
@@ -587,6 +605,12 @@ export function AdminPage() {
                         <small>{formatDate(item.createdAt)}</small>
                       </div>
                       <p>{item.message}</p>
+                      {item.contact ? (
+                        <a className="admin-request-contact" href={`mailto:${item.contact}`}>
+                          <Mail size={14} aria-hidden="true" />
+                          {item.contact}
+                        </a>
+                      ) : null}
                       <div className="admin-request-actions">
                         <Button
                           size="sm"
@@ -607,6 +631,37 @@ export function AdminPage() {
                   ))}
                 </div>
               )}
+            </section>
+
+            <div className="admin-charts">
+              <section className="admin-panel">
+                <div className="admin-panel-head">
+                  <div>
+                    <p className="eyebrow">Growth</p>
+                    <h2>New accounts</h2>
+                  </div>
+                  <span className="admin-panel-total">{overview.data.totals.users} total</span>
+                </div>
+                <SeriesBars points={overview.data.signups} label="New accounts per day" />
+              </section>
+              <section className="admin-panel">
+                <div className="admin-panel-head">
+                  <div>
+                    <p className="eyebrow">Activity</p>
+                    <h2>Audit events</h2>
+                  </div>
+                  <span className="admin-panel-total">{overview.data.totals.auditEvents} total</span>
+                </div>
+                <SeriesBars points={overview.data.activity} label="Audit events per day" />
+              </section>
+            </div>
+
+            <section className="admin-panel admin-app-info">
+              <div><span>App version</span><strong>{overview.data.app.version}</strong></div>
+              <div><span>Uptime</span><strong>{formatUptime(overview.data.app.uptimeSeconds)}</strong></div>
+              <div><span>Database</span><strong>{formatBytes(overview.data.app.databaseBytes)}</strong></div>
+              <div><span>Memory RSS</span><strong>{formatBytes(overview.data.app.memoryRssBytes)}</strong></div>
+              <div><span>Node</span><strong>{overview.data.app.nodeVersion}</strong></div>
             </section>
 
             <section className="admin-panel">
@@ -690,7 +745,7 @@ export function AdminPage() {
                         <strong>{actionLabel(event.action)}</strong>
                         <small>
                           {event.user ? `${event.user} · ` : ''}
-                          {event.target ?? '—'} · {formatDate(event.createdAt)}
+                          {event.targetLabel ?? event.target ?? '—'} · {formatDate(event.createdAt)}
                         </small>
                       </div>
                     </div>

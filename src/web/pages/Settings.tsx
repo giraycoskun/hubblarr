@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
   Trash2,
   Users
@@ -199,7 +200,10 @@ export function SettingsPage() {
                         {check?.isPending ? (
                           <span className="muted-text">Checking…</span>
                         ) : online ? (
-                          <StatusDot status="ok" label={check?.data?.version ?? 'Online'} />
+                          <StatusDot
+                            status="ok"
+                            label={check?.data?.version ? `Online · ${check.data.version}` : 'Online'}
+                          />
                         ) : (
                           <StatusDot status="error" label={check?.data?.message ?? 'Offline'} />
                         )}
@@ -245,6 +249,14 @@ export function SettingsPage() {
               <span className="settings-link-copy">
                 <strong>Notifications</strong>
                 <small>Push alerts on this device</small>
+              </span>
+              <ChevronRight size={18} />
+            </Link>
+            <Link to="/admin" className="settings-link">
+              <span className="settings-link-icon"><ShieldCheck size={18} /></span>
+              <span className="settings-link-copy">
+                <strong>Operator console</strong>
+                <small>Analytics, integration requests and account administration</small>
               </span>
               <ChevronRight size={18} />
             </Link>

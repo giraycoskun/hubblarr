@@ -42,6 +42,9 @@ export function NotificationsPage() {
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const permissionHelp = isIos
+    ? 'iPhone Settings → Notifications → Hubblarr'
+    : "your browser's site settings";
 
   const config = useQuery({ queryKey: ['push'], queryFn: api.pushConfig });
   const inbox = useQuery({ queryKey: ['notifications', 'summary'], queryFn: () => api.notifications(1) });
@@ -93,7 +96,7 @@ export function NotificationsPage() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== 'granted') {
-        throw new Error('Notification permission was not granted. You can change it in iPhone Settings → Notifications → Hubblarr.');
+        throw new Error(`Notification permission was not granted. You can change it in ${permissionHelp}.`);
       }
       const registration = await serviceWorkerRegistration();
       const existing = await registration.pushManager.getSubscription();
@@ -171,7 +174,7 @@ export function NotificationsPage() {
           <TriangleAlert size={20} aria-hidden="true" />
           <div>
             <h3>Notifications are blocked</h3>
-            <p>Open iPhone Settings → Notifications → Hubblarr, or reset Safari permissions, then try again.</p>
+            <p>Open {permissionHelp}, then try again.</p>
           </div>
         </div>
       ) : null}
@@ -269,8 +272,9 @@ export function NotificationsPage() {
       <div className="privacy-card">
         <CheckCircle2 size={18} aria-hidden="true" />
         <p>
-          Alerts are delivered through Apple Push Notification service. Configure a webhook on each Sonarr or
-          Radarr service to send grabs, imports and health issues here. Credentials stay in your stack.
+          Alerts are delivered through your browser’s push service (APNs on iOS, FCM on Android and
+          Chrome). Configure a webhook on each Sonarr or Radarr service to send grabs, imports and
+          health issues here. Credentials stay in your stack.
         </p>
       </div>
     </div>

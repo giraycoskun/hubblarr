@@ -19,8 +19,6 @@ function AuthFrame({
 }) {
   return (
     <div className="auth-shell">
-      <div className="auth-orb auth-orb-one" aria-hidden="true" />
-      <div className="auth-orb auth-orb-two" aria-hidden="true" />
       <div className="auth-inner">
         <div className="auth-brand">
           <Logo size={58} />
@@ -32,13 +30,14 @@ function AuthFrame({
           </button>
         ) : null}
         <div className="auth-copy">
-          <p className="eyebrow">Your media stack</p>
+          <p className="eyebrow">Watch over your media stack</p>
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
         <div className="auth-card">{children}</div>
         <p className="auth-foot">
-          <ShieldCheck size={15} aria-hidden="true" /> Runs on your server. Credentials stay in your stack.
+          <ShieldCheck size={15} aria-hidden="true" /> © {new Date().getFullYear()} Giray Coşkun ·
+          AGPL-3.0-only · No warranty or liability.
         </p>
       </div>
     </div>

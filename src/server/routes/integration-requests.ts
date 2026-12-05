@@ -44,7 +44,7 @@ export function registerIntegrationRequestRoutes(app: FastifyInstance, context: 
     const ip = request.ip || 'unknown';
     assertAllowed(ip);
     const body = parse(integrationRequestSchema, request.body);
-    const created = context.store.createIntegrationRequest(body.message);
+    const created = context.store.createIntegrationRequest(body.message, body.contact);
     record(ip);
     context.store.audit({ action: 'integration.request', target: created.id, result: 'success' });
     return { ok: true, id: created.id };

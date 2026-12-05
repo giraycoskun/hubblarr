@@ -145,7 +145,17 @@ export const integrationRequestSchema = z.object({
     .string()
     .trim()
     .min(3, 'Tell us a little more about the integration')
-    .max(1000, 'Keep the request under 1000 characters')
+    .max(1000, 'Keep the request under 1000 characters'),
+  contact: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((value) => value || undefined)
+    .refine(
+      (value) => value === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+      'Enter a valid email address'
+    )
 });
 
 export const adminIntegrationRequestStatusSchema = z.object({

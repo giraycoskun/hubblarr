@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowDownToLine, ArrowRight, CalendarDays, Plus, RefreshCw, Server } from 'lucide-react';
 import type { DashboardService } from '../../shared/types';
+import { SERVICE_META } from '../../shared/types';
 import { formatBps } from '../../shared/format';
 import { api } from '../api';
 import { useAuth } from '../hooks';
@@ -68,6 +69,22 @@ export function Dashboard() {
   const services = data.services;
   const totalDownloadBps = data.downloads.reduce((sum, client) => sum + client.downloadBps, 0);
   const haveRatio = data.library.total > 0 ? data.library.have / data.library.total : 0;
+  const serviceGroups = [
+    { key: 'library', title: 'Library', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'library') },
+    { key: 'downloads', title: 'Downloads', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'downloads') },
+    { key: 'integrations', title: 'Integrations', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'integrations') }
+  ]
+    .filter((group) => group.services.length > 0)
+    .map((group) => ({
+      ...group,
+      services: group.services
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(b.health.status !== 'ok') - Number(a.health.status !== 'ok') ||
+            a.service.name.localeCompare(b.service.name)
+        )
+    }));
 
   if (services.length === 0) {
     return (
@@ -165,33 +182,40 @@ export function Dashboard() {
           </Link>
         }
       />
-      <div className="service-grid">
-        {services.map(({ service, health, stats, error }) => (
-          <Link key={service.id} to={serviceLink(service)} className="service-card">
-            <div className="service-card-top">
-              <ServiceIcon type={service.type} />
-              <StatusDot status={health.status} label={health.status === 'ok' ? undefined : 'Error'} />
-            </div>
-            <div className="service-card-title">
-              <h3>{service.name}</h3>
-              <p>
-                {health.appName ?? service.type}
-                {health.version ? ` ${health.version}` : ''}
-              </p>
-            </div>
-            {error ? (
-              <p className="service-card-error">{error}</p>
-            ) : (
-              <dl className="stat-grid">
-                {stats.slice(0, 4).map((stat) => (
-                  <div key={stat.label}>
-                    <dt>{stat.label}</dt>
-                    <dd>{stat.value}</dd>
+      <div className="dashboard-service-groups">
+        {serviceGroups.map((group) => (
+          <section className="dashboard-service-group" key={group.key} aria-label={`${group.title} services`}>
+            <h3>{group.title}</h3>
+            <div className="service-grid">
+              {group.services.map(({ service, health, stats, error }) => (
+                <Link key={service.id} to={serviceLink(service)} className="service-card">
+                  <div className="service-card-top">
+                    <ServiceIcon type={service.type} />
+                    <StatusDot status={health.status} label={health.status === 'ok' ? undefined : 'Error'} />
                   </div>
-                ))}
-              </dl>
-            )}
-          </Link>
+                  <div className="service-card-title">
+                    <h3>{service.name}</h3>
+                    <p>
+                      {health.appName ?? service.type}
+                      {health.version ? ` ${health.version}` : ''}
+                    </p>
+                  </div>
+                  {error ? (
+                    <p className="service-card-error">{error}</p>
+                  ) : (
+                    <dl className="stat-grid">
+                      {stats.slice(0, 2).map((stat) => (
+                        <div key={stat.label}>
+                          <dt>{stat.label}</dt>
+                          <dd>{stat.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
 
@@ -241,7 +265,7 @@ export function Dashboard() {
         title="Downloads"
         action={
           <Link to="/downloads" className="text-link">
-            Activity
+            Downloads
           </Link>
         }
       />

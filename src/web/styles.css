@@ -99,6 +99,20 @@ img {
   position: relative;
 }
 
+.app-frame {
+  min-width: 0;
+}
+
+.side-nav {
+  display: none;
+}
+
+.side-nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .skip-link {
   position: fixed;
   left: 12px;
@@ -135,6 +149,7 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  min-height: 44px;
   font-weight: 750;
   letter-spacing: -0.02em;
   font-size: 17px;
@@ -152,8 +167,8 @@ img {
 
 .app-bell {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 12px;
@@ -179,7 +194,7 @@ img {
   place-items: center;
   background: var(--accent-strong);
   color: #04201b;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1;
   border: 2px solid var(--bg);
@@ -194,7 +209,7 @@ img {
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.025);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -250,7 +265,7 @@ img {
 
 .eyebrow {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -274,6 +289,24 @@ img {
   line-height: 1.02;
   letter-spacing: -0.045em;
   font-weight: 800;
+}
+
+.page-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.page-head-title-row h1 {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.page-head-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
 }
 
 .page-subtitle {
@@ -310,11 +343,18 @@ img {
 
 .text-link {
   color: var(--accent);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.page-head .text-link,
+.section-head .text-link {
+  min-height: 44px;
+  padding-inline: 6px;
+  margin-inline: -6px;
 }
 
 .text-link:hover {
@@ -324,13 +364,13 @@ img {
 
 .muted-text {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
 .generated-at {
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 11.5px;
   text-align: center;
   padding-top: 4px;
 }
@@ -363,10 +403,10 @@ img {
 }
 
 .btn-sm {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 11px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .btn-md {
@@ -409,8 +449,8 @@ img {
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -641,8 +681,8 @@ textarea::placeholder {
   border: 0;
   background: transparent;
   color: var(--muted);
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -660,7 +700,7 @@ textarea::placeholder {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 650;
-  min-height: 28px;
+  min-height: 44px;
   display: flex;
   align-items: center;
 }
@@ -924,7 +964,7 @@ textarea::placeholder {
 .hero-split span {
   display: block;
   color: var(--muted-2);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -941,7 +981,7 @@ textarea::placeholder {
   display: block;
   margin-top: 2px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .hero-ring {
@@ -990,7 +1030,7 @@ textarea::placeholder {
 
 .hero-metrics span {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -1030,6 +1070,26 @@ textarea::placeholder {
   gap: 12px;
 }
 
+.dashboard-service-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dashboard-service-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboard-service-group > h3 {
+  color: var(--muted-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .service-card {
   padding: 14px;
   display: flex;
@@ -1060,7 +1120,7 @@ textarea::placeholder {
 .service-card-title p {
   margin-top: 2px;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1068,7 +1128,7 @@ textarea::placeholder {
 
 .service-card-error {
   color: #fda4af;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -1085,7 +1145,7 @@ textarea::placeholder {
 
 .stat-grid dt {
   color: var(--muted-2);
-  font-size: 9.5px;
+  font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-weight: 650;
@@ -1093,7 +1153,7 @@ textarea::placeholder {
 
 .stat-grid dd {
   margin-top: 1px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -1170,9 +1230,9 @@ textarea::placeholder {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
-  max-width: 120px;
+  max-width: 140px;
 }
 
 .status > span:last-child {
@@ -1223,7 +1283,7 @@ textarea::placeholder {
 .row-sub {
   margin-top: 3px;
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
@@ -1232,7 +1292,7 @@ textarea::placeholder {
 
 .row-meta {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
   flex: 0 0 auto;
 }
 
@@ -1271,7 +1331,7 @@ textarea::placeholder {
 
 .date-chip span {
   color: var(--accent);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -1356,7 +1416,7 @@ textarea::placeholder {
   gap: 4px;
   padding: 4px 8px;
   border-radius: 7px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1551,8 +1611,8 @@ textarea::placeholder {
 }
 
 .error-banner .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   color: #fecdd3;
 }
 
@@ -1580,12 +1640,12 @@ textarea::placeholder {
 
 .segmented button {
   flex: 1;
-  min-height: 36px;
+  min-height: 44px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   transition: background 130ms ease, color 130ms ease;
 }
@@ -1610,13 +1670,13 @@ textarea::placeholder {
 
 .chip {
   flex: 0 0 auto;
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.025);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1637,6 +1697,13 @@ textarea::placeholder {
   padding: 0;
   transition: background 150ms ease;
   flex: 0 0 auto;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
 }
 
 .switch span {
@@ -1760,7 +1827,7 @@ textarea::placeholder {
 
 .notification-meta {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -1776,6 +1843,7 @@ textarea::placeholder {
 
 .inbox-settings-link {
   flex: 0 0 auto;
+  min-height: 44px;
   font-size: 11.5px;
 }
 
@@ -1835,25 +1903,25 @@ textarea::placeholder {
 
 .preference-control small {
   color: var(--muted-2);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .preference-control .switch {
-  width: 40px;
-  height: 25px;
-  min-height: 25px;
+  width: 46px;
+  height: 28px;
+  min-height: 28px;
 }
 
 .preference-control .switch span {
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
 }
 
 .preference-control .switch-on span {
-  transform: translateX(15px);
+  transform: translateX(18px);
 }
 
 .tab-bar {
@@ -1881,7 +1949,7 @@ textarea::placeholder {
   min-height: 48px;
   border-radius: 12px;
   color: var(--muted-2);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.01em;
   transition: color 120ms ease;
@@ -2098,6 +2166,26 @@ textarea::placeholder {
   justify-content: center;
   padding: calc(28px + env(safe-area-inset-top, 0px)) 20px calc(28px + var(--safe-bottom));
   overflow: hidden;
+  background: #030609;
+}
+
+.auth-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(3, 6, 9, 0.96) 0%, rgba(3, 6, 9, 0.82) 38%, rgba(3, 6, 9, 0.58) 68%, rgba(3, 6, 9, 0.42) 100%),
+    linear-gradient(180deg, rgba(3, 6, 9, 0.18) 0%, rgba(3, 6, 9, 0.4) 54%, rgba(3, 6, 9, 0.94) 100%),
+    url("/images/hubble-nebula.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+.auth-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(700px 520px at 50% 22%, rgba(3, 6, 9, 0.2), transparent 72%);
+  pointer-events: none;
 }
 
 .auth-orb {
@@ -2126,6 +2214,7 @@ textarea::placeholder {
 
 .auth-inner {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 420px;
   display: flex;
@@ -2171,9 +2260,12 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: 420px;
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 11.5px;
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -2320,7 +2412,7 @@ textarea::placeholder {
 
 .media-meta {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2445,10 +2537,12 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 44px;
+  padding-inline: 6px;
+  margin-inline: -6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
-  min-height: 32px;
   align-self: flex-start;
 }
 
@@ -2491,7 +2585,7 @@ textarea::placeholder {
 .detail-genres {
   margin-top: 4px;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .detail-actions {
@@ -2587,7 +2681,7 @@ textarea::placeholder {
 
 .detail-footnote {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.45;
   text-align: center;
   padding: 0 12px;
@@ -2628,7 +2722,7 @@ textarea::placeholder {
 .release-sub {
   margin-top: 3px;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .release-meta {
@@ -2637,13 +2731,13 @@ textarea::placeholder {
   gap: 7px;
   margin-top: 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .release-rejections {
   margin-top: 4px;
   color: #fda4af;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -2746,7 +2840,7 @@ textarea::placeholder {
 .client-speeds span {
   display: block;
   color: var(--muted-2);
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 650;
@@ -2761,7 +2855,7 @@ textarea::placeholder {
 
 .client-counts {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -2774,8 +2868,49 @@ textarea::placeholder {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 11.5px;
   background: rgba(255, 255, 255, 0.018);
+}
+
+.integration-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .integration-page .page-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .integration-page .page-head-action {
+    width: 100%;
+    padding-bottom: 0;
+  }
+
+  .integration-page .integration-head-actions {
+    justify-content: flex-start;
+  }
+}
+
+.integration-scope {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.integration-scope-actionable {
+  border-color: rgba(92, 225, 198, 0.28);
+  background: rgba(92, 225, 198, 0.07);
+  color: var(--accent);
 }
 
 .integration-health .status {
@@ -2799,7 +2934,7 @@ textarea::placeholder {
 .integration-metric span {
   display: block;
   color: var(--muted-2);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2861,7 +2996,7 @@ textarea::placeholder {
   flex: 0 0 auto;
   max-width: 38%;
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   text-align: right;
   line-height: 1.4;
 }
@@ -2874,13 +3009,13 @@ textarea::placeholder {
 }
 
 .integration-action {
-  min-height: 30px;
-  padding: 0 9px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid rgba(92, 225, 198, 0.24);
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(92, 225, 198, 0.08);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -2906,7 +3041,7 @@ textarea::placeholder {
   gap: 4px;
   padding: 3px 6px;
   border-radius: 7px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 650;
   line-height: 1.2;
 }
@@ -2928,7 +3063,7 @@ textarea::placeholder {
 
 .client-actions .btn {
   flex: 1;
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 8px;
   font-size: 11px;
 }
@@ -3010,7 +3145,7 @@ textarea::placeholder {
   gap: 8px 12px;
   margin-top: 8px;
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .queue-actions {
@@ -3020,8 +3155,8 @@ textarea::placeholder {
 }
 
 .queue-actions .icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
 }
 
 /* ---------- Settings ---------- */
@@ -3060,7 +3195,7 @@ textarea::placeholder {
 .settings-service-copy > p {
   margin-top: 2px;
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3078,8 +3213,8 @@ textarea::placeholder {
 }
 
 .settings-service-actions .icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
 }
 
 .settings-links {
@@ -3138,7 +3273,7 @@ textarea::placeholder {
 
 .settings-link-copy small {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.3;
 }
 
@@ -3239,7 +3374,7 @@ textarea::placeholder {
 
 .push-copy .muted-text {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .push-actions {
@@ -3296,12 +3431,12 @@ textarea::placeholder {
 .member-copy p {
   margin-top: 2px;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .member-label {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3311,17 +3446,20 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 4px 10px;
   background: rgba(255, 255, 255, 0.02);
+  overscroll-behavior: contain;
 }
 
 .grant-row {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 42px;
+  min-height: 44px;
   color: var(--text);
   font-size: 12.5px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -3356,10 +3494,6 @@ textarea::placeholder {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .service-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .service-card {
     min-height: 166px;
   }
@@ -3370,6 +3504,10 @@ textarea::placeholder {
 }
 
 @media (min-width: 768px) {
+  .service-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .app-main {
     padding: 24px 24px 120px;
   }
@@ -3439,6 +3577,158 @@ textarea::placeholder {
 
   .push-actions .btn {
     flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .side-nav {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    padding: 24px 16px;
+    border-right: 1px solid var(--border);
+    background: rgba(8, 10, 13, 0.82);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  .side-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 10px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+
+  .side-nav-links {
+    gap: 4px;
+  }
+
+  .side-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .side-link:hover {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text);
+  }
+
+  .side-link-active {
+    background: rgba(92, 225, 198, 0.09);
+    color: var(--text);
+  }
+
+  .side-link-active svg {
+    color: var(--accent);
+  }
+
+  .side-version {
+    margin-top: auto;
+    padding: 0 12px;
+    color: var(--muted-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+
+  .app-bar {
+    justify-content: flex-end;
+    padding-left: 36px;
+    padding-right: 36px;
+  }
+
+  .app-bar .brand {
+    display: none;
+  }
+
+  .tab-bar {
+    display: none;
+  }
+
+  .app-main {
+    width: 100%;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 30px 36px 72px;
+    min-height: calc(100dvh - 58px);
+  }
+
+  .page-head h1 {
+    font-size: clamp(36px, 3.2vw, 44px);
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .service-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .integration-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .detail-page {
+    margin: -30px -36px 0;
+  }
+
+  .detail-content {
+    padding-left: 36px;
+    padding-right: 36px;
+  }
+
+  .toast-stack,
+  .update-banner {
+    left: calc(50% + 110px);
+  }
+}
+
+@media (min-width: 1360px) {
+  .shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .app-main {
+    max-width: 1240px;
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+
+  .detail-page {
+    margin-left: -48px;
+    margin-right: -48px;
+  }
+
+  .detail-content {
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -3555,6 +3845,44 @@ textarea::placeholder {
   gap: 10px;
 }
 
+.admin-back-link {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.admin-attention {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+  border: 1px solid rgba(92, 225, 198, 0.28);
+  border-radius: 14px;
+  background: rgba(92, 225, 198, 0.06);
+  color: var(--accent);
+}
+
+.admin-attention > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-attention strong {
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.admin-attention small {
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.admin-requests-panel {
+  scroll-margin-top: 90px;
+}
+
 .admin-pill {
   display: inline-flex;
   align-items: center;
@@ -3595,7 +3923,7 @@ textarea::placeholder {
 
 .admin-stat-label {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3609,7 +3937,7 @@ textarea::placeholder {
 
 .admin-stat small {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -3642,7 +3970,7 @@ textarea::placeholder {
 
 .admin-panel-total {
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -3668,7 +3996,7 @@ textarea::placeholder {
 
 .admin-bar-value {
   color: var(--muted-2);
-  font-size: 8.5px;
+  font-size: 9.5px;
   line-height: 1;
 }
 
@@ -3688,7 +4016,7 @@ textarea::placeholder {
 
 .admin-bar-label {
   color: var(--muted-2);
-  font-size: 8px;
+  font-size: 9.5px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -3707,7 +4035,7 @@ textarea::placeholder {
 
 .admin-app-info span {
   color: var(--muted-2);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3752,7 +4080,7 @@ textarea::placeholder {
 
 .admin-service small {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .admin-state {
@@ -3804,13 +4132,13 @@ textarea::placeholder {
 
 .admin-request-top small {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .admin-request-state {
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3829,10 +4157,25 @@ textarea::placeholder {
 .admin-request p {
   margin: 9px 0 10px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.admin-request-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.admin-request-contact:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .admin-request-actions {
@@ -3841,7 +4184,7 @@ textarea::placeholder {
 }
 
 .admin-request-actions .btn {
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .admin-users {
@@ -3876,13 +4219,13 @@ textarea::placeholder {
 
 .admin-user-copy p {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .admin-role {
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3904,7 +4247,7 @@ textarea::placeholder {
   gap: 4px 12px;
   margin: 10px 0;
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .admin-user-actions {
@@ -3914,7 +4257,7 @@ textarea::placeholder {
 }
 
 .admin-user-actions .btn {
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .admin-audit {
@@ -3961,14 +4304,14 @@ textarea::placeholder {
 
 .admin-audit-row strong {
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   text-transform: capitalize;
 }
 
 .admin-audit-row small {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 
@@ -3984,7 +4327,11 @@ textarea::placeholder {
   }
 
   .admin-charts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-charts > .admin-panel {
+    min-width: 0;
   }
 
   .admin-app-info {
@@ -3996,13 +4343,54 @@ textarea::placeholder {
   }
 }
 
+@media (max-width: 359px) {
+  .admin-bar .auth-brand span {
+    display: none;
+  }
+}
+
 @media (max-width: 480px) {
   .admin-bar {
+    gap: 8px;
     padding: 10px 14px;
   }
 
+  .admin-bar .auth-brand {
+    gap: 7px;
+  }
+
   .admin-bar .auth-brand span {
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .admin-bar-actions {
+    gap: 6px;
+  }
+
+  .admin-bar-actions .btn {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+
+  .admin-back-link {
+    font-size: 12px;
+  }
+
+  .admin-chart {
+    gap: 3px;
+    padding-inline: 7px;
+  }
+
+  .admin-bar-column {
+    flex-basis: 14px;
+    min-width: 14px;
+  }
+
+  .admin-bar-column:nth-child(even):not(:last-child) .admin-bar-label,
+  .admin-bar-column:nth-last-child(2) .admin-bar-label {
+    visibility: hidden;
   }
 
   .admin-pill {
@@ -4085,7 +4473,7 @@ textarea::placeholder {
   border-radius: 999px;
   background: rgba(92, 225, 198, 0.06);
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
   transition: border-color 160ms ease, background 160ms ease;
@@ -4105,7 +4493,7 @@ textarea::placeholder {
   border-radius: 999px;
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -4287,19 +4675,19 @@ textarea::placeholder {
 
 .landing-integration strong {
   color: var(--text);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 650;
 }
 
 .landing-integration span {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
 .landing-integration-note {
   color: var(--muted-2);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -4337,7 +4725,7 @@ textarea::placeholder {
   align-items: center;
   gap: 6px;
   color: var(--muted-2);
-  font-size: 11px;
+  font-size: 12px;
   transition: color 140ms ease;
 }
 
@@ -4347,23 +4735,52 @@ textarea::placeholder {
 
 .landing-footer-legal {
   color: var(--muted-2);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 .auth-back {
   align-self: flex-start;
-  color: var(--muted-2);
-  font-size: 11.5px;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-left: -4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.auth-back:hover {
+  color: var(--text);
+  text-decoration: none;
 }
 
 @media (max-width: 680px) {
+  .auth-shell {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .auth-shell::before {
+    background-position: center, center, 74% center;
+  }
+
   .landing-shell {
     padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(28px + var(--safe-bottom));
   }
 
   .landing-shell::before {
     background-position: center, center, 74% center;
+  }
+
+  .landing-shell::after {
+    background:
+      radial-gradient(780px 700px at 5% 38%, rgba(3, 6, 9, 0.58), transparent 70%),
+      linear-gradient(180deg, transparent 60%, rgba(2, 4, 8, 0.42) 100%);
+  }
+
+  .landing-hero h1 {
+    text-shadow: 0 2px 28px rgba(2, 4, 8, 0.65);
   }
 
   .landing-inner {

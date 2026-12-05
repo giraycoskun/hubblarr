@@ -17,6 +17,7 @@ An iPhone-first progressive web app for managing a self-hosted media stack. Hubb
 - **Calendar:** recent and upcoming episodes and digital releases grouped by day, with Europe/Berlin-friendly date rendering.
 - **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files; qBittorrent shows counts for every torrent status.
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
+- **Operator console:** token-protected analytics, user administration and an integration-request queue with an optional contact email.
 - **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, and read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, each linked from the dashboard. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`.
 - **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, and Sonarr/Radarr webhooks for grabs, imports and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
