@@ -1,0 +1,113 @@
+import Foundation
+import XCTest
+@testable import Hubblarr
+
+enum Fixture {
+    static func data(_ name: String) throws -> Data {
+        guard let url = Bundle(for: FixtureAnchor.self).url(forResource: name, withExtension: "json") else {
+            throw FixtureError.missing(name)
+        }
+        return try Data(contentsOf: url)
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+        try JSONDecoder().decode(type, from: data(name))
+    }
+
+    enum FixtureError: Error {
+        case missing(String)
+    }
+
+    private final class FixtureAnchor {}
+}
+
+final class APIModelsTests: XCTestCase {
+    func testAuthStatusFromGateway() throws {
+        let status = try Fixture.decode(AuthStatus.self, "auth-status")
+        XCTAssertEqual(status.user?.username, "demo")
+        XCTAssertEqual(status.user?.role, .owner)
+        XCTAssertEqual(status.deployment, .production)
+    }
+
+    func testDashboardFromGateway() throws {
+        let dashboard = try Fixture.decode(DashboardData.self, "dashboard")
+        XCTAssertEqual(dashboard.services.count, 9)
+        XCTAssertGreaterThan(dashboard.library.total, 0)
+        XCTAssertEqual(dashboard.library.total, dashboard.library.have + dashboard.library.missing)
+        XCTAssertEqual(dashboard.library.movies.have + dashboard.library.movies.missing, dashboard.library.movies.total)
+        XCTAssertEqual(dashboard.downloads.count, 2)
+        XCTAssertFalse(dashboard.upcoming.isEmpty)
+        XCTAssertNotNil(dashboard.services.first(where: { $0.service.type == .sonarr })?.health.appName)
+    }
+
+    func testLibraryPageFromGateway() throws {
+        let page = try Fixture.decode(LibraryResponse.self, "library")
+        XCTAssertEqual(page.page, 1)
+        XCTAssertEqual(page.pageSize, 10)
+        XCTAssertGreaterThan(page.total, 3)
+        XCTAssertEqual(page.items.count, min(10, page.total))
+        let item = try XCTUnwrap(page.items.first)
+        XCTAssertFalse(item.title.isEmpty)
+        XCTAssertNotNil(item.stats.total)
+        XCTAssertFalse(page.errors.map(\.serviceName).joined().contains("Sonarr"))
+    }
+
+    func testLibraryDetailKeepsSeasonsAndBackdropFields() throws {
+        let detail = try Fixture.decode(LibraryItemDetail.self, "library-detail")
+        XCTAssertEqual(detail.kind, .series)
+        XCTAssertFalse(detail.seasons?.isEmpty ?? true)
+        XCTAssertEqual(detail.seasons?.first?.seasonNumber, 1)
+        XCTAssertEqual(detail.network, "Disney+")
+        XCTAssertTrue(detail.tracked.total == 0)
+    }
+
+    func testCalendarFromGateway() throws {
+        let calendar = try Fixture.decode(CalendarResponse.self, "calendar")
+        XCTAssertFalse(calendar.entries.isEmpty)
+        XCTAssertTrue(calendar.errors.isEmpty)
+        let series = try XCTUnwrap(calendar.entries.first(where: { $0.kind == .series }))
+        XCTAssertNotNil(series.seasonNumber)
+        XCTAssertNotNil(Format.parseDate(series.date))
+    }
+
+    func testDownloadsFromGateway() throws {
+        let downloads = try Fixture.decode(DownloadsData.self, "downloads")
+        XCTAssertEqual(downloads.clients.count, 2)
+        XCTAssertFalse(downloads.items.isEmpty)
+        let qbit = try XCTUnwrap(downloads.clients.first(where: { $0.serviceType == .qbittorrent }))
+        XCTAssertGreaterThan(qbit.count(for: .seeding), 0)
+        XCTAssertNotNil(downloads.items.first?.status)
+    }
+
+    func testIntegrationActionsDecode() throws {
+        let integration = try Fixture.decode(IntegrationData.self, "integration")
+        XCTAssertEqual(integration.service.type, .seerr)
+        let item = try XCTUnwrap(integration.sections.flatMap(\.items).first(where: { $0.actions?.isEmpty == false }))
+        XCTAssertEqual(item.actions?.first?.action, .approve)
+        XCTAssertNotNil(item.id)
+    }
+
+    func testNotificationPreferencesAndUnread() throws {
+        let notifications = try Fixture.decode(NotificationsData.self, "notifications")
+        XCTAssertEqual(notifications.unread, 1)
+        XCTAssertEqual(notifications.items.count, 1)
+        XCTAssertEqual(notifications.preferences.count, 3)
+        XCTAssertEqual(notifications.items.first?.category, .test)
+        XCTAssertEqual(notifications.items.first?.isUnread, true)
+    }
+
+    func testServiceListCoversAllNineIntegrations() throws {
+        let services = try Fixture.decode([ServiceSummary].self, "services")
+        XCTAssertEqual(services.count, 9)
+        XCTAssertEqual(Set(services.map(\.type)), Set(ServiceType.selectable))
+    }
+
+    func testUsersAndHealth() throws {
+        let users = try Fixture.decode([UserWithGrants].self, "users")
+        XCTAssertFalse(users.isEmpty)
+        XCTAssertEqual(users.first?.user.role, .owner)
+        let health = try Fixture.decode(GatewayHealth.self, "health")
+        XCTAssertTrue(health.ok)
+        XCTAssertEqual(health.name, "Hubblarr")
+    }
+}
