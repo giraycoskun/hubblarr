@@ -4,7 +4,9 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 
 **Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs, served by the gateway at `/docs`, and deployed to GitHub Pages from `main`.
 
-**Status:** Pre-release `0.1.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
+**Release notes:** [gateway and PWA](CHANGELOG.md) · [native iOS](ios/CHANGELOG.md).
+
+**Status:** Pre-release `0.2.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -175,7 +177,7 @@ uvx --from mkdocs-material mkdocs serve
 
 Hubblarr is free software licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). You may run, study, modify and share it. If you make a modified version available over a network, section 13 requires you to offer those users the corresponding source. There is no warranty.
 
-The `v0.1.0` release remains available under the PolyForm Strict License 1.0.0; the AGPL applies from the next release onward.
+The `v0.1.0` release remains available under the PolyForm Strict License 1.0.0; releases from `v0.2.0` onward are under the AGPL-3.0-only.
 
 The production dependency audit found MIT, ISC, BlueOak, BSD, Apache-2.0 and one MPL-2.0 package (`web-push`) — no GPL, AGPL or LGPL dependencies. See [Licensing](docs/licensing.md) for the audit and [Third-party notices](THIRD_PARTY_NOTICES.md) for the inventory.
 

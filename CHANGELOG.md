@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to the Hubblarr gateway, PWA and documentation are recorded
+here. The native iOS app is versioned and released independently; see
+[`ios/CHANGELOG.md`](ios/CHANGELOG.md).
+
+The project follows semantic versioning. Gateway/PWA releases use tags named
+`vX.Y.Z`; native iOS releases use `ios-vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- Native SwiftUI app for iPhone and iPad, released as an unsigned IPA for
+  AltStore/SideStore self-signing under the `ios-v0.2.0` tag.
+- Operator admin console at `/admin` with signup and activity analytics,
+  integration-request triage, user administration and session controls.
+- Public pre-release landing page with an integration request form and Hubble
+  hero imagery.
+- Development deployment badge in the app header (`HUBBLARR_DEPLOYMENT_ENV`).
+
+### Changed
+
+- Relicensed Hubblarr under `AGPL-3.0-only`; `v0.1.0` remains under
+  `PolyForm Strict 1.0.0`.
+- Improved responsive layouts and admin triage flows across the PWA.
+- Updated documentation for the native iOS client, self-signing and releases.
+
+### Security
+
+- Patched the `minimatch` audit advisory.
+
+## [0.1.0] - 2026-12-04
+
+### Added
+
+- Initial self-hosted gateway and installable PWA for Sonarr, Radarr,
+  qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel.

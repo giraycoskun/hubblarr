@@ -25,16 +25,7 @@
         "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/library.png",
         "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/downloads.png"
       ],
-      "versions": [
-        {
-          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.1.0/Hubblarr.ipa",
-          "size": 1203511,
-          "version": "0.1.0",
-          "date": "2026-12-06T12:33:00Z",
-          "localizedDescription": "Initial native iOS release: dashboard, library, calendar, downloads, inbox, integrations, household settings, Face ID lock and offline cache.",
-          "minOSVersion": "17.0"
-        }
-      ],
+      "versions": [],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}

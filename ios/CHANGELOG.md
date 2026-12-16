@@ -6,10 +6,12 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-06
+## [0.2.0] - 2026-12-16
 
 ### Added
 
+- First public unsigned IPA release for AltStore and SideStore. Sign with a
+  free Apple ID; no paid Apple Developer account is required.
 - Native SwiftUI app for iPhone and iPad with the Hubblarr gateway as its only
   network dependency.
 - Dashboard with library completeness, service health, download speed and
@@ -30,5 +32,16 @@ uses semantic versioning and publishes releases from tags named
   with a stale-data banner and authenticated image caching.
 - Owner service management, connection tests, webhook URL copy/share/test,
   household members, per-service grants, password reset and account settings.
-- AltStore/SideStore unsigned IPA release workflow, changelog-gated tags and an
-  automatically updated AltStore source.
+- Changelog-gated `ios-vX.Y.Z` release workflow that runs the Swift tests,
+  builds and verifies the unsigned IPA, publishes the GitHub release and
+  updates the AltStore source automatically.
+
+### Notes
+
+- Widgets, Siri/App Intents and APNs are not included because free self-signing
+  cannot reliably provide App Group and push entitlements. Local notifications
+  depend on iOS background refresh timing.
+
+## [0.1.0] - 2026-12-06
+
+- Internal pre-release build; never published. Superseded by 0.2.0.

@@ -4,7 +4,7 @@
 
 Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a hosted control plane or a vendor account.
 
-**Pre-release:** this is version `0.1.0`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
+**Pre-release:** this is version `0.2.0`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
 
 ![Hubblarr dashboard](screenshots/dashboard.png)
 
@@ -71,4 +71,4 @@ The site is built from this `docs/` directory with Material for MkDocs and deplo
 
 Hubblarr is free software licensed under the [GNU Affero General Public License v3.0 only](licensing.md) (`AGPL-3.0-only`), an OSI-approved copyleft license. You can run, study, modify and share it; if you offer a modified version as a network service, you must offer users the corresponding source. There is no warranty.
 
-The `v0.1.0` release remains under the PolyForm Strict License 1.0.0; the AGPL applies from the next release onward. See [Licensing](licensing.md) for the dependency audit and the exact terms.
+The `v0.1.0` release remains under the PolyForm Strict License 1.0.0; releases from `v0.2.0` onward are under `AGPL-3.0-only`. See [Licensing](licensing.md) for the dependency audit and the exact terms.

@@ -75,6 +75,33 @@ this repository's `dev` ref and release tag refs. If the identity checks
 service user Write on the Build and on both Stacks for the update and deploy
 requests, with permission to inspect containers.
 
+## Release checklist
+
+Gateway/PWA and native iOS releases share one commit on `main` but use separate
+tags, so either client can ship independently.
+
+1. Bump the gateway version in `package.json`, `package-lock.json` and
+   `src/shared/version.ts`. Bump `MARKETING_VERSION` and
+   `CURRENT_PROJECT_VERSION` in `ios/Version.xcconfig`.
+2. Add matching sections to `CHANGELOG.md` and `ios/CHANGELOG.md`, then update
+   version and status references in `README.md` and `docs/`.
+3. Run `npm run typecheck`, `npm test`, `npm run build`,
+   `uvx --from mkdocs-material mkdocs build --strict`, and the iOS unit tests.
+4. Commit the release to `main` and push it. Wait for `CI` and `Docs`.
+5. Create annotated tags on that commit and push both:
+
+   ```bash
+   git tag -a v0.2.0 -m "Hubblarr v0.2.0"
+   git tag -a ios-v0.2.0 -m "Hubblarr iOS v0.2.0"
+   git push origin v0.2.0 ios-v0.2.0
+   ```
+
+6. Monitor `Deploy` and `iOS release`. Verify the GHCR image and Komodo
+   production deployment, the `Hubblarr.ipa` release asset, and the
+   `ios/altstore.json` update committed by the iOS workflow.
+
+Push only one tag when releasing only one client.
+
 ## Native iOS releases
 
 The iOS app versions independently from the gateway and uses the

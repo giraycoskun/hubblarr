@@ -21,8 +21,8 @@ file. This page is a plain-language summary, not legal advice.
 
 ### License transition
 
-The `v0.1.0` release was published under the PolyForm Strict License 1.0.0. The
-AGPL applies to this development line from the next release onward. This change
+The `v0.1.0` release was published under the PolyForm Strict License 1.0.0.
+Starting with `v0.2.0`, Hubblarr is released under the AGPL-3.0-only. This change
 does not retroactively relicense `v0.1.0`; copies obtained under PolyForm Strict
 remain governed by those terms.
 
