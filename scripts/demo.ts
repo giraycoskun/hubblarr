@@ -88,6 +88,11 @@ if (context.store.listServices().length === 0) {
     baseUrl: `${mock.url}/beszel`,
     apiKey: 'test-api-key'
   });
+  context.store.createService({
+    name: 'Uptime Kuma',
+    type: 'uptime-kuma',
+    baseUrl: `${mock.url}/uptime-kuma`
+  });
 }
 
 const shutdown = async () => {

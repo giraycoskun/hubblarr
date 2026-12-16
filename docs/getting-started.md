@@ -28,6 +28,8 @@ The demo is for local evaluation only. Do not expose it to the internet.
 
 ## Run your own instance
 
+For a complete Docker Compose, HTTPS reverse proxy and backup walkthrough, see the [self-hosting guide](self-hosting.md).
+
 ```bash
 npm install
 npm run build

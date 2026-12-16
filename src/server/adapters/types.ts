@@ -15,7 +15,7 @@ import type {
 
 export interface AdapterPing {
   appName: string;
-  version: string;
+  version?: string;
 }
 
 export interface AddMediaInput {

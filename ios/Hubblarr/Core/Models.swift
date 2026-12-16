@@ -22,6 +22,7 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
     case prowlarr
     case jellyfin
     case beszel
+    case uptimeKuma = "uptime-kuma"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -62,6 +63,9 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
         case .beszel:
             ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .integrations, credential: .apiKey,
                         hint: "Server monitoring", symbol: "waveform.path.ecg", tint: .init(hex: 0x4ED6A8))
+        case .uptimeKuma:
+            ServiceMeta(label: "Uptime Kuma", shortLabel: "Uptime", group: .integrations, credential: .none,
+                        hint: "Uptime monitoring", symbol: "chart.line.uptrend.xyaxis", tint: .init(hex: 0x6EE7A0))
         case .unknown:
             ServiceMeta(label: "Service", shortLabel: "Service", group: .integrations, credential: .apiKey,
                         hint: "Unrecognized service", symbol: "square.stack.3d.up.fill", tint: HexColor(hex: 0x8A97A5))
@@ -78,6 +82,7 @@ enum ServiceGroup: String, CaseIterable, Sendable {
 enum CredentialKind: Sendable {
     case apiKey
     case login
+    case none
 }
 
 struct ServiceMeta: Sendable {

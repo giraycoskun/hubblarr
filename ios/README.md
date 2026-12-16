@@ -71,7 +71,7 @@ npm run demo
 In Xcode, run the **Hubblarr** scheme on an iOS 17+ simulator. Enter
 `http://localhost:8787` and sign in with `demo` / `hubblarr-demo`. The demo uses
 in-process mock Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr,
-Jellyfin and Beszel upstreams.
+Jellyfin, Beszel and Uptime Kuma upstreams.
 
 For simulator automation or screenshots, the Debug build understands these
 environment variables (they are compiled out of Release):

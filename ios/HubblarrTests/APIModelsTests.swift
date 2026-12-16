@@ -96,9 +96,9 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(notifications.items.first?.isUnread, true)
     }
 
-    func testServiceListCoversAllNineIntegrations() throws {
+    func testServiceListCoversAllSupportedIntegrations() throws {
         let services = try Fixture.decode([ServiceSummary].self, "services")
-        XCTAssertEqual(services.count, 9)
+        XCTAssertEqual(services.count, 10)
         XCTAssertEqual(Set(services.map(\.type)), Set(ServiceType.selectable))
     }
 

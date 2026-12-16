@@ -2,17 +2,20 @@
 
 **Your self-hosted media stack, managed from an iPhone Home Screen.**
 
-Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a hosted control plane or a vendor account.
+Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma without a hosted control plane or a vendor account.
+
+[Go to demo instance](https://hubblarr.vps.giraycoskun.dev/){ .md-button .md-button--primary target="_blank" rel="noopener" }
+[Self-hosting guide](self-hosting.md){ .md-button }
 
 **Pre-release:** this is version `0.2.2`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
 
 ## Demo
 
-!!! example "Try the hosted demo"
+!!! example "Demo instance"
 
-    Open **[hubblarr.vps.giraycoskun.dev](https://hubblarr.vps.giraycoskun.dev)** to try the installable Hubblarr PWA in your browser.
+    Open **[hubblarr.vps.giraycoskun.dev](https://hubblarr.vps.giraycoskun.dev/)** to try the installable Hubblarr PWA in your browser against a mock media stack.
 
-    To run the mock stack locally instead, use `npm run demo` and open `http://localhost:8787` with `demo` / `hubblarr-demo`.
+    To run the mock stack locally instead, use `npm run demo` and open `http://localhost:8787` with `demo` / `hubblarr-demo`. Ready for your own server? Follow the [self-hosting guide](self-hosting.md).
 
 ![Hubblarr dashboard](screenshots/dashboard.png)
 
@@ -61,7 +64,7 @@ This gives you one stable private endpoint for the phone and a smaller credentia
 | Library | Combined Sonarr/Radarr library, search and filters, item details, missing titles, calendar |
 | Actions | Monitor series/seasons/movies, automatic search, release search and grab, add/remove media |
 | Downloads | qBittorrent and SABnzbd queues, speeds, progress, ETA, pause/resume/delete, per-status torrent counts |
-| Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin and Beszel health showcases |
+| Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma health showcases |
 | Household | Open member signup, owner/member roles, per-service grants, session revocation |
 | Operator console | Token-protected `/admin` with signup/activity analytics, integration requests and user administration |
 | Notifications | In-app inbox, unread badge, deep links, category preferences, Web Push test delivery, Sonarr/Radarr webhooks |
@@ -82,11 +85,11 @@ The gateway is the only component that holds upstream credentials. This avoids b
 
 ## Status
 
-The MVP and native iOS client are implemented and tested against a local mock stack. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs. First-hand verification against every upstream version is still ongoing.
+The MVP and native iOS client are implemented and tested against a local mock stack. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma use their documented HTTP APIs. First-hand verification against every upstream version is still ongoing.
 
 Remaining Helmarr integrations and the native/PWA parity exceptions are tracked in [Feature user stories](features-user-stories.md) and the [technical plan](technical-plan.md). The native client design, build and release flow are in [Native iOS](native-ios.md).
 
-Deployment is described in [Deployment](deployment.md): GitHub Actions tests and notifies Komodo, development builds run in Komodo, and production images are published from version tags to GHCR.
+For your own server, start with [Self-hosting](self-hosting.md). Deployment is described in [Deployment](deployment.md): GitHub Actions tests and notifies Komodo, development builds run in Komodo, and production images are published from version tags to GHCR.
 
 ## Install the docs locally
 
