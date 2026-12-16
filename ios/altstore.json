@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.2/Hubblarr.ipa",
+          "size": 1217335,
+          "version": "0.2.2",
+          "date": "2026-12-16T11:51:56Z",
+          "localizedDescription": "The hosted demo server (`https://hubblarr.vps.giraycoskun.dev`) is now the\ndefault gateway URL on the sign-in screen, with a Use demo action when a\ndifferent server is entered.\nFailed sign-ins now show the gateway's real authentication error, such as\n\"Incorrect username or password\", instead of an expired-session message.\nLibrary and Missing now load tracked titles on first open and reload cleanly\nwhen filters, search, service or library revision changes.\nCalendar entries without files are labeled Unreleased when their date is\ntoday or upcoming, and Missing only for past dates.\nThe AltStore source declares the Face ID and Local Network privacy\npermissions used by the app.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.1/Hubblarr.ipa",
           "size": 1216736,
           "version": "0.2.1",
