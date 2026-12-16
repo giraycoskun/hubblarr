@@ -6,6 +6,25 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-16
+
+### Added
+
+- The hosted demo server (`https://hubblarr.vps.giraycoskun.dev`) is now the
+  default gateway URL on the sign-in screen, with a Use demo action when a
+  different server is entered.
+
+### Fixed
+
+- Failed sign-ins now show the gateway's real authentication error, such as
+  "Incorrect username or password", instead of an expired-session message.
+- Library and Missing now load tracked titles on first open and reload cleanly
+  when filters, search, service or library revision changes.
+- Calendar entries without files are labeled Unreleased when their date is
+  today or upcoming, and Missing only for past dates.
+- The AltStore source declares the Face ID and Local Network privacy
+  permissions used by the app.
+
 ## [0.2.1] - 2026-12-16
 
 ### Added
