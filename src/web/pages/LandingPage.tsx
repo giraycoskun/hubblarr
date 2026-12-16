@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Download,
   Github,
   Linkedin,
   Mail,
@@ -39,6 +40,10 @@ const GITHUB_URL = 'https://github.com/giraycoskun/hubblarr';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/giraycoskun/';
 const EMAIL_URL = 'mailto:giraycoskun.dev@gmail.com';
 const DEMO_URL = 'https://hubblarr.vps.giraycoskun.dev';
+const ALTSTORE_SOURCE_URL = 'https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json';
+const RELEASES_URL = 'https://github.com/giraycoskun/hubblarr/releases';
+const PWA_DOCS_URL = '/docs/pwa/';
+const IOS_DOCS_URL = '/docs/native-ios/';
 
 export function LandingPage({
   onSignIn,
@@ -176,6 +181,131 @@ export function LandingPage({
             </div>
           </div>
         </main>
+
+        <section className="landing-clients" aria-labelledby="install-options">
+          <div className="landing-section-head">
+            <div>
+              <p className="eyebrow">Two clients, one gateway</p>
+              <h2 id="install-options">Install the PWA or go native with AltStore.</h2>
+            </div>
+            <a className="landing-docs-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
+              <BookOpen size={16} aria-hidden="true" />
+              <span>iOS setup guide</span>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="landing-client-grid">
+            <article className="landing-client-card">
+              <div className="landing-client-head">
+                <span className="landing-client-icon">
+                  <Smartphone size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="landing-client-kicker">Web app · fastest setup</span>
+                  <h3>Installable PWA</h3>
+                </div>
+              </div>
+              <p>
+                Open this HTTPS gateway in Safari or Chrome, sign in, and add Hubblarr to your Home
+                Screen. It stays current through the service worker and supports Web Push alerts on
+                supported platforms.
+              </p>
+              <ol className="landing-client-steps">
+                <li>Open your Hubblarr gateway URL.</li>
+                <li>Choose Add to Home Screen or Install app.</li>
+                <li>Launch from the Home Screen and enable notifications.</li>
+              </ol>
+              <div className="landing-client-links">
+                <a href={PWA_DOCS_URL} target="_blank" rel="noreferrer">
+                  PWA setup guide
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+
+            <article className="landing-client-card landing-client-card-ios">
+              <div className="landing-client-head">
+                <span className="landing-client-icon landing-client-icon-ios">
+                  <Download size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="landing-client-kicker">Native SwiftUI · self-signed alternative</span>
+                  <h3>iOS via AltStore</h3>
+                </div>
+              </div>
+              <p>
+                Prefer a native app? Add the Hubblarr source to AltStore or SideStore, then install
+                the unsigned IPA signed with your own Apple ID. No paid Apple Developer account is
+                required. Includes Face ID lock, Keychain session, offline reads and local alerts.
+              </p>
+              <div className="landing-source-block">
+                <span>AltStore / SideStore source URL</span>
+                <code>{ALTSTORE_SOURCE_URL}</code>
+              </div>
+              <div className="landing-client-links">
+                <a href={ALTSTORE_SOURCE_URL} target="_blank" rel="noreferrer">
+                  Open source JSON
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <a href={RELEASES_URL} target="_blank" rel="noreferrer">
+                  Download Hubblarr.ipa
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <a href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
+                  AltStore and self-signing guide
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <div className="landing-flow" aria-label="PWA and AltStore installation alternatives">
+            <div className="landing-flow-lane">
+              <div className="landing-flow-lane-head">
+                <span className="landing-flow-tag">PWA</span>
+                <strong>Browser install</strong>
+              </div>
+              <div className="landing-flow-track">
+                <span className="landing-flow-node">Gateway HTTPS URL</span>
+                <span className="landing-flow-arrow" aria-hidden="true">→</span>
+                <span className="landing-flow-node">Add to Home Screen</span>
+                <span className="landing-flow-arrow" aria-hidden="true">→</span>
+                <span className="landing-flow-node landing-flow-node-accent">Installed PWA</span>
+              </div>
+            </div>
+            <div className="landing-flow-lane">
+              <div className="landing-flow-lane-head">
+                <span className="landing-flow-tag landing-flow-tag-ios">iOS alternative</span>
+                <strong>AltStore self-signing</strong>
+              </div>
+              <div className="landing-flow-track">
+                <span className="landing-flow-node">AltStore source</span>
+                <span className="landing-flow-arrow" aria-hidden="true">→</span>
+                <span className="landing-flow-node">Unsigned IPA</span>
+                <span className="landing-flow-arrow" aria-hidden="true">→</span>
+                <span className="landing-flow-node">Own Apple ID</span>
+                <span className="landing-flow-arrow" aria-hidden="true">→</span>
+                <span className="landing-flow-node landing-flow-node-accent">Native iOS app</span>
+              </div>
+            </div>
+            <div className="landing-flow-merge">
+              <span aria-hidden="true">↓</span>
+              <span>Both clients use one private gateway over HTTPS</span>
+            </div>
+            <div className="landing-flow-gateway">
+              <Server size={18} aria-hidden="true" />
+              <div>
+                <strong>Hubblarr gateway</strong>
+                <span>Encrypted credentials · webhooks · Web Push · /api/*</span>
+              </div>
+              <span className="landing-flow-arrow" aria-hidden="true">→</span>
+              <span className="landing-flow-services">
+                Sonarr · Radarr · qBittorrent · SABnzbd · Seerr · ...
+              </span>
+            </div>
+          </div>
+        </section>
 
         <section className="landing-integrations" aria-labelledby="available-integrations">
           <div className="landing-section-head">
