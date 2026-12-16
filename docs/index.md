@@ -4,7 +4,7 @@
 
 Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-hosted gateway. It connects to Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a hosted control plane or a vendor account.
 
-**Pre-release:** this is version `0.2.1`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
+**Pre-release:** this is version `0.2.2`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
 
 ## Demo
 

@@ -9,6 +9,18 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-16
+
+### Fixed
+
+- Calendar entries without files now show Unreleased while their air date or
+  release date is today or upcoming, and Missing only once that date has
+  passed.
+- Movie calendar entries now use Radarr's release date for Minimum
+  Availability, including the 90-day cinema fallback, and normalize movie
+  dates to date-only so a release on the current day is not treated as already
+  passed at midnight UTC.
+
 ## [0.2.1] - 2026-12-16
 
 ### Changed

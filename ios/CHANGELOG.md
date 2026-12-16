@@ -6,6 +6,15 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-16
+
+### Fixed
+
+- Calendar movie rows now show the release kind (Digital, Physical or
+  Cinemas) next to the date instead of a midnight UTC clock time, and rows
+  without files stay Unreleased until the gateway's Radarr release date has
+  passed, showing Missing only afterward.
+
 ## [0.2.3] - 2026-12-16
 
 ### Changed
