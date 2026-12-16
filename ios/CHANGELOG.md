@@ -6,6 +6,32 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+### Added
+
+- First public unsigned IPA for AltStore and SideStore, signed with your own
+  free Apple ID. No paid Apple Developer account is required.
+- Native SwiftUI client for iPhone and iPad with dashboard, library, calendar,
+  downloads, inbox, Seerr approvals, integrations, household settings, Face ID
+  lock and offline read cache.
+
+### Fixed
+
+- The release workflow now attaches the unsigned IPA and updated AltStore
+  source to a draft GitHub release and publishes it last, so GitHub's
+  immutable-release protection locks a complete release.
+- IPA verification now receives the release version, and an interrupted draft
+  release can be resumed from `main` with the tag as input.
+
+### Notes
+
+- `ios-v0.2.0` was published without assets before the immutable-release
+  ordering was fixed and cannot be modified; install or update from `ios-v0.2.1`.
+- Widgets, Siri/App Intents and APNs are not included because free self-signing
+  cannot reliably provide App Group and push entitlements. Local notifications
+  depend on iOS background refresh timing.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

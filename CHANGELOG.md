@@ -14,7 +14,7 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 ### Added
 
 - Native SwiftUI app for iPhone and iPad, released as an unsigned IPA for
-  AltStore/SideStore self-signing under the `ios-v0.2.0` tag.
+  AltStore/SideStore self-signing.
 - Operator admin console at `/admin` with signup and activity analytics,
   integration-request triage, user administration and session controls.
 - Public pre-release landing page with an integration request form and Hubble

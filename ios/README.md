@@ -142,14 +142,18 @@ The app versions independently from the gateway. It uses tags named
 `.github/workflows/ios-release.yml` then validates the tag is on `main`, checks
 the version and changelog, regenerates the project, runs the unit tests, builds
 an unsigned archive, packages `Hubblarr.ipa`, verifies the bundle ID/version and
-the absence of `_CodeSignature`, creates the GitHub release and updates
-`altstore.json` on `main` with a `[skip ci]` commit.
+the absence of `_CodeSignature`, updates `altstore.json` on `main` with a
+`[skip ci]` commit, attaches `Hubblarr.ipa` and `altstore.json` to a draft
+GitHub release, and publishes it last so immutable-release protection locks a
+complete release.
 
 AltStore source updates need a token with write access to `main`. If branch
 protection blocks `GITHUB_TOKEN`, allow the Actions bot to push that one file
-or move the source update to a small dedicated workflow. To rebuild an existing
-tag without moving it, run the `iOS release` workflow manually from `main` with
-the `ios-vX.Y.Z` tag as input.
+or move the source update to a small dedicated workflow. To resume an
+interrupted draft release without moving its tag, run the `iOS release`
+workflow manually from `main` with the `ios-vX.Y.Z` tag as input. A published
+release is immutable; if it is incomplete, bump the version and publish a new
+tag.
 
 ## Limitations
 

@@ -115,19 +115,22 @@ git push origin ios-v0.2.0
 ```
 
 `.github/workflows/ios-release.yml` validates the tag is on `main`, runs the
-Swift tests, archives without code signing, verifies the unsigned IPA, creates
-the GitHub release and updates `ios/altstore.json` on `main` with a
-`[skip ci]` commit. The stable AltStore source is:
+Swift tests, archives without code signing, verifies the unsigned IPA, updates
+`ios/altstore.json` on `main` with a `[skip ci]` commit, attaches the IPA and
+AltStore source to a draft GitHub release and publishes it last so GitHub's
+immutable-release protection locks a complete release. The stable AltStore
+source is:
 
 ```text
 https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json
 ```
 
 The release job needs write access to `main` for `GITHUB_TOKEN` so it can
-commit that one metadata file. To rebuild an existing tag without moving it,
-run the `iOS release` workflow manually from `main` with the `ios-vX.Y.Z` tag
-as input. See [Native iOS](native-ios.md) for the install and self-signing
-details.
+commit that one metadata file. To resume an interrupted draft release without
+moving its tag, run the `iOS release` workflow manually from `main` with the
+`ios-vX.Y.Z` tag as input. A published release is immutable and its tag cannot
+be reused; if it is incomplete, bump the iOS version and publish a new tag.
+See [Native iOS](native-ios.md) for the install and self-signing details.
 
 ## Rollback and data
 

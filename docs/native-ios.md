@@ -119,8 +119,10 @@ trigger the app workflow.
 3. Push `ios-vX.Y.Z`.
 4. `ios-release.yml` validates the tag is on `main`, regenerates the Xcode
    project, runs unit tests, archives without signing, verifies the IPA,
-   publishes `Hubblarr.ipa` on GitHub Releases and updates `ios/altstore.json`
-   on `main` with a `[skip ci]` commit.
+   updates `ios/altstore.json` on `main` with a `[skip ci]` commit, attaches
+   `Hubblarr.ipa` and the updated AltStore source to a draft GitHub release,
+   and publishes that draft last so immutable-release protection locks a
+   complete release.
 
 The AltStore source is also a release asset, and the stable source URL is
 `https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json`.

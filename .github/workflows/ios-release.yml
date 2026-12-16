@@ -221,26 +221,46 @@ jobs:
           } > "$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/release-notes.md"
 
-      - name: Create or refresh the GitHub release
+      - name: Stage the draft GitHub release
+        id: stage
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" \
-              --title "Hubblarr iOS v$VERSION" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
-          else
+          STATE="$(gh release view "$TAG" --json isDraft,assets 2>/dev/null || true)"
+          if [[ -z "$STATE" ]]; then
             gh release create "$TAG" \
               --verify-tag \
+              --draft \
               --title "Hubblarr iOS v$VERSION" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
+            echo "action=stage" >> "$GITHUB_OUTPUT"
+          elif [[ "$(jq -r '.isDraft' <<< "$STATE")" == "true" ]]; then
+            gh release edit "$TAG" \
+              --draft=true \
+              --title "Hubblarr iOS v$VERSION" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+            echo "action=stage" >> "$GITHUB_OUTPUT"
+          elif jq -e '.assets[] | select(.name == "Hubblarr.ipa")' <<< "$STATE" >/dev/null; then
+            echo "Release $TAG is already published with Hubblarr.ipa; leaving it unchanged."
+            echo "action=published" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release $TAG is already published without Hubblarr.ipa and cannot be modified because releases are immutable." >&2
+            echo "Bump the iOS version and publish a new tag instead." >&2
+            exit 1
           fi
-          gh release upload "$TAG" "$RUNNER_TEMP/ipa/$APP_NAME.ipa" --clobber
+
+      - name: Upload the unsigned IPA to the draft release
+        if: steps.stage.outputs.action == 'stage'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/ipa/$APP_NAME.ipa" --clobber
 
       - name: Update the AltStore source on main
+        if: steps.stage.outputs.action == 'stage'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
@@ -282,3 +302,10 @@ jobs:
             done
           fi
           gh release upload "$TAG" "$SOURCE_DIR/ios/altstore.json" --clobber
+
+      - name: Publish the GitHub release
+        if: steps.stage.outputs.action == 'stage'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false --latest
