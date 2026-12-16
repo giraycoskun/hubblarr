@@ -379,6 +379,7 @@ export class ArrAdapter implements ServiceAdapter {
             upstreamId: movie.id,
             title: movie.title,
             date: movie.digitalRelease ?? movie.physicalRelease ?? movie.inCinemas ?? '',
+            dateKind: movie.digitalRelease ? 'digital' : movie.physicalRelease ? 'physical' : 'cinemas',
             hasFile: Boolean(movie.hasFile),
             monitored: Boolean(movie.monitored),
             poster: this.poster(movie.images),

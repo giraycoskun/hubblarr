@@ -5,7 +5,7 @@ import { CalendarDays, RefreshCw } from 'lucide-react';
 import type { CalendarEntry } from '../../shared/types';
 import { dayKey, formatDate } from '../../shared/format';
 import { api } from '../api';
-import { dayLabel, errorText, seasonEpisode, shortDate } from '../lib';
+import { dayLabel, calendarDateLabel, errorText, seasonEpisode } from '../lib';
 import {
   EmptyState,
   ErrorBanner,
@@ -110,7 +110,7 @@ export function CalendarPage() {
                       <span className={`badge ${entry.hasFile ? 'badge-muted' : 'badge-warn'}`}>
                         {entry.hasFile ? 'On disk' : 'Missing'}
                       </span>
-                      <span className="calendar-date">{shortDate(entry.date)}</span>
+                      <span className="calendar-date">{calendarDateLabel(entry.date, entry.dateKind)}</span>
                     </Link>
                   );
                 })}

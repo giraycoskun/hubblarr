@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import type { CalendarEntry } from '../shared/types';
 
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -43,6 +44,17 @@ export function shortDate(value: string): string {
   const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+}
+
+const releaseKindLabels: Record<NonNullable<CalendarEntry['dateKind']>, string> = {
+  digital: 'Digital',
+  physical: 'Physical',
+  cinemas: 'Cinemas'
+};
+
+export function calendarDateLabel(date: string, kind?: CalendarEntry['dateKind']): string {
+  const label = kind ? releaseKindLabels[kind] : undefined;
+  return label ? `${label} · ${shortDate(date)}` : shortDate(date);
 }
 
 export function seasonEpisode(season?: number, episode?: number): string | undefined {

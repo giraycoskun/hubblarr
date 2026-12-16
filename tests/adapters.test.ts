@@ -128,11 +128,16 @@ describe('Radarr adapter', () => {
     expect(dune.stats).toMatchObject({ total: 1, have: 1, missing: 0 });
     expect(dune.quality).toBe('Bluray-1080p');
 
+    const expectedDigital = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     const calendar = await adapter.calendar!(
       new Date(Date.now() - 7 * 86_400_000).toISOString(),
       new Date(Date.now() + 35 * 86_400_000).toISOString()
     );
     expect(calendar).toHaveLength(2);
+
+    const duneEntry = calendar.find((entry) => entry.title === 'Dune: Part Two')!;
+    expect(duneEntry.date).toBe(expectedDigital);
+    expect(duneEntry.dateKind).toBe('digital');
 
     const lookup = await adapter.lookup!('');
     expect(lookup[0]!.alreadyAdded).toBe(true);
