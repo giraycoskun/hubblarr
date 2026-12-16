@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.3/Hubblarr.ipa",
+          "size": 1206343,
+          "version": "0.2.3",
+          "date": "2026-12-16T13:53:49Z",
+          "localizedDescription": "Calendar movie rows show which release date the gateway uses (digital,\nphysical or cinemas) next to the date, and rows with date-only values now\ndisplay the date instead of nothing.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.2/Hubblarr.ipa",
           "size": 1217335,
           "version": "0.2.2",
