@@ -138,6 +138,7 @@ describe('Radarr adapter', () => {
     const duneEntry = calendar.find((entry) => entry.title === 'Dune: Part Two')!;
     expect(duneEntry.date).toBe(expectedDigital);
     expect(duneEntry.dateKind).toBe('digital');
+    expect(duneEntry.releaseDate).toBe(expectedDigital);
 
     const lookup = await adapter.lookup!('');
     expect(lookup[0]!.alreadyAdded).toBe(true);
@@ -164,6 +165,55 @@ describe('Radarr adapter', () => {
 
     await adapter.remove!(2, false);
     expect(mock.state.movies.some((movie) => movie.id === 2)).toBe(false);
+  });
+
+  it('keeps cinema releases out of Missing until the Radarr release date passes', async () => {
+    const { adapter } = setup('radarr');
+    const now = Date.now();
+    const pastCinema = new Date(now - 5 * 86_400_000).toISOString().slice(0, 10);
+    const explicitRelease = new Date(now + 60 * 86_400_000).toISOString().slice(0, 10);
+    const cinemaPlus90 = new Date(now + 85 * 86_400_000).toISOString().slice(0, 10);
+    mock.state.movies.push(
+      {
+        id: 98,
+        title: 'Cinema Only',
+        monitored: true,
+        hasFile: false,
+        status: 'inCinemas',
+        minimumAvailability: 'released',
+        inCinemas: `${pastCinema}T00:00:00Z`,
+        releaseDate: `${explicitRelease}T00:00:00Z`,
+        images: []
+      },
+      {
+        id: 99,
+        title: 'Cinema Without Release Date',
+        monitored: true,
+        hasFile: false,
+        status: 'inCinemas',
+        minimumAvailability: 'released',
+        inCinemas: `${pastCinema}T00:00:00Z`,
+        images: []
+      }
+    );
+    try {
+      const calendar = await adapter.calendar!(
+        new Date(now - 7 * 86_400_000).toISOString(),
+        new Date(now + 35 * 86_400_000).toISOString()
+      );
+      expect(calendar.find((entry) => entry.title === 'Cinema Only')).toMatchObject({
+        date: pastCinema,
+        dateKind: 'cinemas',
+        releaseDate: explicitRelease
+      });
+      expect(calendar.find((entry) => entry.title === 'Cinema Without Release Date')).toMatchObject({
+        date: pastCinema,
+        dateKind: 'cinemas',
+        releaseDate: cinemaPlus90
+      });
+    } finally {
+      mock.state.movies.splice(-2, 2);
+    }
   });
 });
 

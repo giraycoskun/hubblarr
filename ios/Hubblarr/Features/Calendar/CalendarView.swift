@@ -220,13 +220,11 @@ private struct CalendarRow: View {
     }
 
     private var releaseStamp: String? {
-        let time = Format.time(entry.date)
-        if !time.isEmpty { return time }
-        return Format.releaseStamp(entry.date, kind: entry.dateKind)
+        Format.calendarStamp(entry.date, kind: entry.dateKind)
     }
 
     private var isUnreleased: Bool {
-        Format.isUnreleased(entry.date, hasFile: entry.hasFile)
+        Format.isUnreleased(entry.releaseDate ?? entry.date, hasFile: entry.hasFile)
     }
 
     private var badgeText: String {

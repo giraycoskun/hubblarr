@@ -643,13 +643,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         return timestamp >= from && timestamp <= to;
       });
     }
-    return state.movies
-      .filter((movie) => {
-        const value = movie.digitalRelease;
-        if (!value) return false;
-        const timestamp = new Date(`${String(value)}T12:00:00Z`).getTime();
+    return state.movies.filter((movie) => {
+      const dates = [movie.digitalRelease, movie.physicalRelease, movie.inCinemas].filter(
+        (value): value is string => typeof value === 'string' && value.length > 0
+      );
+      return dates.some((value) => {
+        const timestamp = new Date(`${value.slice(0, 10)}T12:00:00Z`).getTime();
         return timestamp >= from && timestamp <= to;
       });
+    });
   });
 
   app.get('/:app/api/v3/rootfolder', async (request, reply) => {

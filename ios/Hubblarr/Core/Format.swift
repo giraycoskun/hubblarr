@@ -119,6 +119,13 @@ enum Format {
         }
     }
 
+    static func calendarStamp(_ value: String?, kind: String?) -> String? {
+        if let kind { return releaseStamp(value, kind: kind) }
+        let clock = time(value)
+        if !clock.isEmpty { return clock }
+        return releaseStamp(value, kind: nil)
+    }
+
     static func dayLabel(_ value: String?) -> String {
         guard let date = parseDate(value) else { return "Unknown date" }
         let calendar = Calendar.current

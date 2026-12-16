@@ -106,4 +106,14 @@ final class FormatTests: XCTestCase {
         XCTAssertTrue(Format.isUnreleased(future, hasFile: false, now: now))
         XCTAssertFalse(Format.isUnreleased(past, hasFile: false, now: now))
     }
+
+    func testCalendarStampShowsReleaseKindForTimestampDates() {
+        let stamp = Format.calendarStamp("2026-12-15T00:00:00Z", kind: "cinemas")
+        XCTAssertEqual(stamp?.hasPrefix("Cinemas · "), true)
+        XCTAssertEqual(stamp?.contains(":"), false)
+
+        let fallback = Format.calendarStamp("2026-12-15", kind: nil)
+        XCTAssertNotNil(fallback)
+        XCTAssertTrue(fallback?.contains("15") == true)
+    }
 }

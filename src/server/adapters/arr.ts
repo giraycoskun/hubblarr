@@ -101,6 +101,8 @@ interface RawCalendarMovie {
   digitalRelease?: string;
   physicalRelease?: string;
   inCinemas?: string;
+  releaseDate?: string;
+  minimumAvailability?: string;
   images?: ArrImage[];
 }
 
@@ -149,6 +151,52 @@ function trackedSeriesStats(raw: RawSeries): LibraryStats {
   const total = raw.statistics?.episodeCount ?? 0;
   const have = raw.statistics?.episodeFileCount ?? 0;
   return { total, have, missing: Math.max(0, total - have) };
+}
+
+function normalizeDate(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.length === 10) return value;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString().slice(0, 10);
+}
+
+function dateValue(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function earliestDate(...values: (string | undefined)[]): string | undefined {
+  let earliest: { value: string; time: number } | undefined;
+  for (const raw of values) {
+    const value = normalizeDate(raw);
+    const time = dateValue(value);
+    if (!value || time === undefined) continue;
+    if (!earliest || time < earliest.time) earliest = { value, time };
+  }
+  return earliest?.value;
+}
+
+function addDays(value: string | undefined, days: number): string | undefined {
+  const normalized = normalizeDate(value);
+  const time = dateValue(normalized);
+  if (!normalized || time === undefined) return undefined;
+  return new Date(time + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function movieReleaseDate(raw: RawCalendarMovie): string | undefined {
+  const explicit = normalizeDate(raw.releaseDate);
+  if (explicit) return explicit;
+  const minimum = raw.minimumAvailability?.toLowerCase();
+  if (minimum === 'tba' || minimum === 'announced') {
+    return earliestDate(raw.inCinemas, raw.digitalRelease, raw.physicalRelease);
+  }
+  if (minimum === 'incinemas') {
+    const cinemas = normalizeDate(raw.inCinemas);
+    if (cinemas) return cinemas;
+  }
+  return earliestDate(raw.digitalRelease, raw.physicalRelease) ?? addDays(raw.inCinemas, 90);
 }
 
 function isReleasedMovie(raw: RawMovie): boolean {
@@ -370,21 +418,27 @@ export class ArrAdapter implements ServiceAdapter {
         }
         const movies = await this.get<RawCalendarMovie[]>('/calendar', { start: from, end: to });
         return movies
-          .map((movie): CalendarEntry => ({
-            key: `${this.service.id}:movie:${movie.id}`,
-            serviceId: this.service.id,
-            serviceName: this.service.name,
-            serviceType: 'radarr',
-            kind: 'movie',
-            upstreamId: movie.id,
-            title: movie.title,
-            date: movie.digitalRelease ?? movie.physicalRelease ?? movie.inCinemas ?? '',
-            dateKind: movie.digitalRelease ? 'digital' : movie.physicalRelease ? 'physical' : 'cinemas',
-            hasFile: Boolean(movie.hasFile),
-            monitored: Boolean(movie.monitored),
-            poster: this.poster(movie.images),
-            overview: movie.overview
-          }))
+          .map((movie): CalendarEntry => {
+            const digitalRelease = normalizeDate(movie.digitalRelease);
+            const physicalRelease = normalizeDate(movie.physicalRelease);
+            const inCinemas = normalizeDate(movie.inCinemas);
+            return {
+              key: `${this.service.id}:movie:${movie.id}`,
+              serviceId: this.service.id,
+              serviceName: this.service.name,
+              serviceType: 'radarr',
+              kind: 'movie',
+              upstreamId: movie.id,
+              title: movie.title,
+              date: digitalRelease ?? physicalRelease ?? inCinemas ?? '',
+              dateKind: digitalRelease ? 'digital' : physicalRelease ? 'physical' : 'cinemas',
+              releaseDate: movieReleaseDate(movie),
+              hasFile: Boolean(movie.hasFile),
+              monitored: Boolean(movie.monitored),
+              poster: this.poster(movie.images),
+              overview: movie.overview
+            };
+          })
           .filter((entry) => entry.date);
       }
     );

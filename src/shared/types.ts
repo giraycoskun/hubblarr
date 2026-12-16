@@ -206,6 +206,7 @@ export interface CalendarEntry {
   subtitle?: string;
   date: string;
   dateKind?: 'digital' | 'physical' | 'cinemas';
+  releaseDate?: string;
   hasFile: boolean;
   monitored: boolean;
   poster?: string;

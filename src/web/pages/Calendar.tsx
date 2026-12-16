@@ -93,7 +93,7 @@ export function CalendarPage() {
               <div className="list-card">
                 {entries.map((entry) => {
                   const subtitle = seasonEpisode(entry.seasonNumber, entry.episodeNumber) ?? entry.subtitle;
-                  const unreleased = isUnreleased(entry.date, entry.hasFile);
+                  const unreleased = isUnreleased(entry.releaseDate ?? entry.date, entry.hasFile);
                   return (
                     <Link
                       key={entry.key}

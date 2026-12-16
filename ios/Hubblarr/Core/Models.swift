@@ -523,6 +523,7 @@ struct CalendarEntry: Codable, Identifiable, Sendable {
     let subtitle: String?
     let date: String
     let dateKind: String?
+    let releaseDate: String?
     let hasFile: Bool
     let monitored: Bool
     let poster: String?
@@ -823,6 +824,7 @@ enum SampleData {
                 kind: .series, upstreamId: 12, title: "Severance", subtitle: "S2E7",
                 date: ISO8601DateFormatter().string(from: Date().addingTimeInterval(86_400)),
                 dateKind: nil,
+                releaseDate: nil,
                 hasFile: false, monitored: true, poster: nil, overview: nil, seasonNumber: 2, episodeNumber: 7
             ),
             CalendarEntry(
@@ -830,6 +832,7 @@ enum SampleData {
                 kind: .movie, upstreamId: 98, title: "Dune: Part Two", subtitle: nil,
                 date: ISO8601DateFormatter().string(from: Date().addingTimeInterval(172_800)),
                 dateKind: "digital",
+                releaseDate: nil,
                 hasFile: false, monitored: true, poster: nil, overview: nil, seasonNumber: nil, episodeNumber: nil
             )
         ],
