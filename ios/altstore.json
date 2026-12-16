@@ -25,7 +25,16 @@
         "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/library.png",
         "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/downloads.png"
       ],
-      "versions": [],
+      "versions": [
+        {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.1/Hubblarr.ipa",
+          "size": 1216736,
+          "version": "0.2.1",
+          "date": "2026-12-16T11:02:48Z",
+          "localizedDescription": "First public unsigned IPA for AltStore and SideStore, signed with your own\nfree Apple ID. No paid Apple Developer account is required.\nNative SwiftUI client for iPhone and iPad with dashboard, library, calendar,\ndownloads, inbox, Seerr approvals, integrations, household settings, Face ID\nlock and offline read cache.\nThe release workflow now attaches the unsigned IPA and updated AltStore\nsource to a draft GitHub release and publishes it last, so GitHub's\nimmutable-release protection locks a complete release.\nIPA verification now receives the release version, and an interrupted draft\nrelease can be resumed from `main` with the tag as input.\n`ios-v0.2.0` was published without assets before the immutable-release\nordering was fixed and cannot be modified; install or update from `ios-v0.2.1`.\nWidgets, Siri/App Intents and APNs are not included because free self-signing\ncannot reliably provide App Group and push entitlements. Local notifications\ndepend on iOS background refresh timing.",
+          "minOSVersion": "17.0"
+        }
+      ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
