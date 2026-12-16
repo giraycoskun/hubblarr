@@ -151,15 +151,13 @@ struct LibraryView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: app.libraryRevision) {
             await loadServices()
-            await reload()
         }
         .task(id: search) {
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled else { return }
             debouncedSearch = search
         }
-        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(serviceId ?? "")") {
-            guard !debouncedSearch.isEmpty || !items.isEmpty || loading == false else { return }
+        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(serviceId ?? "")|\(app.libraryRevision)") {
             await reload()
         }
         .onChange(of: app.libraryServiceFilter) { _, value in
@@ -225,8 +223,8 @@ struct LibraryView: View {
     }
 
     private func reload() async {
-        if loading { return }
         loading = true
+        defer { loading = false }
         error = nil
         let requestPage = 1
         do {
@@ -252,7 +250,6 @@ struct LibraryView: View {
                 app.handleAPIError(error)
             }
         }
-        loading = false
     }
 
     private func loadMore() async {

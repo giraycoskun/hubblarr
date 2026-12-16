@@ -84,8 +84,8 @@ struct MissingView: View {
     }
 
     private func reload() async {
-        if loading { return }
         loading = true
+        defer { loading = false }
         error = nil
         do {
             let response = try await app.client.library(
@@ -103,7 +103,6 @@ struct MissingView: View {
                 app.handleAPIError(error)
             }
         }
-        loading = false
     }
 
     private func loadMore() async {
