@@ -191,7 +191,10 @@ actor APIClient {
             guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
             captureCookies(from: http)
             if http.statusCode == 401 {
-                if !isAuthEndpoint(path) { onUnauthorized?() }
+                if isAuthEndpoint(path) {
+                    throw decodeHTTPError(data: data, response: http)
+                }
+                onUnauthorized?()
                 throw APIError.unauthorized
             }
             guard (200..<300).contains(http.statusCode) else {

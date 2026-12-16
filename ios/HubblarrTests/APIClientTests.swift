@@ -202,6 +202,31 @@ final class APIClientTests: XCTestCase {
         XCTAssertTrue(unauthorized.read())
     }
 
+    func testInvalidLoginUsesGatewayMessageWithoutExpiredSessionCallback() async throws {
+        let unauthorized = Locked(false)
+        let payload = Data(#"{"error":{"code":"invalid_credentials","message":"Incorrect username or password"}}"#.utf8)
+        MockURLProtocol.handler = { request in
+            let url = request.url!
+            let response = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            return (response, payload)
+        }
+        client.onUnauthorized = { unauthorized.update { $0 = true } }
+
+        do {
+            _ = try await client.login(username: "wrong", password: "wrong-password")
+            XCTFail("Expected invalid credentials")
+        } catch let error as APIError {
+            guard case .http(let status, let code, let message) = error else {
+                return XCTFail("Unexpected error \(error)")
+            }
+            XCTAssertEqual(status, 401)
+            XCTAssertEqual(code, "invalid_credentials")
+            XCTAssertEqual(message, "Incorrect username or password")
+            XCTAssertEqual(error.userMessage, "Incorrect username or password")
+        }
+        XCTAssertFalse(unauthorized.read(), "A failed sign-in must not trigger session-expired handling")
+    }
+
     func testGatewaySessionIsNotLeakedToRemoteArtwork() async throws {
         SessionVault.save(token: "secret-gateway-token")
         await client.restoreSessionCookie()
