@@ -37,7 +37,16 @@
       ],
       "appPermissions": {
         "entitlements": [],
-        "privacy": {}
+        "privacy": [
+          {
+            "name": "FaceID",
+            "usageDescription": "Unlock Hubblarr without typing your password each time."
+          },
+          {
+            "name": "LocalNetwork",
+            "usageDescription": "Hubblarr connects to your self-hosted gateway on your local network."
+          }
+        ]
       }
     }
   ]
