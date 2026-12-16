@@ -1,0 +1,519 @@
+import SwiftUI
+import UIKit
+
+struct ServiceEditorView: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    let serviceId: String?
+
+    @State private var type: ServiceType = .sonarr
+    @State private var name = "Sonarr"
+    @State private var baseUrl = ""
+    @State private var apiKey = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var enabled = true
+    @State private var headersText = ""
+    @State private var loading = true
+    @State private var saving = false
+    @State private var testing = false
+    @State private var error: String?
+    @State private var testResult: ServiceTestResult?
+    @State private var deletePresented = false
+    @State private var webhookTesting = false
+    @State private var loaded = false
+
+    private var editing: Bool { serviceId != nil }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader(
+                    eyebrow: editing ? "Connection" : "New connection",
+                    title: editing ? (loaded && !name.isEmpty ? name : "Edit service") : "Add a service",
+                    subtitle: "Hubblarr talks to your service from the gateway. Credentials are encrypted at rest."
+                )
+
+                if editing && !loaded {
+                    if loading {
+                        LoadingCard(height: 220)
+                    } else {
+                        unavailableState
+                    }
+                } else {
+                    if !editing { typeGrid }
+                    form
+                    advanced
+                    if let error { ErrorBanner(message: error) }
+                    if let testResult { testBanner(testResult) }
+                    if editing { webhookCard }
+                    buttons
+                }
+            }
+            .contentMaxWidth(700)
+            .screenPadding()
+            .padding(.bottom, 30)
+        }
+        .background(AppBackground())
+        .scrollIndicators(.hidden)
+        .navigationTitle(editing ? "Edit service" : "New service")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .confirmationDialog("Delete \(name)?", isPresented: $deletePresented, titleVisibility: .visible) {
+            Button("Delete service", role: .destructive) {
+                Task { await deleteService() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The gateway stops managing this service. Upstream data is not touched. This cannot be undone.")
+        }
+    }
+
+    private var unavailableState: some View {
+        VStack(spacing: 14) {
+            EmptyStateView(
+                symbol: "exclamationmark.triangle",
+                title: "Service unavailable",
+                message: error ?? "This service was removed or you no longer have access to it.",
+                actionTitle: "Try again",
+                action: { Task { await load() } }
+            )
+        }
+        .card()
+    }
+
+    private var typeGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+            ForEach(ServiceType.selectable, id: \.self) { option in
+                Button {
+                    let previousDefault = type.meta.label
+                    type = option
+                    apiKey = ""
+                    username = ""
+                    password = ""
+                    testResult = nil
+                    if name.trimmingCharacters(in: .whitespaces).isEmpty || name == previousDefault {
+                        name = option.meta.label
+                    }
+                } label: {
+                    VStack(spacing: 7) {
+                        ServiceIcon(type: option, size: 34)
+                        Text(option.meta.label)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(AppTheme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(option.meta.hint)
+                            .font(.system(size: 8))
+                            .foregroundStyle(AppTheme.textFaint)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .frame(height: 20)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(type == option ? AppTheme.accent.opacity(0.09) : AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(type == option ? AppTheme.accent.opacity(0.5) : AppTheme.stroke, lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(type == option ? .isSelected : [])
+            }
+        }
+    }
+
+    private var form: some View {
+        VStack(spacing: 14) {
+            if editing {
+                HStack(spacing: 9) {
+                    ServiceIcon(type: type, size: 30)
+                    Text(type.meta.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.text)
+                    Spacer()
+                    Badge(text: enabled ? "Enabled" : "Disabled", tone: enabled ? .success : .muted)
+                }
+            }
+            FormField(title: "Display name", text: $name, placeholder: "Living room Sonarr")
+            FormField(title: "Server URL", text: $baseUrl, placeholder: "http://192.168.1.10:8989", keyboard: .URL, capitalization: .never)
+            Text("Include the base path if your reverse proxy uses one.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textFaint)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if type.meta.credential == .apiKey {
+                FormField(
+                    title: "API key",
+                    text: $apiKey,
+                    placeholder: editing ? "Leave blank to keep the current key" : "Settings → General → API key",
+                    secure: true,
+                    capitalization: .never
+                )
+            } else {
+                FormField(title: "Username", text: $username, placeholder: "admin", capitalization: .never)
+                FormField(
+                    title: "Password",
+                    text: $password,
+                    placeholder: editing ? "Leave blank to keep the current password" : "Your password",
+                    secure: true
+                )
+            }
+
+            Toggle(isOn: $enabled) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Enabled")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.text)
+                    Text("Disabled services stay configured but are hidden from dashboards.")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
+                }
+            }
+            .tint(AppTheme.accent)
+        }
+        .card(padding: 16)
+    }
+
+    private var advanced: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Custom headers")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.text)
+            Text("Optional JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textFaint)
+            TextEditor(text: $headersText)
+                .font(.caption.monospaced())
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 92)
+                .padding(8)
+                .background(AppTheme.backgroundLift, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(AppTheme.stroke, lineWidth: 1)
+                }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+        .card(padding: 16)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 10) {
+            Button {
+                Task { await save() }
+            } label: {
+                HStack {
+                    if saving { ProgressView().tint(Color(hex: 0x06201B)) }
+                    Text(editing ? "Save changes" : "Add service")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle(fullWidth: true))
+            .disabled(saving || !canSubmit)
+            .opacity(canSubmit ? 1 : 0.55)
+
+            if editing {
+                HStack(spacing: 10) {
+                    Button {
+                        Task { await testConnection() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if testing { ProgressView() } else { Image(systemName: "bolt.horizontal") }
+                            Text("Test connection")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(fullWidth: true))
+                    .disabled(testing || saving)
+
+                    Button {
+                        deletePresented = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(AnyButtonStyle(DestructiveActionButtonStyle()))
+                }
+            }
+        }
+    }
+
+    private var webhookCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Eyebrow(text: "Service webhook")
+                Spacer()
+                if let url = webhookURL {
+                    ShareLink(item: url) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(AppTheme.textMuted)
+                    }
+                    .accessibilityLabel("Share webhook URL")
+                }
+            }
+            Text(webhookURL?.absoluteString ?? "No webhook URL was returned. Save the service again to generate one.")
+                .font(.caption2.monospaced())
+                .foregroundStyle(AppTheme.textMuted)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 9) {
+                Button("Copy URL") {
+                    if let url = webhookURL {
+                        UIPasteboard.general.string = url.absoluteString
+                        app.showToast("Webhook URL copied", tone: .success)
+                    }
+                }
+                .buttonStyle(GhostButtonStyle())
+                Button {
+                    Task { await testWebhook() }
+                } label: {
+                    if webhookTesting {
+                        ProgressView()
+                    } else {
+                        Text("Send test event")
+                    }
+                }
+                .buttonStyle(GhostButtonStyle())
+                .disabled(webhookTesting)
+            }
+            Text("Paste this URL into Sonarr or Radarr under Settings → Connect → Add → Webhook. Enable grabs, imports and health.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textFaint)
+        }
+        .card(padding: 16)
+    }
+
+    private var webhookURL: URL? {
+        guard let value = loadedService?.webhookUrl, !value.isEmpty else { return nil }
+        return URL(string: value)
+    }
+
+    @State private var loadedService: ServiceSummary?
+
+    private var canSubmit: Bool {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
+              !baseUrl.trimmingCharacters(in: .whitespaces).isEmpty
+        else { return false }
+        if type.meta.credential == .apiKey {
+            return editing || !apiKey.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        return editing
+            ? !username.trimmingCharacters(in: .whitespaces).isEmpty
+            : (!username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty)
+    }
+
+    private func load() async {
+        guard let serviceId, !loaded else {
+            if serviceId == nil { loaded = true; loading = false }
+            return
+        }
+        loading = true
+        error = nil
+        do {
+            let service = try await app.client.service(id: serviceId)
+            loadedService = service
+            type = service.type
+            name = service.name
+            baseUrl = service.baseUrl
+            username = service.username ?? ""
+            enabled = service.enabled
+            loaded = true
+        } catch {
+            self.error = error.userMessage
+        }
+        loading = false
+    }
+
+    private func parseHeaders() throws -> [String: String]? {
+        let trimmed = headersText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return nil }
+        guard let data = trimmed.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let dictionary = object as? [String: Any]
+        else {
+            throw HeaderError.invalid
+        }
+        var result: [String: String] = [:]
+        for (key, value) in dictionary {
+            guard let value = value as? String else { throw HeaderError.nonString }
+            result[key] = value
+        }
+        return result
+    }
+
+    private func draftPatch() throws -> ServicePatch {
+        let headers = try parseHeaders()
+        return ServicePatch(
+            name: name.trimmingCharacters(in: .whitespaces),
+            type: nil,
+            baseUrl: baseUrl.trimmingCharacters(in: .whitespaces),
+            apiKey: apiKey.trimmingCharacters(in: .whitespaces).isEmpty ? nil : apiKey.trimmingCharacters(in: .whitespaces),
+            username: username.trimmingCharacters(in: .whitespaces).isEmpty ? nil : username.trimmingCharacters(in: .whitespaces),
+            password: password.isEmpty ? nil : password,
+            headers: headers,
+            enabled: enabled
+        )
+    }
+
+    private func save() async {
+        guard canSubmit, !saving else { return }
+        saving = true
+        error = nil
+        defer { saving = false }
+        do {
+            let input: ServiceInput
+            let existing = try parseHeaders()
+            input = ServiceInput(
+                name: name.trimmingCharacters(in: .whitespaces),
+                type: type,
+                baseUrl: baseUrl.trimmingCharacters(in: .whitespaces),
+                apiKey: apiKey.trimmingCharacters(in: .whitespaces).isEmpty ? nil : apiKey.trimmingCharacters(in: .whitespaces),
+                username: username.trimmingCharacters(in: .whitespaces).isEmpty ? nil : username.trimmingCharacters(in: .whitespaces),
+                password: password.isEmpty ? nil : password,
+                headers: existing,
+                enabled: enabled
+            )
+            if let serviceId {
+                let patch = try draftPatch()
+                let updated = try await app.client.updateService(id: serviceId, patch: patch)
+                loadedService = updated
+                app.showToast("Service updated", tone: .success)
+            } else {
+                let created = try await app.client.createService(input)
+                loadedService = created
+                app.showToast("\(created.name) added", tone: .success)
+            }
+            app.bumpServicesRevision()
+            await app.client.clearCachedResponses()
+            dismiss()
+        } catch let error as HeaderError {
+            self.error = error.message
+        } catch {
+            self.error = error.userMessage
+        }
+    }
+
+    private func testConnection() async {
+        guard let serviceId else { return }
+        testing = true
+        error = nil
+        testResult = nil
+        defer { testing = false }
+        do {
+            let patch = try draftPatch()
+            testResult = try await app.client.testService(id: serviceId, draft: patch)
+        } catch let error as HeaderError {
+            self.error = error.message
+        } catch {
+            self.error = error.userMessage
+        }
+    }
+
+    private func testWebhook() async {
+        guard let serviceId else { return }
+        webhookTesting = true
+        defer { webhookTesting = false }
+        do {
+            let result = try await app.client.testWebhook(id: serviceId)
+            app.showToast(
+                result.created > 0
+                    ? "Test event created \(result.created) notification\(result.created == 1 ? "" : "s")"
+                    : "Test sent, but that category is turned off in notification preferences",
+                tone: result.created > 0 ? .success : .info
+            )
+            await app.refreshUnread()
+        } catch {
+            app.showToast(error.userMessage, tone: .error)
+        }
+    }
+
+    private func deleteService() async {
+        guard let serviceId else { return }
+        do {
+            try await app.client.deleteService(id: serviceId)
+            app.showToast("Service removed", tone: .success)
+            app.bumpServicesRevision()
+            await app.client.clearCachedResponses()
+            dismiss()
+        } catch {
+            app.showToast(error.userMessage, tone: .error)
+        }
+    }
+
+    private func testBanner(_ result: ServiceTestResult) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: result.ok ? "checkmark.seal.fill" : "xmark.octagon.fill")
+                .foregroundStyle(result.ok ? AppTheme.success : AppTheme.danger)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.ok ? "Connected to \(result.appName ?? "service")" : "Connection failed")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
+                Text(result.ok
+                    ? [result.version, "\(result.latencyMs) ms"].compactMap { $0 }.joined(separator: " · ")
+                    : (result.message ?? "No response"))
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textMuted)
+            }
+            Spacer()
+        }
+        .padding(13)
+        .background((result.ok ? AppTheme.success : AppTheme.danger).opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder((result.ok ? AppTheme.success : AppTheme.danger).opacity(0.18), lineWidth: 1)
+        }
+    }
+}
+
+private enum HeaderError: Error {
+    case invalid
+    case nonString
+
+    var message: String {
+        switch self {
+        case .invalid: "Custom headers must be a valid JSON object."
+        case .nonString: "Every custom header value must be a string."
+        }
+    }
+}
+
+struct FormField: View {
+    let title: String
+    @Binding var text: String
+    var placeholder: String = ""
+    var secure: Bool = false
+    var keyboard: UIKeyboardType = .default
+    var capitalization: TextInputAutocapitalization = .sentences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(AppTheme.textFaint)
+            Group {
+                if secure {
+                    SecureField(placeholder, text: $text)
+                } else {
+                    TextField(placeholder, text: $text)
+                }
+            }
+            .font(.body)
+            .foregroundStyle(AppTheme.text)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(capitalization)
+            .autocorrectionDisabled()
+            .accessibilityLabel(title)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(AppTheme.backgroundLift, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(AppTheme.stroke, lineWidth: 1)
+            }
+        }
+    }
+}

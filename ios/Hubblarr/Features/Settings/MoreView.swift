@@ -1,0 +1,314 @@
+import SwiftUI
+
+struct MoreView: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.openURL) private var openURL
+
+    @State private var services: [ServiceSummary] = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var signOutPresented = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader(eyebrow: "Configure", title: "More", subtitle: "Account, services, household and alerts")
+
+                if let user = app.user {
+                    NavigationLink(value: AppRoute.account) {
+                        accountCard(user)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if app.isOffline { OfflineBanner() }
+                if let error { ErrorBanner(message: error) { Task { await load() } } }
+
+                SectionHeader("Services") {
+                    if app.canManageHousehold {
+                        Button {
+                            app.morePath.append(AppRoute.serviceEditor(id: nil))
+                        } label: {
+                            Label("Add", systemImage: "plus")
+                        }
+                        .buttonStyle(GhostButtonStyle())
+                    }
+                }
+                if loading && services.isEmpty {
+                    LoadingCard(height: 120)
+                } else if services.isEmpty {
+                    EmptyStateView(
+                        symbol: "server.rack",
+                        title: "No services yet",
+                        message: app.canManageHousehold
+                            ? "Connect the services you already run. Hubblarr talks to them directly from this gateway."
+                            : "The owner has not shared any services with you yet.",
+                        actionTitle: app.canManageHousehold ? "Add a service" : nil,
+                        action: app.canManageHousehold ? { app.morePath.append(AppRoute.serviceEditor(id: nil)) } : nil
+                    )
+                    .card()
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(services.enumerated()), id: \.element.id) { index, service in
+                            if app.canManageHousehold {
+                                NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
+                                    ServiceRow(service: service, health: app.health(for: service.id))
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                ServiceRow(service: service, health: app.health(for: service.id))
+                            }
+                            if index < services.count - 1 {
+                                GlassDivider().padding(.leading, 54)
+                            }
+                        }
+                    }
+                    .card(padding: 0)
+                }
+
+                SectionHeader("Household")
+                VStack(spacing: 0) {
+                    if app.canManageHousehold {
+                        NavigationLink(value: AppRoute.members) {
+                            SettingsLinkRow(
+                                symbol: "person.2.fill",
+                                title: "Members & access",
+                                subtitle: "Invite people and choose which services they can use"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        GlassDivider().padding(.leading, 54)
+                    }
+                    NavigationLink(value: AppRoute.notificationSettings) {
+                        SettingsLinkRow(
+                            symbol: "bell.badge.fill",
+                            title: "Notifications",
+                            subtitle: "Local alerts, inbox categories and Web Push"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .card(padding: 0)
+
+                SectionHeader("Support")
+                VStack(spacing: 0) {
+                    NavigationLink(value: AppRoute.about) {
+                        SettingsLinkRow(
+                            symbol: "info.circle.fill",
+                            title: "About Hubblarr",
+                            subtitle: "Version, source, AltStore and privacy"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    GlassDivider().padding(.leading, 54)
+                    Button {
+                        app.morePath.append(AppRoute.integrationRequest)
+                    } label: {
+                        SettingsLinkRow(
+                            symbol: "wand.and.stars",
+                            title: "Request an integration",
+                            subtitle: "Tell the operator which service you need"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    if app.canManageHousehold, let adminURL = adminURL {
+                        GlassDivider().padding(.leading, 54)
+                        Button {
+                            openURL(adminURL)
+                        } label: {
+                            SettingsLinkRow(
+                                symbol: "shield.lefthalf.filled",
+                                title: "Operator console",
+                                subtitle: "Open the token-protected web console"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .card(padding: 0)
+
+                VStack(spacing: 0) {
+                    Button {
+                        signOutPresented = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                                .foregroundStyle(AppTheme.danger)
+                            Text("Sign out")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.danger)
+                            Spacer()
+                        }
+                        .padding(15)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(AppTheme.danger.opacity(0.15), lineWidth: 1)
+                }
+
+                Text("Hubblarr \(app.appVersion) · self-hosted, no vendor account")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                    .frame(maxWidth: .infinity)
+            }
+            .contentMaxWidth()
+            .screenPadding()
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.hidden)
+        .toolbar(.hidden, for: .navigationBar)
+        .refreshable { await load() }
+        .task(id: app.servicesRevision) { await load() }
+        .onAppear {
+            if app.latestDashboard == nil {
+                Task { await loadDashboardHealth() }
+            }
+        }
+        .confirmationDialog("Sign out of Hubblarr?", isPresented: $signOutPresented, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                Task { await app.signOut() }
+            }
+            Button("Sign out and forget server", role: .destructive) {
+                Task { await app.signOut(forgetServer: true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The gateway session is revoked on the server. The app clears its Keychain session and cached data.")
+        }
+    }
+
+    private var adminURL: URL? {
+        app.serverURL?.appendingPathComponent("admin")
+    }
+
+    private func accountCard(_ user: PublicUser) -> some View {
+        HStack(spacing: 13) {
+            Avatar(initials: user.initials, size: 48)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(user.displayName)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.text)
+                Text("@\(user.username) · \(user.role.rawValue)")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textMuted)
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 9))
+                    Text(app.serverURL?.host ?? "Not connected")
+                        .lineLimit(1)
+                    if app.deployment == .development {
+                        Text("DEV")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(AppTheme.warning)
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textFaint)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(AppTheme.textFaint)
+        }
+        .card(padding: 16, raised: true)
+    }
+
+    private func load() async {
+        loading = true
+        error = nil
+        do {
+            services = try await app.client.services()
+        } catch {
+            if !isCancelled(error) {
+                self.error = error.userMessage
+                app.handleAPIError(error)
+            }
+        }
+        loading = false
+    }
+
+    private func loadDashboardHealth() async {
+        do {
+            let data = try await app.client.dashboard()
+            app.updateDashboardSnapshot(data)
+        } catch {
+            // Health is a convenience here; the services list still works.
+        }
+    }
+}
+
+private struct ServiceRow: View {
+    let service: ServiceSummary
+    let health: ServiceHealth?
+
+    var body: some View {
+        HStack(spacing: 11) {
+            ServiceIcon(type: service.type, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(service.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
+                    .lineLimit(1)
+                Text(service.baseUrl.isEmpty ? service.type.meta.label : service.baseUrl)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                    .lineLimit(1)
+                if let health {
+                    StatusDot(
+                        status: health.status,
+                        label: health.status == .ok
+                            ? [health.appName, health.displayVersion].compactMap { $0 }.joined(separator: " ")
+                            : health.message ?? "Needs attention"
+                    )
+                } else {
+                    StatusDot(status: .unknown, label: service.enabled ? "Enabled" : "Disabled")
+                }
+            }
+            Spacer()
+            if !service.enabled {
+                Badge(text: "Off", tone: .muted)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(AppTheme.textFaint)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct SettingsLinkRow: View {
+    let symbol: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 11) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 34, height: 34)
+                .background(AppTheme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(AppTheme.textFaint)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+}
