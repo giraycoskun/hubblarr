@@ -104,6 +104,21 @@ enum Format {
         return date.formatted(date: .omitted, time: .shortened)
     }
 
+    static func shortDate(_ value: String?) -> String? {
+        guard let date = parseDate(value) else { return nil }
+        return date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    static func releaseStamp(_ value: String?, kind: String?) -> String? {
+        guard let short = shortDate(value) else { return nil }
+        switch kind {
+        case "digital": return "Digital · \(short)"
+        case "physical": return "Physical · \(short)"
+        case "cinemas": return "Cinemas · \(short)"
+        default: return short
+        }
+    }
+
     static func dayLabel(_ value: String?) -> String {
         guard let date = parseDate(value) else { return "Unknown date" }
         let calendar = Calendar.current

@@ -201,9 +201,8 @@ private struct CalendarRow: View {
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {
                 Badge(text: badgeText, tone: badgeTone)
-                let time = Format.time(entry.date)
-                if !time.isEmpty {
-                    Text(time)
+                if let stamp = releaseStamp {
+                    Text(stamp)
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textFaint)
                 }
@@ -218,6 +217,12 @@ private struct CalendarRow: View {
     private var subtitle: String {
         let episode = Format.seasonEpisode(entry.seasonNumber, entry.episodeNumber)
         return [episode ?? entry.subtitle, entry.serviceName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var releaseStamp: String? {
+        let time = Format.time(entry.date)
+        if !time.isEmpty { return time }
+        return Format.releaseStamp(entry.date, kind: entry.dateKind)
     }
 
     private var isUnreleased: Bool {

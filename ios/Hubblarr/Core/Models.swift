@@ -522,6 +522,7 @@ struct CalendarEntry: Codable, Identifiable, Sendable {
     let title: String
     let subtitle: String?
     let date: String
+    let dateKind: String?
     let hasFile: Bool
     let monitored: Bool
     let poster: String?
@@ -821,12 +822,14 @@ enum SampleData {
                 key: "ep-1", serviceId: "svc-sonarr", serviceName: "Sonarr", serviceType: .sonarr,
                 kind: .series, upstreamId: 12, title: "Severance", subtitle: "S2E7",
                 date: ISO8601DateFormatter().string(from: Date().addingTimeInterval(86_400)),
+                dateKind: nil,
                 hasFile: false, monitored: true, poster: nil, overview: nil, seasonNumber: 2, episodeNumber: 7
             ),
             CalendarEntry(
                 key: "mv-1", serviceId: "svc-radarr", serviceName: "Radarr", serviceType: .radarr,
                 kind: .movie, upstreamId: 98, title: "Dune: Part Two", subtitle: nil,
                 date: ISO8601DateFormatter().string(from: Date().addingTimeInterval(172_800)),
+                dateKind: "digital",
                 hasFile: false, monitored: true, poster: nil, overview: nil, seasonNumber: nil, episodeNumber: nil
             )
         ],
