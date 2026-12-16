@@ -75,6 +75,31 @@ this repository's `dev` ref and release tag refs. If the identity checks
 service user Write on the Build and on both Stacks for the update and deploy
 requests, with permission to inspect containers.
 
+## Native iOS releases
+
+The iOS app versions independently from the gateway and uses the
+`ios-vX.Y.Z` tag namespace. Before tagging, set `MARKETING_VERSION` in
+`ios/Version.xcconfig`, add the matching section to `ios/CHANGELOG.md`, and
+commit to `main` through `dev`.
+
+```bash
+git tag ios-v0.2.0
+git push origin ios-v0.2.0
+```
+
+`.github/workflows/ios-release.yml` validates the tag is on `main`, runs the
+Swift tests, archives without code signing, verifies the unsigned IPA, creates
+the GitHub release and updates `ios/altstore.json` on `main` with a
+`[skip ci]` commit. The stable AltStore source is:
+
+```text
+https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json
+```
+
+The release job needs write access to `main` for `GITHUB_TOKEN` so it can
+commit that one metadata file. See [Native iOS](native-ios.md) for the install
+and self-signing details.
+
 ## Rollback and data
 
 To roll back in Komodo, set the production Stack to the previous release's

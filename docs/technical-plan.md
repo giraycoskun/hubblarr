@@ -1,10 +1,10 @@
 # Hubblarr technical plan
 
-Build Hubblarr as an iPhone-first PWA backed by a self-hosted gateway. Target Helmarr's publicly documented management workflows across all 23 listed integrations, while explicitly recording native iOS features that a PWA cannot reproduce.
+Build Hubblarr as an iPhone-first PWA and native SwiftUI client backed by a self-hosted gateway. Target Helmarr's publicly documented management workflows across all 23 listed integrations, while explicitly recording native iOS features that the self-signed build cannot reproduce.
 
-Status: MVP implemented in this repository; this document remains the target architecture and delivery plan. Research baseline: 30 November 2026. Companion document: [Feature user stories](features-user-stories.md).
+Status: MVP plus native iOS client implemented in this repository; this document remains the target architecture and delivery plan. Research baseline: 30 November 2026. Companion documents: [Feature user stories](features-user-stories.md) and [Native iOS](native-ios.md).
 
-**Accepted scope decision:** Hubblarr is PWA-only. Native Home/Lock Screen widgets and Siri/App Intents integration are accepted parity exceptions; no native companion or wrapper is planned. In-app dashboard cards, Web Push and supported badges remain in scope. Manual Shortcuts recipes are optional future work, not a release requirement.
+**Accepted scope decision:** Hubblarr ships both the PWA and a native SwiftUI client. The native app is a first-class client of the same gateway and is distributed as an unsigned AltStore/SideStore IPA; no hosted control plane or App Store account is involved. Home/Lock Screen widgets and Siri/App Intents remain accepted exceptions for the self-signed build because free provisioning cannot provide a durable App Group or APNs entitlement. In-app cards, Web Push and supported badges remain in scope. Manual Shortcuts recipes are optional future work, not a release requirement.
 
 **MVP implementation status (1 December 2026):** The repository now contains a working self-hosted gateway and iPhone-first PWA. It implements open member signup, owner roles, an operator token for `/admin` analytics and user administration, encrypted service credentials, member grants, Sonarr/Radarr libraries, details, monitoring, searches, releases, add/delete, qBittorrent/SABnzbd queues and controls, a combined dashboard/calendar, Web Push test delivery, Sonarr/Radarr webhook alerts with a durable per-user in-app inbox, unread badge and category-level in-app/push preferences, Seerr request approval plus read-only Bazarr/Prowlarr/Jellyfin integration showcases and read-only Beszel system/container monitoring, an offline app shell and an update prompt. `npm test` covers auth, encryption, all nine adapters, API integration and notification inbox/preferences; the production bundle was smoke-tested. Not yet implemented: the remaining 15 Helmarr integrations, Bazarr/Prowlarr/Jellyfin write actions, SSH/SFTP/Wake-on-LAN, durable notification outbox/retry and deduplication, per-service/event preferences, quiet hours, automatic webhook configuration and the full device/security release gates in M5. See `README.md` for the exact current surface.
 
@@ -27,11 +27,11 @@ Research covered Helmarr's homepage, all 23 service pages, its integration guide
 | HTTP-only LAN services, private certificates, custom headers | Gateway responsibility | Browser talks HTTPS to Hubblarr; gateway connects to explicitly configured upstreams. Prefer trusted TLS; explicitly configured LAN HTTP is a security tradeoff. No global TLS verification bypass. |
 | SSH, SFTP and Wake-on-LAN | Gateway responsibility | WSS terminal backed by server-side SSH/SFTP; a reachable gateway on the target LAN sends UDP magic packets. A PWA does not open raw SSH/TCP or UDP sockets. |
 | Device-dependent LAN/WAN auto-switching | Adapted, not identical | One stable Hubblarr hostname via split DNS, VPN or reverse proxy. Upstream primary/fallback selection reflects gateway reachability, not the iPhone's Wi-Fi/SSID. |
-| Native Home/Lock Screen widgets | Accepted parity exception | Offer customizable in-app dashboard cards and badges. Native WidgetKit widgets and an iOS companion are out of scope. |
-| Siri and App Intents/Shortcuts integration | Accepted parity exception | Native Siri/App Intents integration is out of scope. Manual Shortcuts recipes using deep links or scoped APIs are optional future work, not required for release. |
-| iOS Keychain storage of service credentials | Different trust model | Encrypt credentials on the user's gateway; keep a secure session cookie on the phone. Browser storage is not a substitute for Keychain. |
+| Native Home/Lock Screen widgets | Accepted parity exception for the free-signed build | Offer in-app dashboard cards and badges in the PWA and native client. A WidgetKit extension is out of scope until distribution can provide an App Group reliably. |
+| Siri and App Intents/Shortcuts integration | Accepted parity exception for the free-signed build | No Siri/App Intents in the native client for now. Manual Shortcuts recipes using deep links or scoped APIs are optional future work, not required for release. |
+| iOS Keychain storage of service credentials | Gateway-owned secrets | Encrypt upstream credentials on the user's gateway. The native app keeps only its gateway session in the Keychain; the PWA keeps an HttpOnly session cookie. |
 | Offline use | Read-only, opt-in | Cached app shell and selected snapshots with timestamps; no queued destructive commands. Storage can be evicted. |
-| Native SwiftUI, iPad/macOS-specific UI | Responsive equivalent | Accessible web UI for iPhone first; larger layouts later. No claim of native binary or platform-extension parity. |
+| Native SwiftUI and iPad UI | Delivered | A universal SwiftUI client covers iPhone and iPad with adaptive grids and native navigation. No Mac Catalyst or macOS-native distribution in this release. |
 
 WebKit explicitly documents iPhone Web Push support. Helmarr's promotional description of Safari push as unreliable is not evidence that Web Push is unavailable. Installation, permission, connectivity, Focus settings and device testing must be part of acceptance.
 
@@ -162,7 +162,7 @@ Webhooks need a service-to-gateway route, not necessarily a public inbound endpo
 
 ## Deliver six gated milestones without dropping the long tail
 
-Effort ranges below are rough engineering estimates, not measured throughput or commitments. They assume one experienced full-stack engineer, access to test deployments and a lean UI. The six ranges sum to **26–40 engineer-weeks**, excluding a native iOS companion, major upstream incompatibilities, external review delays and ongoing maintenance. Re-estimate after M0; calendar duration depends on staffing and device access.
+Effort ranges below are rough engineering estimates, not measured throughput or commitments. They assume one experienced full-stack engineer, access to test deployments and a lean UI. The six ranges sum to **26–40 engineer-weeks**, excluding the delivered native iOS client, major upstream incompatibilities, external review delays and ongoing maintenance. Re-estimate after M0; calendar duration depends on staffing and device access.
 
 | Milestone | Scope and dependencies | Exit gate | Estimate |
 | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ The story document assigns each item a target completion milestone. M1 may imple
 
 | Risk or unresolved choice | Default recommendation | Earliest signal / resolution |
 | --- | --- | --- |
-| Native widgets and Siri parity | Decided: PWA-only; these native capabilities are accepted exceptions. No native companion or wrapper. | Resolved by the owner; IOS-01 and IOS-02 record the exceptions. Manual Shortcuts recipes do not block release. |
+| Native widgets and Siri parity | A native SwiftUI client now covers the core screens; widgets and Siri remain exceptions for the free-signed build. | IOS-01 and IOS-02 record the exceptions. Revisit widgets/Siri if distribution moves to a paid or App Store build. Manual Shortcuts recipes do not block release. |
 | User wants no always-on backend | Keep the user-owned gateway. | M0 deployment review. Browser-only would lose SSH/WoL, reliable server work and broad connectivity. |
 | Public descriptions omit features or overstate compatibility | Treat this as a documented-parity plan, not a verified clone specification. | First-hand Helmarr walk-through and versioned upstream spikes. |
 | Plex resource metrics, Emby depth or Deluge history differ by deployment | Capability-gate unavailable actions, record a parity gap, and investigate rather than inventing values. | M0/M3 adapter proof against actual servers. |

@@ -2,7 +2,7 @@
 
 Hubblarr should let an iPhone user manage the same self-hosted workflows Helmarr publicly advertises, with explicit exceptions for native iOS capabilities. This backlog covers all 23 homepage integrations, the additional advertised Seerr-family variants, and the PWA/security work needed to deliver them safely.
 
-Status: MVP subset implemented and tested; the remaining stories below are the backlog. Research baseline: 30 November 2026. Architecture, milestones and verification strategy: [Technical plan](technical-plan.md).
+Status: MVP subset and a native SwiftUI client implemented and tested; the remaining stories below are the backlog. Research baseline: 30 November 2026. Architecture, milestones and verification strategy: [Technical plan](technical-plan.md).
 
 **Implementation note (1 December 2026):** The first release covers the M1 media workflow for Sonarr, Radarr, qBittorrent and SABnzbd plus Seerr request actions plus read-only Bazarr, Prowlarr and Jellyfin showcase adapters with custom health/request/subtitle/indexer/session metrics, plus read-only Beszel system/container monitoring, shared auth, grants, dashboard, calendar and PWA work. Notification delivery now includes a durable in-app inbox, unread badge, mark read/all-read, deep links, category-level in-app/push preferences, a service test-event button and manual Sonarr/Radarr webhook ingestion; real locked-iPhone push delivery, per-service/event preferences, quiet hours, deduplication/retry and automatic webhook setup remain open under NTF-01–04. Stories for the other integrations, SSH, Unraid and the later experience milestones remain open. The checklist at the end is deliberately not marked complete; see `README.md` for the tested surface and known limits.
 
@@ -163,16 +163,16 @@ These are proposed Hubblarr requirements, not claims about Helmarr.
 
 ## Native widgets and Siri are accepted parity exceptions
 
-**Accepted scope decision:** Hubblarr remains PWA-only, with no native companion or wrapper. The owner accepted the native widget and Siri limitations. IOS-01 and IOS-02 retain the original parity goals for traceability, but their native capabilities are not implementation or release requirements. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
+**Accepted scope decision:** Hubblarr now has a native SwiftUI client in addition to the PWA. The client is sideloaded through AltStore/SideStore as a self-signed IPA and uses the same gateway. Home/Lock Screen widgets and Siri/App Intents remain accepted exceptions for this distribution because free provisioning cannot provide a durable App Group or APNs entitlement. IOS-01 and IOS-02 retain the original parity goals for traceability. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
 
 Sources: [App Store widgets and Siri/Shortcuts](https://apps.apple.com/us/app/helmarr/id1638624921), per-service widget descriptions and [Helmarr privacy policy](https://helmarr.com/privacy.html).
 
 | ID | User story | PWA acceptance and remaining gap | Evidence · Target |
 | --- | --- | --- | --- |
-| IOS-01 | As an iPhone user, I want Home Screen widgets for queues, upcoming releases, requests, stats and server vitals so I can glance without opening the app. | Accepted exception: no native OS widgets. PWA in-app cards and supported badges remain covered by HOME and NTF stories; they must not be described as OS widgets. No native companion is planned. | H+A · Exception accepted |
-| IOS-02 | As an iPhone user, I want Siri/Shortcuts for library search, downloads, upcoming releases and request approval so I can automate quick tasks. | Accepted exception: no native Siri/App Intents integration. Manual Shortcuts recipes using deep links or scoped APIs are optional future work, not part of M4 or a release gate. All underlying actions remain accessible in the PWA. | H+A · Exception accepted |
+| IOS-01 | As an iPhone user, I want Home Screen widgets for queues, upcoming releases, requests, stats and server vitals so I can glance without opening the app. | Accepted exception for the self-signed native build: no WidgetKit extension. The native app and PWA keep in-app cards and badges; they must not be described as OS widgets. Revisit if distribution uses a paid/App Store build with an App Group. | H+A · Exception accepted |
+| IOS-02 | As an iPhone user, I want Siri/Shortcuts for library search, downloads, upcoming releases and request approval so I can automate quick tasks. | Accepted exception: no Siri/App Intents in the self-signed native build. Manual Shortcuts recipes using deep links or scoped APIs are optional future work, not a release gate. All underlying actions remain accessible in the native app and PWA. | H+A · Exception accepted |
 | IOS-03 | As an owner, I want my credentials to remain under my control so the app does not send them to a vendor service. | User-owned gateway stores encrypted credentials; phone receives only its session; vendor telemetry off. Explicitly disclose difference from Helmarr's device-only Keychain/direct-connection model and backup/recovery implications. | H+A · M1 |
-| IOS-04 | As an iPad or desktop user, I want a comfortable larger layout so I can use the same service connections on another screen. | Responsive layouts and persistent preferences; wider dashboard columns where useful. Native SwiftUI, native Mac distribution and platform-specific extensions are outside the PWA promise. | H+A · M4 |
+| IOS-04 | As an iPad or desktop user, I want a comfortable larger layout so I can use the same service connections on another screen. | Responsive PWA layouts and a universal native SwiftUI client; wider dashboard columns and multi-column library grids on iPad. No Mac Catalyst or macOS-native distribution in this release. | H+A · M4 |
 
 ## Coverage and release checklist
 
@@ -206,7 +206,8 @@ Sources: [App Store widgets and Siri/Shortcuts](https://apps.apple.com/us/app/he
 - [ ] Every homepage integration and advertised Seerr variant has versioned, working adapter evidence.
 - [ ] Every story's acceptance criteria pass or have a named, explicit exception; unsupported features are never silently called complete.
 - [ ] iPhone installed-mode, locked-device push, network changes and suspension have physical-device evidence, not only browser emulation.
-- [x] Native-widget and Siri limitations accepted by the owner; scope is PWA-only (IOS-01 and IOS-02).
+- [x] Native-widget and Siri limitations accepted for the self-signed native client (IOS-01 and IOS-02).
+- [x] Native SwiftUI client covers the implemented dashboard, library, calendar, downloads, inbox, integration and household workflows.
 - [ ] Direct-connection and credential-storage adaptations reviewed before claiming “PWA parity” (CON-04 and IOS-03).
 - [ ] Security, accessibility, backup/restore, upgrade and unknown-outcome recovery gates pass.
 - [ ] Release notes distinguish implemented capabilities, tested versions, limitations and remaining work.

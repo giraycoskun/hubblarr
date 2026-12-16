@@ -1,12 +1,14 @@
 # Hubblarr
 
-An iPhone-first progressive web app for managing a self-hosted media stack. Hubblarr is a lightweight, self-hosted gateway plus an installable PWA: no hosted control plane, no vendor account, and no native app required.
+An iPhone-first web app and native iOS client for managing a self-hosted media stack. Hubblarr is a lightweight, self-hosted gateway plus an installable PWA and a SwiftUI app distributed through AltStore: no hosted control plane and no vendor account.
 
 **Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs, served by the gateway at `/docs`, and deployed to GitHub Pages from `main`.
 
-**Status:** Pre-release `0.1.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md).
+**Status:** Pre-release `0.1.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
 
 ![Dashboard](docs/screenshots/dashboard.png)
+
+![Native iOS client](docs/screenshots/ios-dashboard.png)
 
 ## What works
 
@@ -21,29 +23,31 @@ An iPhone-first progressive web app for managing a self-hosted media stack. Hubb
 - **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, and read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, each linked from the dashboard. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`.
 - **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, and Sonarr/Radarr webhooks for grabs, imports and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
+- **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed AltStore/SideStore IPA; no paid Apple Developer account.
 
 ## Architecture
 
 ```
-iPhone PWA  ──HTTPS──>  Hubblarr gateway  ──HTTP(S)──>  Sonarr / Radarr
-  (no upstream                 │                        qBittorrent / SABnzbd
-   credentials)                ├── SQLite (encrypted secrets, sessions, grants)
-                               ├── Web Push (VAPID)
-                               └── service worker for the app shell
+iPhone PWA / native iOS  ──HTTPS──>  Hubblarr gateway  ──HTTP(S)──>  Sonarr / Radarr
+  (no upstream credentials)             │                        qBittorrent / SABnzbd
+                                        ├── SQLite (encrypted secrets, sessions, grants)
+                                        ├── Web Push (VAPID) + webhooks
+                                        └── app shell / native API
 ```
 
 The gateway is the only component that holds upstream credentials. This avoids browser CORS and mixed-content restrictions, lets alerts work while the app is closed, and keeps API keys out of localStorage, IndexedDB and browser bundles.
 
 ## How Hubblarr differs from Helmarr and Dasharr
 
-Hubblarr is not an App Store client. **Helmarr** is a native iOS/iPadOS/macOS app and **Dasharr** is a native iOS/Android app; both connect the phone directly to the services you run. Hubblarr places a self-hosted gateway between the PWA and those services:
+Hubblarr is not an App Store client. **Helmarr** is a native iOS/iPadOS/macOS app and **Dasharr** is a native iOS/Android app; both connect the phone directly to the services you run. Hubblarr places a self-hosted gateway between its PWA or sideloaded native app and those services:
 
 - **One private endpoint:** the phone only needs to reach Hubblarr, not every admin API.
 - **Central credentials:** upstream keys are encrypted on the gateway, not stored in the browser.
 - **Household access:** owner/member accounts and per-service grants are enforced server-side.
 - **Server-side work:** webhooks, notification fan-out and integration health checks continue while the PWA is closed.
 - **No vendor subscription or control plane:** you deploy and update the gateway yourself.
-- **Accepted PWA limits:** no native widgets, Siri, App Intents or Shortcuts.
+- **Native + PWA:** the same gateway serves both clients; the native app adds Keychain session storage, Face ID and local alerts.
+- **Current native limits:** no widgets or Siri/App Intents in the self-signed release, because free provisioning cannot provide a durable App Group or APNs.
 
 Native apps remain the better choice if you want zero server setup or deep Apple-platform integration. See [How Hubblarr differs](docs/why-hubblarr.md) for the full comparison and tradeoffs.
 
@@ -108,6 +112,12 @@ For the Komodo-managed development and production pipeline, including the GitHub
 
 ## Using it on your phone
 
+### Native iOS app
+
+The native SwiftUI app is distributed as an unsigned IPA for AltStore/SideStore. Add `https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json` as a source, or download `Hubblarr.ipa` from the latest `ios-v*` release, then sign it with your own Apple ID. Free accounts can sign three apps and must refresh every seven days. See [`ios/README.md`](ios/README.md) for build and release details.
+
+### Installable PWA
+
 1. Open the HTTPS URL.
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
@@ -115,7 +125,7 @@ For the Komodo-managed development and production pipeline, including the GitHub
 5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**. Enable grabs, imports, health issues and test, then use **Send test event** in Hubblarr.
 6. Use the bell in the app bar to open the inbox. Mark alerts read, follow their deep link, or turn whole categories of in-app and push alerts off under **Settings → Notifications**.
 
-Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. Native widget and Siri/App Intents integration are accepted exceptions for the PWA-only scope.
+Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. The native iOS app uses local notifications after a background inbox refresh instead of APNs, because a self-signed build cannot use a push entitlement.
 
 ## Development
 
@@ -126,9 +136,19 @@ npm run typecheck  # web and server TypeScript
 npm run build      # PWA + server bundle in dist/
 ```
 
+For the native app:
+
+```bash
+cd ios
+brew install xcodegen
+xcodegen generate
+xcodebuild test -project Hubblarr.xcodeproj -scheme Hubblarr \
+  -destination 'platform=iOS Simulator,name=iPhone 16'
+```
+
 The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Beszel integration showcases.
 
-GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. See [Deployment](docs/deployment.md) for the setup.
+GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
 
 ## Documentation
 
@@ -163,4 +183,4 @@ The production dependency audit found MIT, ISC, BlueOak, BSD, Apache-2.0 and one
 
 Implemented: Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel. Planned but not implemented: Lidarr, Jackett, NZBHydra2, Plex, Emby, Tautulli, Jellystat, Tracearr, Tdarr, Unraid, SSH/SFTP/Wake-on-LAN and Wizarr. Seerr supports request approval/decline; Bazarr, Prowlarr, Jellyfin and Beszel are currently read-only. Manual subtitle search/download, indexer editing, Jellyfin actions and Beszel administration are not implemented.
 
-Accepted native limitations: no iOS Home Screen widgets, no native Siri/App Intents. In-app cards and Web Push remain available. See the [technical plan](docs/technical-plan.md) and the [user stories](docs/features-user-stories.md).
+Native client: the SwiftUI app in [`ios/`](ios/README.md) covers the same dashboard, library, calendar, downloads, inbox, integrations and household screens. Accepted native limits in the self-signed release: no Home Screen widgets, no Siri/App Intents and no APNs; the app uses local alerts after background refresh. See [Native iOS](docs/native-ios.md), the [technical plan](docs/technical-plan.md) and the [user stories](docs/features-user-stories.md).
