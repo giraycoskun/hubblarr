@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to the native Hubblarr iOS app are recorded here. The app
+uses semantic versioning and publishes releases from tags named
+`ios-v<major>.<minor>.<patch>`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-06
+
+### Added
+
+- Native SwiftUI app for iPhone and iPad with the Hubblarr gateway as its only
+  network dependency.
+- Dashboard with library completeness, service health, download speed and
+  upcoming media.
+- Sonarr and Radarr library browsing, search, service/type/missing filters,
+  infinite scroll, details, seasons, monitoring, automatic search, release
+  search/grab, add media and remove with optional file deletion.
+- Calendar of recent and upcoming episodes and releases grouped by day.
+- qBittorrent and SABnzbd queue overview with speeds, progress, ETA, status
+  counts, pause/resume, recheck/reannounce and delete with optional files.
+- Seerr request approvals, plus read-only Bazarr, Prowlarr, Jellyfin and Beszel
+  integration views.
+- Inbox with unread state, filters, mark read/all, category preferences and
+  deep links.
+- Local notifications from background inbox refreshes, unread app-icon badge
+  and Web Push preferences for the Home Screen PWA.
+- Face ID/Touch ID app lock, Keychain-backed session, read-only offline cache
+  with a stale-data banner and authenticated image caching.
+- Owner service management, connection tests, webhook URL copy/share/test,
+  household members, per-service grants, password reset and account settings.
+- AltStore/SideStore unsigned IPA release workflow, changelog-gated tags and an
+  automatically updated AltStore source.

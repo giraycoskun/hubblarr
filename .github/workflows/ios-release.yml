@@ -1,0 +1,270 @@
+name: iOS release
+
+on:
+  push:
+    tags:
+      - "ios-v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+env:
+  SCHEME: Hubblarr
+  APP_NAME: Hubblarr
+  BUNDLE_ID: dev.giraycoskun.hubblarr
+  MIN_IOS: "17.0"
+
+jobs:
+  validate:
+    name: Validate release tag
+    if: github.repository == 'giraycoskun/hubblarr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require a semantic iOS tag on main
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^ios-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Use a release tag such as ios-v1.2.3." >&2
+            exit 1
+          fi
+          git fetch origin main
+          TAG_COMMIT="$(git rev-list -n 1 "$GITHUB_REF_NAME")"
+          if ! git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
+            echo "The tag must point to a commit on main." >&2
+            exit 1
+          fi
+
+      - name: Require matching version and changelog
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#ios-v}"
+          CONFIG_VERSION="$(awk -F= '/^MARKETING_VERSION[[:space:]]*=/{gsub(/[[:space:]]/, "", $2); print $2}' ios/Version.xcconfig)"
+          if [[ "$CONFIG_VERSION" != "$VERSION" ]]; then
+            echo "ios/Version.xcconfig says $CONFIG_VERSION but the tag says $VERSION." >&2
+            echo "Bump MARKETING_VERSION, update the changelog, commit to main, then tag." >&2
+            exit 1
+          fi
+          python3 ios/scripts/extract-changelog.py "$VERSION" ios/CHANGELOG.md > /dev/null
+
+  build:
+    name: Test, archive and publish
+    needs: validate
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: release
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#ios-v}"
+          {
+            echo "version=$VERSION"
+            echo "tag=$GITHUB_REF_NAME"
+            echo "build_number=$GITHUB_RUN_NUMBER"
+            echo "changelog=$RUNNER_TEMP/changelog.md"
+          } >> "$GITHUB_OUTPUT"
+          python3 ios/scripts/extract-changelog.py "$VERSION" ios/CHANGELOG.md > "$RUNNER_TEMP/changelog.md"
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Run unit tests
+        env:
+          DERIVED: ${{ runner.temp }}/DerivedData
+        run: |
+          set -euo pipefail
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
+          if [[ -z "$DEVICE_ID" ]]; then
+            echo "No available iPhone simulator on this runner." >&2
+            exit 1
+          fi
+          xcodebuild test \
+            -project ios/Hubblarr.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=-
+
+      - name: Archive without signing
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          BUILD_NUMBER: ${{ steps.release.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project ios/Hubblarr.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/$APP_NAME.xcarchive" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package and verify the unsigned IPA
+        id: ipa
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          APP_PATH="$RUNNER_TEMP/$APP_NAME.xcarchive/Products/Applications/$APP_NAME.app"
+          test -d "$APP_PATH"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$APP_NAME.ipa" Payload
+
+          unzip -l "$APP_NAME.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
+          if grep -q '_CodeSignature' "$RUNNER_TEMP/ipa-listing.txt"; then
+            echo "The IPA contains a code signature; AltStore expects an unsigned build." >&2
+            exit 1
+          fi
+          unzip -p "$APP_NAME.ipa" "Payload/$APP_NAME.app/Info.plist" > "$RUNNER_TEMP/Info.plist"
+          IPA_BUNDLE="$(plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP/Info.plist")"
+          IPA_VERSION="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/Info.plist")"
+          [[ "$IPA_BUNDLE" == "$BUNDLE_ID" ]]
+          [[ "$IPA_VERSION" == "$VERSION" ]]
+          test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/$APP_NAME"
+
+          SIZE="$(stat -f%z "$APP_NAME.ipa")"
+          SHA="$(shasum -a 256 "$APP_NAME.ipa" | awk '{print $1}')"
+          {
+            echo "size=$SIZE"
+            echo "sha=$SHA"
+            echo "path=$RUNNER_TEMP/ipa/$APP_NAME.ipa"
+          } >> "$GITHUB_OUTPUT"
+          ls -lh "$APP_NAME.ipa"
+          echo "SHA-256: $SHA"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hubblarr-ios-${{ steps.release.outputs.version }}
+          path: ${{ steps.ipa.outputs.path }}
+          retention-days: 30
+
+      - name: Compose release notes
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SIZE: ${{ steps.ipa.outputs.size }}
+          SHA: ${{ steps.ipa.outputs.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Hubblarr for iOS v$VERSION"
+            echo
+            echo "Unsigned IPA for **AltStore**, **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
+            echo
+            echo "### What's new"
+            echo
+            cat "$RUNNER_TEMP/changelog.md"
+            echo
+            echo "### Install"
+            echo
+            echo "1. Install [AltStore](https://altstore.io/) (or [SideStore](https://sidestore.io/)) and keep AltServer available for refreshes."
+            echo "2. Download \`Hubblarr.ipa\` below, or add the AltStore source:"
+            echo "   \`https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json\`"
+            echo "3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your Apple ID."
+            echo "4. Keep Background App Refresh enabled so AltStore can renew the 7-day free-account signature."
+            echo
+            echo "Free Apple IDs can sign at most three sideloaded apps, and builds expire after seven days unless refreshed. Local notifications are used instead of APNs because a self-signed build cannot use a push entitlement."
+            echo
+            echo "### Build details"
+            echo
+            echo "- Bundle ID: \`$BUNDLE_ID\`"
+            echo "- Minimum iOS: $MIN_IOS"
+            echo "- IPA size: $SIZE bytes"
+            echo "- SHA-256: \`$SHA\`"
+          } > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+
+      - name: Create or refresh the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "Hubblarr iOS v$VERSION" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" \
+              --verify-tag \
+              --title "Hubblarr iOS v$VERSION" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/ipa/$APP_NAME.ipa" --clobber
+
+      - name: Update the AltStore source on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+          SIZE: ${{ steps.ipa.outputs.size }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          SOURCE_DIR="$RUNNER_TEMP/altstore-source"
+          rm -rf "$SOURCE_DIR"
+          git worktree add --detach "$SOURCE_DIR" origin/main
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/Hubblarr.ipa"
+          python3 "$GITHUB_WORKSPACE/ios/scripts/update-altstore.py" \
+            --version "$VERSION" \
+            --url "$URL" \
+            --size "$SIZE" \
+            --notes-file "$RUNNER_TEMP/changelog.md" \
+            --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --min-os "$MIN_IOS" \
+            --file "$SOURCE_DIR/ios/altstore.json"
+          cd "$SOURCE_DIR"
+          git diff -- ios/altstore.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ios/altstore.json
+          if git diff --cached --quiet; then
+            echo "AltStore source already up to date."
+          else
+            git commit -m "chore(ios): publish AltStore source for $TAG [skip ci]"
+            for attempt in 1 2 3; do
+              if git push origin HEAD:main; then
+                break
+              fi
+              if [[ "$attempt" == "3" ]]; then
+                echo "Could not push the AltStore source update to main." >&2
+                exit 1
+              fi
+              git pull --rebase origin main
+            done
+          fi
+          gh release upload "$TAG" "$SOURCE_DIR/ios/altstore.json" --clobber

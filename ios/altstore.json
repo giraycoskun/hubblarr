@@ -1,0 +1,44 @@
+{
+  "name": "Giray Coskun's Source",
+  "identifier": "dev.giraycoskun.hubblarr.source",
+  "subtitle": "Self-hosted media stack control",
+  "description": "Hubblarr is a native iOS client for your own self-hosted media gateway. It manages Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel without a vendor account.",
+  "iconURL": "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/icon-512.png",
+  "headerURL": "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/public/images/hubble-nebula.jpg",
+  "website": "https://github.com/giraycoskun/hubblarr",
+  "tintColor": "#3DD6C0",
+  "featuredApps": [
+    "dev.giraycoskun.hubblarr"
+  ],
+  "apps": [
+    {
+      "name": "Hubblarr",
+      "bundleIdentifier": "dev.giraycoskun.hubblarr",
+      "developerName": "Giray Coskun",
+      "subtitle": "Your self-hosted media stack",
+      "localizedDescription": "A native SwiftUI client for a self-hosted Hubblarr gateway. Browse Sonarr and Radarr, manage downloads, approve Seerr requests, read integration health and receive local alerts without exposing upstream API keys to your phone.\n\nThis is an unsigned build for AltStore and SideStore. Sign in with your own Apple ID; no paid Apple Developer account is required.\n\nFeatures:\n• Dashboard with library health, service health, live download speed and upcoming releases\n• Search, filter, add, monitor, search and remove media\n• Release search and grab\n• qBittorrent and SABnzbd queues with pause, resume, recheck, reannounce and delete\n• Calendar of recent and upcoming episodes and releases\n• Inbox with unread state, mark read, local alerts and background refresh\n• Seerr request approval, Bazarr, Prowlarr, Jellyfin and Beszel views\n• Face ID app lock, Keychain session and offline read-only cache\n• Household members and per-service grants for the owner\n\nHubblarr stores service credentials only on your gateway. The app keeps its own session in the iOS Keychain.",
+      "iconURL": "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/icon-512.png",
+      "tintColor": "#3DD6C0",
+      "category": "utilities",
+      "screenshots": [
+        "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/dashboard.png",
+        "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/library.png",
+        "https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore/screenshots/downloads.png"
+      ],
+      "versions": [
+        {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.1.0/Hubblarr.ipa",
+          "size": 1203511,
+          "version": "0.1.0",
+          "date": "2026-12-06T12:33:00Z",
+          "localizedDescription": "Initial native iOS release: dashboard, library, calendar, downloads, inbox, integrations, household settings, Face ID lock and offline cache.",
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ]
+}
