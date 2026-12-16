@@ -7,6 +7,8 @@ struct AuthView: View {
         case register
     }
 
+    private static let demoServerURL = "https://hubblarr.vps.giraycoskun.dev"
+
     @Environment(AppState.self) private var app
 
     @State private var mode: Mode = .signIn
@@ -39,7 +41,7 @@ struct AuthView: View {
             if let saved = app.serverURL?.absoluteString {
                 server = saved
             } else {
-                server = ProcessInfo.processInfo.environment["HUBBLARR_DEFAULT_SERVER"] ?? ""
+                server = ProcessInfo.processInfo.environment["HUBBLARR_DEFAULT_SERVER"] ?? Self.demoServerURL
                 editingServer = true
             }
             if let launchError = app.launchError {
@@ -100,13 +102,29 @@ struct AuthView: View {
                     symbol: "lock.shield.fill",
                     title: "Server URL",
                     text: $server,
-                    placeholder: "https://hubblarr.example.com",
+                    placeholder: Self.demoServerURL,
                     keyboard: .URL,
                     contentType: .URL
                 )
                 Text("HTTPS is strongly recommended. HTTP is accepted only for a trusted LAN or local development.")
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textFaint)
+                HStack(spacing: 8) {
+                    Text("Default demo: \(Self.demoServerURL)")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(AppTheme.textFaint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    if server.trimmingCharacters(in: .whitespacesAndNewlines) != Self.demoServerURL {
+                        Button("Use demo") {
+                            server = Self.demoServerURL
+                            error = nil
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(AppTheme.accent)
+                    }
+                }
             } else {
                 HStack(spacing: 11) {
                     Image(systemName: "checkmark.shield.fill")

@@ -38,7 +38,7 @@ const LANDING_INTEGRATIONS: { type: ServiceType; description: string }[] = [
 const GITHUB_URL = 'https://github.com/giraycoskun/hubblarr';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/giraycoskun/';
 const EMAIL_URL = 'mailto:giraycoskun.dev@gmail.com';
-const SERVER_URL = 'https://server.giraycoskun.dev';
+const DEMO_URL = 'https://hubblarr.vps.giraycoskun.dev';
 
 export function LandingPage({
   onSignIn,
@@ -109,7 +109,15 @@ export function LandingPage({
         <main className="landing-hero">
           <div className="landing-eyebrow-row">
             <p className="eyebrow">Watch over your media stack</p>
-            <span className="landing-demo-tag">Demo</span>
+            <a
+              className="landing-demo-tag"
+              href={DEMO_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="Open the hosted Hubblarr demo"
+            >
+              Demo
+            </a>
           </div>
           <h1>A clear view of your media universe.</h1>
           <p className="landing-lede">
@@ -125,6 +133,10 @@ export function LandingPage({
             <Button variant="secondary" onClick={onSignIn}>
               Sign in
             </Button>
+            <a className="btn btn-secondary btn-md" href={DEMO_URL} target="_blank" rel="noreferrer">
+              <ArrowUpRight size={18} aria-hidden="true" />
+              <span>Try demo</span>
+            </a>
           </div>
 
           {APP_PRERELEASE ? (
@@ -215,9 +227,9 @@ export function LandingPage({
                 <Mail size={14} aria-hidden="true" />
                 Email
               </a>
-              <a href={SERVER_URL} target="_blank" rel="noreferrer">
+              <a href={DEMO_URL} target="_blank" rel="noreferrer">
                 <Server size={14} aria-hidden="true" />
-                server.giraycoskun.dev
+                hubblarr.vps.giraycoskun.dev
               </a>
             </nav>
           </div>
