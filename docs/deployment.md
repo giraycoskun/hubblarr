@@ -124,8 +124,10 @@ https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json
 ```
 
 The release job needs write access to `main` for `GITHUB_TOKEN` so it can
-commit that one metadata file. See [Native iOS](native-ios.md) for the install
-and self-signing details.
+commit that one metadata file. To rebuild an existing tag without moving it,
+run the `iOS release` workflow manually from `main` with the `ios-vX.Y.Z` tag
+as input. See [Native iOS](native-ios.md) for the install and self-signing
+details.
 
 ## Rollback and data
 

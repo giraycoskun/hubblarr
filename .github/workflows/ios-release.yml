@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - "ios-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing ios-vX.Y.Z tag to build and publish"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -24,21 +30,24 @@ jobs:
     if: github.repository == 'giraycoskun/hubblarr'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Require a semantic iOS tag on main
         run: |
           set -euo pipefail
-          if [[ ! "$GITHUB_REF_NAME" =~ ^ios-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+          if [[ ! "$RELEASE_TAG" =~ ^ios-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Use a release tag such as ios-v1.2.3." >&2
             exit 1
           fi
           git fetch origin main
-          TAG_COMMIT="$(git rev-list -n 1 "$GITHUB_REF_NAME")"
+          TAG_COMMIT="$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")"
           if ! git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
             echo "The tag must point to a commit on main." >&2
             exit 1
@@ -47,7 +56,7 @@ jobs:
       - name: Require matching version and changelog
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#ios-v}"
+          VERSION="${RELEASE_TAG#ios-v}"
           CONFIG_VERSION="$(awk -F= '/^MARKETING_VERSION[[:space:]]*=/{gsub(/[[:space:]]/, "", $2); print $2}' ios/Version.xcconfig)"
           if [[ "$CONFIG_VERSION" != "$VERSION" ]]; then
             echo "ios/Version.xcconfig says $CONFIG_VERSION but the tag says $VERSION." >&2
@@ -61,20 +70,23 @@ jobs:
     needs: validate
     runs-on: macos-latest
     timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Resolve release metadata
         id: release
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#ios-v}"
+          VERSION="${RELEASE_TAG#ios-v}"
           {
             echo "version=$VERSION"
-            echo "tag=$GITHUB_REF_NAME"
+            echo "tag=$RELEASE_TAG"
             echo "build_number=$GITHUB_RUN_NUMBER"
             echo "changelog=$RUNNER_TEMP/changelog.md"
           } >> "$GITHUB_OUTPUT"
@@ -134,6 +146,8 @@ jobs:
 
       - name: Package and verify the unsigned IPA
         id: ipa
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ipa/Payload"

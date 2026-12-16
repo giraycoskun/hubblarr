@@ -147,7 +147,9 @@ the absence of `_CodeSignature`, creates the GitHub release and updates
 
 AltStore source updates need a token with write access to `main`. If branch
 protection blocks `GITHUB_TOKEN`, allow the Actions bot to push that one file
-or move the source update to a small dedicated workflow.
+or move the source update to a small dedicated workflow. To rebuild an existing
+tag without moving it, run the `iOS release` workflow manually from `main` with
+the `ios-vX.Y.Z` tag as input.
 
 ## Limitations
 
