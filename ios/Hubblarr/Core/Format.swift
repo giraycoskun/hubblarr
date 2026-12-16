@@ -137,4 +137,12 @@ enum Format {
     static func epoch(_ value: String?) -> Date {
         parseDate(value) ?? .distantPast
     }
+
+    static func isUnreleased(_ value: String?, hasFile: Bool, now: Date = Date()) -> Bool {
+        guard !hasFile, let parsed = parseDate(value) else { return false }
+        if let value, value.count == 10 {
+            return parsed >= Calendar.current.startOfDay(for: now)
+        }
+        return parsed > now
+    }
 }

@@ -86,4 +86,24 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(Format.percent(0.626), "63%")
         XCTAssertEqual(Format.percent(1), "100%")
     }
+
+    func testUnreleasedCalendarClassification() throws {
+        var components = DateComponents()
+        components.calendar = Calendar.current
+        components.year = 2026
+        components.month = 12
+        components.day = 16
+        components.hour = 12
+        let now = try XCTUnwrap(components.date)
+
+        XCTAssertTrue(Format.isUnreleased("2026-12-16", hasFile: false, now: now))
+        XCTAssertTrue(Format.isUnreleased("2026-12-23", hasFile: false, now: now))
+        XCTAssertFalse(Format.isUnreleased("2026-12-15", hasFile: false, now: now))
+        XCTAssertFalse(Format.isUnreleased("2026-12-23", hasFile: true, now: now))
+
+        let future = ISO8601DateFormatter().string(from: now.addingTimeInterval(3_600))
+        let past = ISO8601DateFormatter().string(from: now.addingTimeInterval(-3_600))
+        XCTAssertTrue(Format.isUnreleased(future, hasFile: false, now: now))
+        XCTAssertFalse(Format.isUnreleased(past, hasFile: false, now: now))
+    }
 }

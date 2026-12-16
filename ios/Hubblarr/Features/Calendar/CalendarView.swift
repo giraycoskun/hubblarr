@@ -200,7 +200,7 @@ private struct CalendarRow: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 4) {
-                Badge(text: entry.hasFile ? "On disk" : "Missing", tone: entry.hasFile ? .muted : .warning)
+                Badge(text: badgeText, tone: badgeTone)
                 let time = Format.time(entry.date)
                 if !time.isEmpty {
                     Text(time)
@@ -218,5 +218,19 @@ private struct CalendarRow: View {
     private var subtitle: String {
         let episode = Format.seasonEpisode(entry.seasonNumber, entry.episodeNumber)
         return [episode ?? entry.subtitle, entry.serviceName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var isUnreleased: Bool {
+        Format.isUnreleased(entry.date, hasFile: entry.hasFile)
+    }
+
+    private var badgeText: String {
+        if entry.hasFile { return "On disk" }
+        return isUnreleased ? "Unreleased" : "Missing"
+    }
+
+    private var badgeTone: BadgeTone {
+        if entry.hasFile { return .muted }
+        return isUnreleased ? .accent : .warning
     }
 }
