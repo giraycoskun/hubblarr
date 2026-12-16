@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import type { CalendarEntry } from '../../shared/types';
-import { dayKey, formatDate } from '../../shared/format';
+import { dayKey, formatDate, isUnreleased } from '../../shared/format';
 import { api } from '../api';
 import { dayLabel, calendarDateLabel, errorText, seasonEpisode } from '../lib';
 import {
@@ -93,6 +93,7 @@ export function CalendarPage() {
               <div className="list-card">
                 {entries.map((entry) => {
                   const subtitle = seasonEpisode(entry.seasonNumber, entry.episodeNumber) ?? entry.subtitle;
+                  const unreleased = isUnreleased(entry.date, entry.hasFile);
                   return (
                     <Link
                       key={entry.key}
@@ -107,8 +108,12 @@ export function CalendarPage() {
                           {entry.serviceName}
                         </p>
                       </div>
-                      <span className={`badge ${entry.hasFile ? 'badge-muted' : 'badge-warn'}`}>
-                        {entry.hasFile ? 'On disk' : 'Missing'}
+                      <span
+                        className={`badge ${
+                          entry.hasFile ? 'badge-muted' : unreleased ? 'badge-accent' : 'badge-warn'
+                        }`}
+                      >
+                        {entry.hasFile ? 'On disk' : unreleased ? 'Unreleased' : 'Missing'}
                       </span>
                       <span className="calendar-date">{calendarDateLabel(entry.date, entry.dateKind)}</span>
                     </Link>

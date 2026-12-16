@@ -42,3 +42,14 @@ export function dayKey(value: string): string {
   if (Number.isNaN(date.getTime())) return value;
   return date.toISOString().slice(0, 10);
 }
+
+export function isUnreleased(date: string, hasFile: boolean, now = new Date()): boolean {
+  if (hasFile) return false;
+  const parsed = new Date(date.length === 10 ? `${date}T12:00:00` : date);
+  if (Number.isNaN(parsed.getTime())) return false;
+  if (date.length === 10) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return parsed.getTime() >= today.getTime();
+  }
+  return parsed.getTime() > now.getTime();
+}
