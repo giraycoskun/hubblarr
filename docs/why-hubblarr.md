@@ -17,7 +17,7 @@ Hubblarr is therefore a different trust and deployment model, not a clone of eit
 | Dimension | Hubblarr | Helmarr | Dasharr |
 | --- | --- | --- | --- |
 | Delivery | PWA from Safari plus a self-signed native iOS app, both against a self-hosted gateway | Native iOS, iPadOS and macOS app | Native iOS and Android app |
-| Install source | Your HTTPS URL → Add to Home Screen; IPA via AltStore/SideStore | Apple App Store | App Store / Google Play |
+| Install source | [PWA setup](pwa.md) from your HTTPS URL → Add to Home Screen; [IPA via AltStore/SideStore](native-ios.md) | Apple App Store | App Store / Google Play |
 | Connection path | Phone → your gateway → Sonarr/Radarr/etc. | Native app → services (per public description) | Native app → services over the local network |
 | Upstream credentials | Encrypted in the gateway's SQLite database with AES-256-GCM | Managed by the native app on the Apple device; see vendor privacy policy | On-device secure storage (Keychain/Keystore) |
 | Vendor account | None; local owner/member accounts | No vendor account described on the public site | Public FAQ says no account is needed |

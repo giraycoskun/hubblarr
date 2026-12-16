@@ -8,7 +8,9 @@
 
 ## Try the demo
 
-The demo starts mock upstreams for every supported integration and resets its data on each run.
+A hosted demo is available at **[hubblarr.vps.giraycoskun.dev](https://hubblarr.vps.giraycoskun.dev)**.
+
+The local demo starts mock upstreams for every supported integration and resets its data on each run.
 
 ```bash
 npm install
@@ -72,9 +74,11 @@ The Docker image builds the Material docs and serves them from the same gateway 
 
 For the GitHub Actions and Komodo development/production pipeline, see [Deployment](deployment.md).
 
-## Install on your phone
+## Install the PWA on your phone
 
-1. Open the HTTPS URL.
+The web client is an installable Progressive Web App served by your gateway. No app store account is needed.
+
+1. Open the HTTPS gateway URL.
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
 4. In **Settings → Notifications**, enable notifications and send a push test.
@@ -82,6 +86,8 @@ For the GitHub Actions and Komodo development/production pipeline, see [Deployme
 6. Use the bell in the app bar for the inbox, unread state and deep links.
 
 Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings.
+
+See [PWA setup](pwa.md) for platform-specific install steps, updates, troubleshooting and the comparison with the native client. To use the native iOS app through AltStore instead, see [Native iOS](native-ios.md).
 
 ## Development
 

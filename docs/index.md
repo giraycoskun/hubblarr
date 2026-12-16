@@ -6,9 +6,40 @@ Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-h
 
 **Pre-release:** this is version `0.2.0`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
 
+## Demo
+
+!!! example "Try the hosted demo"
+
+    Open **[hubblarr.vps.giraycoskun.dev](https://hubblarr.vps.giraycoskun.dev)** to try the installable Hubblarr PWA in your browser.
+
+    To run the mock stack locally instead, use `npm run demo` and open `http://localhost:8787` with `demo` / `hubblarr-demo`.
+
 ![Hubblarr dashboard](screenshots/dashboard.png)
 
 ![Native iOS client](screenshots/ios-dashboard.png)
+
+## Choose a client
+
+Hubblarr gives you two clients for the same self-hosted gateway. Install the
+PWA directly from your gateway URL, or install the native SwiftUI app through
+AltStore/SideStore using your own Apple ID.
+
+```mermaid
+flowchart TB
+    URL["Open Hubblarr gateway HTTPS URL<br/>in Safari or Chrome"]
+    URL --> PWA["Installable PWA<br/>Add to Home Screen · Install app"]
+    SRC["AltStore source JSON or unsigned IPA"] --> ALT["AltStore / SideStore"]
+    ALT --> SIGN["Self-sign with your own Apple ID"]
+    SIGN --> IOS["Native SwiftUI app<br/>Face ID · Keychain · offline reads"]
+    PWA -->|"HTTPS session cookie + Web Push"| GW["Hubblarr gateway<br/>encrypted upstream credentials · webhooks"]
+    IOS -->|"HTTPS session cookie"| GW
+    GW --> SVC["Sonarr · Radarr · qBittorrent · SABnzbd · Seerr · ..."]
+```
+
+| Client | Install | Best for | Guide |
+| --- | --- | --- | --- |
+| **Installable PWA** | Open the HTTPS gateway URL → **Add to Home Screen** or **Install app** | Fastest setup, Android/desktop and iPhone/iPad, automatic updates through the service worker | [PWA setup](pwa.md) |
+| **Native iOS via AltStore** | Add the [AltStore source](https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json) → install the unsigned IPA → self-sign with a free Apple ID | Face ID lock, Keychain session, native navigation, offline read cache and local alerts; requires AltStore/SideStore and a seven-day refresh | [Native iOS](native-ios.md) |
 
 ## Why it exists
 

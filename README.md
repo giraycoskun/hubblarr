@@ -55,6 +55,8 @@ Native apps remain the better choice if you want zero server setup or deep Apple
 
 ## Quick start with the demo stack
 
+Try the hosted demo at [hubblarr.vps.giraycoskun.dev](https://hubblarr.vps.giraycoskun.dev), or run the mock stack locally.
+
 Requirements: Node.js 24+ (Node 26 recommended; the gateway uses the built-in `node:sqlite`). The demo needs no external services.
 
 ```bash
