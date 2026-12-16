@@ -6,6 +6,14 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-16
+
+### Changed
+
+- Calendar movie rows show which release date the gateway uses (digital,
+  physical or cinemas) next to the date, and rows with date-only values now
+  display the date instead of nothing.
+
 ## [0.2.2] - 2026-12-16
 
 ### Added

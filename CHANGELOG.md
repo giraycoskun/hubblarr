@@ -9,6 +9,15 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+### Changed
+
+- Calendar movie entries show which Radarr release date they use — digital,
+  physical or cinema — next to the date; digital releases remain the preferred
+  date, with physical and cinema dates as fallbacks when Radarr has no digital
+  date for a title yet.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
