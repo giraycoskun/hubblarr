@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SERVICE_META } from './types';
 
 export const serviceTypeSchema = z.enum([
   'sonarr',
@@ -9,7 +10,8 @@ export const serviceTypeSchema = z.enum([
   'bazarr',
   'prowlarr',
   'jellyfin',
-  'beszel'
+  'beszel',
+  'uptime-kuma'
 ]);
 
 const serviceFields = {
@@ -26,10 +28,11 @@ const serviceFields = {
 export const createServiceSchema = z
   .object(serviceFields)
   .superRefine((value, ctx) => {
-    if (value.type === 'qbittorrent') {
+    const credential = SERVICE_META[value.type].credential;
+    if (credential === 'login') {
       if (!value.username) ctx.addIssue({ code: 'custom', path: ['username'], message: 'Username is required' });
       if (!value.password) ctx.addIssue({ code: 'custom', path: ['password'], message: 'Password is required' });
-    } else if (!value.apiKey) {
+    } else if (credential === 'apiKey' && !value.apiKey) {
       ctx.addIssue({ code: 'custom', path: ['apiKey'], message: 'API key is required' });
     }
   });

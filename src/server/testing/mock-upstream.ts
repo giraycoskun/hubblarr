@@ -382,6 +382,94 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     };
   });
 
+  // ---- Uptime Kuma ----
+  app.get('/uptime-kuma/api/status-page/default', async () => {
+    return {
+      config: {
+        slug: 'default',
+        title: 'Homelab status',
+        description: 'Mock Uptime Kuma status page',
+        published: true
+      },
+      incidents: [
+        {
+          id: 1,
+          title: 'Backup worker offline',
+          content: '<p>Nightly backups have <strong>not reported</strong> since 02:00 UTC.</p>',
+          style: 'danger',
+          pin: true,
+          active: true,
+          createdDate: '2026-12-05T02:00:00.000Z',
+          lastUpdatedDate: '2026-12-05T02:30:00.000Z'
+        },
+        {
+          id: 2,
+          title: 'Resolver migration note',
+          content: 'Informational notice only.',
+          style: 'info',
+          pin: false,
+          active: true,
+          createdDate: '2026-12-04T12:00:00.000Z'
+        }
+      ],
+      publicGroupList: [
+        {
+          id: 1,
+          name: 'Core',
+          weight: 1,
+          monitorList: [
+            { id: 1, name: 'Website', type: 'http', url: 'https://example.com' },
+            { id: 2, name: 'API', type: 'http', url: 'https://api.example.com' },
+            { id: 3, name: 'DNS resolver', type: 'dns', hostname: '1.1.1.1' }
+          ]
+        },
+        {
+          id: 2,
+          name: 'Jobs',
+          weight: 2,
+          monitorList: [
+            { id: 4, name: 'Nightly backup', type: 'push' },
+            { id: 5, name: 'Database', type: 'port' }
+          ]
+        }
+      ],
+      maintenanceList: [
+        {
+          id: 1,
+          title: 'Database upgrade',
+          description: 'Port maintenance window for the primary database.',
+          active: false,
+          status: 'scheduled'
+        }
+      ]
+    };
+  });
+
+  app.get('/uptime-kuma/api/status-page/heartbeat/default', async () => {
+    return {
+      heartbeatList: {
+        '1': [
+          { status: 1, time: '2026-12-05T01:55:00.000Z', ping: 135 },
+          { status: 1, time: '2026-12-05T02:00:00.000Z', ping: 142 }
+        ],
+        '2': [{ status: 1, time: '2026-12-05T02:00:00.000Z', ping: 86 }],
+        '3': [{ status: 2, time: '2026-12-05T02:00:00.000Z', ping: null }],
+        '4': [
+          { status: 1, time: '2026-12-05T01:00:00.000Z', ping: 0 },
+          { status: 0, time: '2026-12-05T02:00:00.000Z', ping: null }
+        ],
+        '5': [{ status: 3, time: '2026-12-05T02:00:00.000Z', ping: null }]
+      },
+      uptimeList: {
+        '1_24': 0.9995,
+        '2_24': 0.998,
+        '3_24': 0.99,
+        '4_24': 0.8025,
+        '5_24': 1
+      }
+    };
+  });
+
   // ---- Jellyfin ----
   app.get('/jellyfin/System/Info', async (request, reply) => {
     if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });

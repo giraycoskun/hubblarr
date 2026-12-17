@@ -134,7 +134,7 @@ export async function healthFor(
     return {
       status: 'ok',
       appName: ping.appName,
-      version: ping.version,
+      ...(ping.version ? { version: ping.version } : {}),
       latencyMs: Date.now() - started,
       checkedAt: new Date().toISOString()
     };

@@ -7,7 +7,8 @@ export type ServiceType =
   | 'bazarr'
   | 'prowlarr'
   | 'jellyfin'
-  | 'beszel';
+  | 'beszel'
+  | 'uptime-kuma';
 export type MediaKind = 'series' | 'movie';
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
 export const QUEUE_STATUSES: QueueStatus[] = [
@@ -378,9 +379,10 @@ export const SERVICE_META: Record<
     label: string;
     shortLabel: string;
     group: 'library' | 'downloads' | 'integrations';
-    credential: 'apiKey' | 'login';
+    credential: 'apiKey' | 'login' | 'none';
     hint: string;
     apiKeyPlaceholder?: string;
+    urlPlaceholder?: string;
   }
 > = {
   sonarr: {
@@ -446,6 +448,14 @@ export const SERVICE_META: Record<
     credential: 'apiKey',
     hint: 'Server monitoring',
     apiKeyPlaceholder: 'Settings → API keys → Create API key'
+  },
+  'uptime-kuma': {
+    label: 'Uptime Kuma',
+    shortLabel: 'Uptime',
+    group: 'integrations',
+    credential: 'none',
+    hint: 'Uptime monitoring',
+    urlPlaceholder: 'http://192.168.1.10:3001/status/default'
   }
 };
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, FlaskConical, Save, Trash2, Webhook } from 'lucide-react';
+import { ArrowLeft, Check, Copy, FlaskConical, Save, ShieldCheck, Trash2, Webhook } from 'lucide-react';
 import type { ServiceInput, ServiceTestResult, ServiceType } from '../../shared/types';
 import { SERVICE_META } from '../../shared/types';
 import { api } from '../api';
@@ -17,7 +17,7 @@ import {
   Switch
 } from '../components/ui';
 
-const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin', 'beszel'];
+const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin', 'beszel', 'uptime-kuma'];
 
 export function ServiceForm() {
   const { id } = useParams();
@@ -252,9 +252,13 @@ export function ServiceForm() {
             inputMode="url"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="http://192.168.1.10:8989"
+            placeholder={meta.urlPlaceholder ?? 'http://192.168.1.10:8989'}
           />
-          <small>Include the base path if your reverse proxy uses one.</small>
+          <small>
+            {meta.credential === 'none'
+              ? 'Use the published status page URL, or the hub root URL for the default status page.'
+              : 'Include the base path if your reverse proxy uses one.'}
+          </small>
         </label>
 
         {meta.credential === 'apiKey' ? (
@@ -270,7 +274,7 @@ export function ServiceForm() {
               placeholder={editing ? 'Leave blank to keep the current key' : meta.apiKeyPlaceholder ?? 'Settings → General → API Key'}
             />
           </label>
-        ) : (
+        ) : meta.credential === 'login' ? (
           <div className="field-row">
             <label className="field">
               <span>Username</span>
@@ -293,6 +297,14 @@ export function ServiceForm() {
                 placeholder={editing ? 'Leave blank to keep' : 'Your password'}
               />
             </label>
+          </div>
+        ) : (
+          <div className="credential-note">
+            <ShieldCheck size={17} aria-hidden="true" />
+            <span>
+              No credentials required. Hubblarr reads the public status page; append{' '}
+              <code>/status/&lt;slug&gt;</code> when the status page is not the default one.
+            </span>
           </div>
         )}
 
@@ -321,7 +333,7 @@ export function ServiceForm() {
             <strong>{testResult.ok ? 'Connection works' : 'Connection failed'}</strong>
             <span>
               {testResult.ok
-                ? `${testResult.appName ?? meta.label} ${testResult.version ?? ''} · ${testResult.latencyMs} ms`
+                ? `${testResult.appName ?? meta.label}${testResult.version ? ` ${testResult.version}` : ''} · ${testResult.latencyMs} ms`
                 : testResult.message}
             </span>
           </div>

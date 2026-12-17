@@ -40,7 +40,7 @@ The tradeoff is centralisation: the gateway becomes a high-value component. Prot
 
 ### The phone does not need direct access to every service
 
-The browser only needs to reach Hubblarr. The gateway can reach Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin and Beszel on the LAN. This avoids exposing each admin API to the phone's network and avoids browser CORS/mixed-content problems when a service is HTTP-only.
+The browser only needs to reach Hubblarr. The gateway can reach Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma on the LAN. This avoids exposing each admin API to the phone's network and avoids browser CORS/mixed-content problems when a service is HTTP-only.
 
 ### Server-side work continues while the app is closed
 

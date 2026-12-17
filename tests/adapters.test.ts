@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Db } from '../src/server/db';
 import { Store } from '../src/server/store';
 import { createServiceAdapter } from '../src/server/services/factory';
+import { parseUptimeKumaBaseUrl } from '../src/server/adapters/uptime-kuma';
 import { startMockUpstream, type MockUpstream } from '../src/server/testing/mock-upstream';
 import type { ServiceInput } from '../src/shared/types';
 
@@ -303,6 +304,97 @@ describe('Beszel adapter', () => {
     });
     expect(containers.items.find((item) => item.title === 'sonarr')?.meta).toContain('Update available');
     expect(containers.items.find((item) => item.title === 'paused-test')?.tone).toBe('warn');
+  });
+});
+
+describe('Uptime Kuma adapter', () => {
+  it('parses hub and status page URLs into an API base and slug', () => {
+    expect(parseUptimeKumaBaseUrl('http://192.168.1.10:3001')).toEqual({
+      apiBase: 'http://192.168.1.10:3001',
+      slug: 'default'
+    });
+    expect(parseUptimeKumaBaseUrl('http://192.168.1.10:3001/status/Default')).toEqual({
+      apiBase: 'http://192.168.1.10:3001',
+      slug: 'default'
+    });
+    expect(parseUptimeKumaBaseUrl('https://example.com/uptime/status/ops')).toEqual({
+      apiBase: 'https://example.com/uptime',
+      slug: 'ops'
+    });
+    expect(parseUptimeKumaBaseUrl('https://example.com/uptime/status')).toEqual({
+      apiBase: 'https://example.com/uptime',
+      slug: 'default'
+    });
+  });
+
+  it('reports monitor status, uptime, response times, incidents and maintenance', async () => {
+    const { adapter } = setup('uptime-kuma');
+    expect(await adapter.ping()).toEqual({ appName: 'Uptime Kuma' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Monitors up', value: '2/5' },
+      { label: 'Down', value: '1' },
+      { label: 'Avg response', value: '114 ms' },
+      { label: 'Avg uptime', value: '95.8%' }
+    ]);
+
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+
+    const attention = integration.sections.find((section) => section.title === 'Attention')!;
+    expect(attention.items.map((item) => item.title)).toEqual([
+      'Nightly backup is down',
+      'Backup worker offline',
+      'DNS resolver is pending',
+      'Database is under maintenance'
+    ]);
+
+    const monitors = integration.sections.find((section) => section.title === 'Monitors')!;
+    expect(monitors.items).toHaveLength(5);
+    expect(monitors.items.find((item) => item.title === 'Website')).toMatchObject({
+      subtitle: 'Core · HTTP',
+      meta: 'Up · 142 ms · 24h 99.95%',
+      tone: 'ok'
+    });
+    expect(monitors.items.find((item) => item.title === 'API')).toMatchObject({
+      meta: 'Up · 86 ms · 24h 99.8%',
+      tone: 'ok'
+    });
+    expect(monitors.items.find((item) => item.title === 'DNS resolver')).toMatchObject({
+      meta: 'Pending · 24h 99%',
+      tone: 'warn'
+    });
+    expect(monitors.items.find((item) => item.title === 'Nightly backup')).toMatchObject({
+      subtitle: 'Jobs · PUSH',
+      meta: 'Down · 24h 80.25%',
+      tone: 'error'
+    });
+    expect(monitors.items.find((item) => item.title === 'Database')).toMatchObject({
+      subtitle: 'Jobs · PORT',
+      meta: 'Maintenance · 24h 100%',
+      tone: 'info'
+    });
+
+    const incidents = integration.sections.find((section) => section.title === 'Incidents')!;
+    expect(incidents.items).toHaveLength(1);
+    expect(incidents.items[0]).toMatchObject({
+      title: 'Backup worker offline',
+      subtitle: 'Nightly backups have not reported since 02:00 UTC.',
+      meta: 'DANGER',
+      tone: 'error'
+    });
+
+    const maintenance = integration.sections.find((section) => section.title === 'Maintenance')!;
+    expect(maintenance.items[0]).toMatchObject({
+      title: 'Database upgrade',
+      subtitle: 'Port maintenance window for the primary database.',
+      meta: 'SCHEDULED',
+      tone: 'info'
+    });
+  });
+
+  it('explains a missing status page slug', async () => {
+    const { adapter } = setup('uptime-kuma', { baseUrl: `${mock.url}/uptime-kuma/status/missing` });
+    await expect(adapter.ping()).rejects.toThrow(/status page not found/i);
   });
 });
 

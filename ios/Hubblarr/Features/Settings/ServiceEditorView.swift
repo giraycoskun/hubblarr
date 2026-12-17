@@ -138,8 +138,16 @@ struct ServiceEditorView: View {
                 }
             }
             FormField(title: "Display name", text: $name, placeholder: "Living room Sonarr")
-            FormField(title: "Server URL", text: $baseUrl, placeholder: "http://192.168.1.10:8989", keyboard: .URL, capitalization: .never)
-            Text("Include the base path if your reverse proxy uses one.")
+            FormField(
+                title: "Server URL",
+                text: $baseUrl,
+                placeholder: type == .uptimeKuma ? "http://192.168.1.10:3001/status/default" : "http://192.168.1.10:8989",
+                keyboard: .URL,
+                capitalization: .never
+            )
+            Text(type.meta.credential == .none
+                ? "Use the published status page URL, or the hub root URL for the default status page."
+                : "Include the base path if your reverse proxy uses one.")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textFaint)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,7 +160,7 @@ struct ServiceEditorView: View {
                     secure: true,
                     capitalization: .never
                 )
-            } else {
+            } else if type.meta.credential == .login {
                 FormField(title: "Username", text: $username, placeholder: "admin", capitalization: .never)
                 FormField(
                     title: "Password",
@@ -160,6 +168,11 @@ struct ServiceEditorView: View {
                     placeholder: editing ? "Leave blank to keep the current password" : "Your password",
                     secure: true
                 )
+            } else {
+                Text("No credentials required. Hubblarr reads the public status page; append /status/<slug> when it is not the default one.")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Toggle(isOn: $enabled) {
@@ -298,6 +311,9 @@ struct ServiceEditorView: View {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
               !baseUrl.trimmingCharacters(in: .whitespaces).isEmpty
         else { return false }
+        if type.meta.credential == .none {
+            return true
+        }
         if type.meta.credential == .apiKey {
             return editing || !apiKey.trimmingCharacters(in: .whitespaces).isEmpty
         }

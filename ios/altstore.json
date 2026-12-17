@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.4/Hubblarr.ipa",
+          "size": 1218570,
+          "version": "0.2.4",
+          "date": "2026-12-16T18:19:13Z",
+          "localizedDescription": "Calendar movie rows now show the release kind (Digital, Physical or\nCinemas) next to the date instead of a midnight UTC clock time, and rows\nwithout files stay Unreleased until the gateway's Radarr release date has\npassed, showing Missing only afterward.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.3/Hubblarr.ipa",
           "size": 1206343,
           "version": "0.2.3",

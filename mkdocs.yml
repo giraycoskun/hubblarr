@@ -38,6 +38,7 @@ theme:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Self-hosting: self-hosting.md
   - PWA setup: pwa.md
   - Deployment: deployment.md
   - Native iOS: native-ios.md

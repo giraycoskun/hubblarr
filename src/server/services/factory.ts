@@ -6,6 +6,7 @@ import { ProwlarrAdapter } from '../adapters/prowlarr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
 import { SeerrAdapter } from '../adapters/seerr';
 import { SabnzbdAdapter } from '../adapters/sabnzbd';
+import { UptimeKumaAdapter } from '../adapters/uptime-kuma';
 import type { ServiceAdapter } from '../adapters/types';
 import type { ServiceRecord, ServiceSecrets, Store } from '../store';
 
@@ -32,6 +33,8 @@ export function createServiceAdapter(
       return new JellyfinAdapter(service, secrets);
     case 'beszel':
       return new BeszelAdapter(service, secrets);
+    case 'uptime-kuma':
+      return new UptimeKumaAdapter(service, secrets);
     default:
       throw new Error(`Unsupported service type: ${service.type}`);
   }

@@ -200,6 +200,11 @@ describe('integration showcases', () => {
       baseUrl: `${mock.url}/beszel`,
       apiKey: 'test-api-key'
     });
+    const uptimeKuma = await createService(test.app, cookie, {
+      name: 'Uptime Kuma',
+      type: 'uptime-kuma',
+      baseUrl: `${mock.url}/uptime-kuma`
+    });
 
     const seerrView = await authed(test.app, cookie, {
       method: 'GET',
@@ -301,6 +306,33 @@ describe('integration showcases', () => {
     expect(
       beszelView.json().sections.find((section: { title: string }) => section.title === 'Busiest containers').items[0]
     ).toMatchObject({ title: 'jellyfin', tone: 'ok' });
+
+    const uptimeKumaView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${uptimeKuma.id}/integration`
+    });
+    expect(uptimeKumaView.statusCode).toBe(200);
+    expect(uptimeKumaView.json().health).toMatchObject({ status: 'ok', appName: 'Uptime Kuma' });
+    expect(uptimeKumaView.json().health.version).toBeUndefined();
+    expect(uptimeKumaView.json().metrics).toEqual([
+      { label: 'Monitors up', value: '2/5' },
+      { label: 'Down', value: '1' },
+      { label: 'Avg response', value: '114 ms' },
+      { label: 'Avg uptime', value: '95.8%' }
+    ]);
+    expect(
+      uptimeKumaView.json().sections.find((section: { title: string }) => section.title === 'Attention').items
+    ).toHaveLength(4);
+    expect(
+      uptimeKumaView.json().sections.find((section: { title: string }) => section.title === 'Monitors').items
+    ).toHaveLength(5);
+
+    const uptimeKumaTest = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${uptimeKuma.id}/test`
+    });
+    expect(uptimeKumaTest.statusCode).toBe(200);
+    expect(uptimeKumaTest.json()).toMatchObject({ ok: true, appName: 'Uptime Kuma' });
 
     const unsupported = await authed(test.app, cookie, {
       method: 'GET',
