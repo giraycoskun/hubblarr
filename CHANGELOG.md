@@ -9,6 +9,14 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-18
+
+### Security
+
+- Pin the Docker build and runtime stages to Node.js 26.15.1 to fix
+  CVE-2026-143945, a memory corruption vulnerability in Node.js 26.0.0 through
+  26.15.0.
+
 ## [0.2.2] - 2026-12-16
 
 ### Fixed
