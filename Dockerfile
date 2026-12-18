@@ -1,4 +1,4 @@
-FROM node:26-alpine AS build
+FROM node:26.15.1-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -13,7 +13,7 @@ COPY docs ./docs
 RUN pip install --no-cache-dir -r requirements-docs.txt \
     && mkdocs build --strict --site-dir /docs-site
 
-FROM node:26-alpine AS runtime
+FROM node:26.15.1-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     HUBBLARR_DATA_DIR=/data \
