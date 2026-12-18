@@ -6,6 +6,14 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- The Library screen now has a Watched filter backed by connected Jellyfin
+  servers, alongside the Missing filter.
+- Adding a Sonarr series now offers episode monitoring choices including all
+  episodes, future episodes, first season only, latest season, missing or
+  existing episodes, pilot and none.
+
 ## [0.2.4] - 2026-12-16
 
 ### Fixed

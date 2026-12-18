@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Search, Sparkles } from 'lucide-react';
 import type { AddOptions, LookupResult, ServiceSummary } from '../../shared/types';
+import { SERIES_MONITOR_OPTIONS, type SeriesMonitor } from '../../shared/monitor';
 import { formatBytes } from '../../shared/format';
 import { api } from '../api';
 import { useDebounced } from '../hooks';
@@ -29,15 +30,19 @@ export function AddMediaSheet({ open, onClose, services, defaultServiceId }: Add
   const [qualityProfileId, setQualityProfileId] = useState<number | null>(null);
   const [rootFolderPath, setRootFolderPath] = useState('');
   const [monitored, setMonitored] = useState(true);
+  const [monitor, setMonitor] = useState<SeriesMonitor>('all');
   const [searchOnAdd, setSearchOnAdd] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const debounced = useDebounced(term, 300);
+  const selectedService = services.find((service) => service.id === serviceId);
+  const isSonarr = selectedService?.type === 'sonarr';
 
   useEffect(() => {
     if (!open) return;
     setStep('search');
     setTerm('');
     setCandidate(null);
+    setMonitor('all');
     setError(null);
     setServiceId(defaultServiceId ?? services[0]?.id ?? '');
   }, [open, defaultServiceId, services.length]);
@@ -67,8 +72,9 @@ export function AddMediaSheet({ open, onClose, services, defaultServiceId }: Add
         lookupId: candidate!.lookupId,
         qualityProfileId: qualityProfileId ?? input.options.qualityProfiles[0]!.id,
         rootFolderPath: rootFolderPath || input.options.rootFolders[0]!.path,
-        monitored,
-        search: searchOnAdd
+        monitored: isSonarr ? monitor !== 'none' : monitored,
+        search: searchOnAdd,
+        ...(isSonarr ? { monitor } : {})
       }),
     onSuccess: (outcome) => {
       toast.show(outcome.message, 'success');
@@ -79,7 +85,6 @@ export function AddMediaSheet({ open, onClose, services, defaultServiceId }: Add
     onError: (reason) => setError(errorText(reason))
   });
 
-  const selectedService = services.find((service) => service.id === serviceId);
   const canAdd = Boolean(candidate && !candidate.alreadyAdded && qualityProfileId && rootFolderPath);
 
   return (
@@ -159,6 +164,7 @@ export function AddMediaSheet({ open, onClose, services, defaultServiceId }: Add
                   setCandidate(result);
                   setQualityProfileId(null);
                   setRootFolderPath('');
+                  setMonitor('all');
                   setError(null);
                   setStep('configure');
                 }}
@@ -231,14 +237,33 @@ export function AddMediaSheet({ open, onClose, services, defaultServiceId }: Add
                 </select>
               </label>
 
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={monitored}
-                  onChange={(event) => setMonitored(event.target.checked)}
-                />
-                <span>Monitor this title</span>
-              </label>
+              {isSonarr ? (
+                <label className="field">
+                  <span>Monitor episodes</span>
+                  <select
+                    value={monitor}
+                    onChange={(event) => setMonitor(event.target.value as SeriesMonitor)}
+                  >
+                    {SERIES_MONITOR_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <small>
+                    {SERIES_MONITOR_OPTIONS.find((option) => option.value === monitor)?.description}
+                  </small>
+                </label>
+              ) : (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={monitored}
+                    onChange={(event) => setMonitored(event.target.checked)}
+                  />
+                  <span>Monitor this title</span>
+                </label>
+              )}
               <label className="check-row">
                 <input
                   type="checkbox"

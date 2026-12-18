@@ -52,6 +52,8 @@ interface RawSeries {
   added?: string;
   runtime?: number;
   tvdbId?: number;
+  tmdbId?: number;
+  imdbId?: string;
   titleSlug?: string;
   [key: string]: unknown;
 }
@@ -70,6 +72,7 @@ interface RawMovie {
   added?: string;
   runtime?: number;
   tmdbId?: number;
+  imdbId?: string;
   sizeOnDisk?: number;
   digitalRelease?: string;
   physicalRelease?: string;
@@ -327,6 +330,9 @@ export class ArrAdapter implements ServiceAdapter {
       addedAt: raw.added,
       genres: raw.genres,
       runtime: numberOrUndefined(raw.runtime),
+      tvdbId: numberOrUndefined(raw.tvdbId),
+      tmdbId: numberOrUndefined(raw.tmdbId),
+      imdbId: typeof raw.imdbId === 'string' && raw.imdbId ? raw.imdbId : undefined,
       stats: {
         total: episodeCount,
         have: episodeFileCount,
@@ -356,6 +362,8 @@ export class ArrAdapter implements ServiceAdapter {
       addedAt: raw.added,
       genres: raw.genres,
       runtime: numberOrUndefined(raw.runtime),
+      tmdbId: numberOrUndefined(raw.tmdbId),
+      imdbId: typeof raw.imdbId === 'string' && raw.imdbId ? raw.imdbId : undefined,
       stats: {
         total: 1,
         have: raw.hasFile ? 1 : 0,
@@ -505,18 +513,30 @@ export class ArrAdapter implements ServiceAdapter {
     if (this.type === 'sonarr') {
       const seasons = Array.isArray(clean.seasons) ? (clean.seasons as RawSeason[]) : [];
       const wantedSeasons = input.seasonNumbers;
+      const monitor = input.monitor ?? (wantedSeasons?.length ? 'none' : input.monitored ? 'all' : 'none');
+      const monitored = input.monitor ? monitor !== 'none' : input.monitored;
+      const positiveSeasons = seasons.map((season) => season.seasonNumber).filter((seasonNumber) => seasonNumber > 0);
+      const firstSeason = positiveSeasons.length ? Math.min(...positiveSeasons) : seasons[0]?.seasonNumber ?? 1;
+      const lastSeason = seasons.length ? Math.max(...seasons.map((season) => season.seasonNumber)) : 1;
+      const seasonMonitored = (seasonNumber: number): boolean => {
+        if (input.monitor === 'firstSeason') return seasonNumber === firstSeason;
+        if (input.monitor === 'lastSeason') return seasonNumber === lastSeason;
+        if (wantedSeasons?.length) return wantedSeasons.includes(seasonNumber);
+        if (monitor === 'none') return false;
+        return monitored;
+      };
       const body = {
         ...clean,
         qualityProfileId: input.qualityProfileId,
         rootFolderPath: input.rootFolderPath,
-        monitored: input.monitored,
+        monitored,
         seasonFolder: true,
         seasons: seasons.map((season) => ({
           ...season,
-          monitored: wantedSeasons?.length ? wantedSeasons.includes(season.seasonNumber) : input.monitored
+          monitored: seasonMonitored(season.seasonNumber)
         })),
         addOptions: {
-          monitor: wantedSeasons?.length ? 'none' : input.monitored ? 'all' : 'none',
+          monitor,
           searchForMissingEpisodes: input.search
         }
       };

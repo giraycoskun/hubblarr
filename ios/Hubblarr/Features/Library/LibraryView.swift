@@ -31,6 +31,7 @@ struct LibraryView: View {
     @State private var debouncedSearch = ""
     @State private var filter: MediaFilter = .all
     @State private var missingOnly = false
+    @State private var watchedOnly = false
     @State private var serviceId: String?
     @State private var services: [ServiceSummary] = []
     @State private var addPresented = false
@@ -62,13 +63,26 @@ struct LibraryView: View {
                         }
                     }
                     Spacer()
+                }
+
+                HStack(spacing: 8) {
                     FilterChip(
-                        title: missingOnly ? "Missing" : "Missing",
+                        title: "Missing",
                         selected: missingOnly,
                         symbol: missingOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
                     ) {
                         missingOnly.toggle()
+                        if missingOnly { watchedOnly = false }
                     }
+                    FilterChip(
+                        title: "Watched",
+                        selected: watchedOnly,
+                        symbol: watchedOnly ? "eye.fill" : "eye"
+                    ) {
+                        watchedOnly.toggle()
+                        if watchedOnly { missingOnly = false }
+                    }
+                    Spacer()
                 }
 
                 if arrServices.count > 1 {
@@ -98,8 +112,10 @@ struct LibraryView: View {
                     skeletonGrid
                 } else if items.isEmpty {
                     EmptyStateView(
-                        symbol: search.isEmpty ? "books.vertical" : "magnifyingglass",
-                        title: search.isEmpty ? (missingOnly ? "Nothing missing" : "Your library is empty") : "No matches",
+                        symbol: search.isEmpty ? (missingOnly ? "checkmark.seal" : watchedOnly ? "eye" : "books.vertical") : "magnifyingglass",
+                        title: search.isEmpty
+                            ? (missingOnly ? "Nothing missing" : watchedOnly ? "No watched titles" : "Your library is empty")
+                            : "No matches",
                         message: emptyMessage,
                         actionTitle: arrServices.isEmpty ? "Connect a service" : "Add media",
                         action: {
@@ -157,7 +173,7 @@ struct LibraryView: View {
             guard !Task.isCancelled else { return }
             debouncedSearch = search
         }
-        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(serviceId ?? "")|\(app.libraryRevision)") {
+        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(watchedOnly)|\(serviceId ?? "")|\(app.libraryRevision)") {
             await reload()
         }
         .onChange(of: app.libraryServiceFilter) { _, value in
@@ -189,13 +205,22 @@ struct LibraryView: View {
     }
 
     private var subtitle: String {
-        if total > 0 { return "\(total.formatted()) titles across your services" }
+        if total > 0 {
+            if missingOnly { return "\(total.formatted()) missing title\(total == 1 ? "" : "s") across your services" }
+            if watchedOnly { return "\(total.formatted()) watched title\(total == 1 ? "" : "s") across your services" }
+            return "\(total.formatted()) titles across your services"
+        }
         return "Browse everything your gateway manages"
     }
 
     private var emptyMessage: String {
         if !search.isEmpty { return "Try a different title or clear the filters." }
         if missingOnly { return "Everything tracked has a file, or nothing is monitored right now." }
+        if watchedOnly {
+            return services.contains(where: { $0.type == .jellyfin })
+                ? "Titles marked played in Jellyfin will appear here."
+                : "Connect Jellyfin in Settings to filter by watched titles."
+        }
         if arrServices.isEmpty { return "Connect Sonarr or Radarr first, then add media from here." }
         return "Add a title or adjust the filters."
     }
@@ -234,6 +259,7 @@ struct LibraryView: View {
                     type: filter.rawValue,
                     serviceId: serviceId,
                     missing: missingOnly,
+                    watched: watchedOnly,
                     page: requestPage,
                     pageSize: 30
                 )
@@ -263,6 +289,7 @@ struct LibraryView: View {
                     type: filter.rawValue,
                     serviceId: serviceId,
                     missing: missingOnly,
+                    watched: watchedOnly,
                     page: page + 1,
                     pageSize: 30
                 )

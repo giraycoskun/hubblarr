@@ -15,6 +15,7 @@ struct LibraryQuery: Sendable {
     var type: String = "all"
     var serviceId: String?
     var missing: Bool = false
+    var watched: Bool = false
     var page: Int = 1
     var pageSize: Int = 30
 
@@ -27,6 +28,7 @@ struct LibraryQuery: Sendable {
         if let q, !q.isEmpty { items.append(.init(name: "q", value: q)) }
         if let serviceId { items.append(.init(name: "serviceId", value: serviceId)) }
         if missing { items.append(.init(name: "missing", value: "true")) }
+        if watched { items.append(.init(name: "watched", value: "true")) }
         return items
     }
 }
