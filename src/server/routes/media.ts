@@ -12,6 +12,8 @@ import type { AppContext } from '../context';
 import { HttpError, UpstreamError } from '../errors';
 import { accessibleService, adapterFor, parse, requireAuth } from '../http';
 import { invalidateServiceCache } from '../cache';
+import { createWatchedMatcher } from '../watched';
+import type { WatchedItem } from '../adapters/types';
 import type { ServiceRecord } from '../store';
 import type { ServiceError } from '../../shared/types';
 
@@ -19,6 +21,7 @@ const libraryQuery = z.object({
   q: z.string().trim().max(200).optional(),
   type: z.enum(['all', 'series', 'movie']).default('all'),
   missing: z.enum(['true', 'false']).optional(),
+  watched: z.enum(['true', 'false']).optional(),
   serviceId: z.string().optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(30)
@@ -40,6 +43,37 @@ function ensureArr(service: ServiceRecord): ServiceRecord {
     throw new HttpError(400, 'not_library_service', `${service.name} is not a library service`);
   }
   return service;
+}
+
+async function loadWatched(
+  context: AppContext,
+  user: PublicUser,
+  errors: ServiceError[]
+): Promise<WatchedItem[]> {
+  const services = context.store
+    .listServicesForUser(user)
+    .filter((service) => service.enabled && service.type === 'jellyfin');
+  const settled = await Promise.allSettled(
+    services.map(async (service) => {
+      const adapter = adapterFor(context, service);
+      if (!adapter.watched) throw new Error('Watched status is not supported');
+      return adapter.watched();
+    })
+  );
+  const items: WatchedItem[] = [];
+  settled.forEach((result, index) => {
+    const service = services[index]!;
+    if (result.status === 'fulfilled') {
+      items.push(...result.value);
+    } else {
+      errors.push({
+        serviceId: service.id,
+        serviceName: service.name,
+        message: result.reason instanceof Error ? result.reason.message : 'Could not load watched titles'
+      });
+    }
+  });
+  return items;
 }
 
 function parseDate(value: string | undefined, fallback: Date): Date {
@@ -96,6 +130,11 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
     if (query.type !== 'all') items = items.filter((item) => item.kind === query.type);
     if (query.missing === 'true') {
       items = items.filter((item) => (item.trackedStats?.missing ?? 0) > 0);
+    }
+    if (query.watched === 'true') {
+      const watched = await loadWatched(context, request.user!, errors);
+      const isWatched = createWatchedMatcher(watched);
+      items = items.filter(isWatched);
     }
     items.sort((a, b) => a.title.localeCompare(b.title) || a.serviceName.localeCompare(b.serviceName));
     const total = items.length;

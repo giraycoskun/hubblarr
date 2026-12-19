@@ -52,6 +52,33 @@ final class APIModelsTests: XCTestCase {
         XCTAssertFalse(page.errors.map(\.serviceName).joined().contains("Sonarr"))
     }
 
+    func testLibraryQueryCarriesStatusFilters() {
+        let query = LibraryQuery(type: "series", missing: true, watched: true, page: 2, pageSize: 30)
+        let items = Dictionary(uniqueKeysWithValues: query.queryItems.compactMap { item -> (String, String)? in
+            guard let value = item.value else { return nil }
+            return (item.name, value)
+        })
+        XCTAssertEqual(items["type"], "series")
+        XCTAssertEqual(items["missing"], "true")
+        XCTAssertEqual(items["watched"], "true")
+        XCTAssertEqual(items["page"], "2")
+    }
+
+    func testAddMediaBodyEncodesSeriesMonitor() throws {
+        let body = AddMediaBody(
+            lookupId: "lookup-1",
+            qualityProfileId: 1,
+            rootFolderPath: "/tv",
+            monitored: true,
+            search: true,
+            seasonNumbers: nil,
+            monitor: .firstSeason
+        )
+        let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any]
+        XCTAssertEqual(payload?["monitor"] as? String, "firstSeason")
+        XCTAssertEqual(payload?["monitored"] as? Bool, true)
+    }
+
     func testLibraryDetailKeepsSeasonsAndBackdropFields() throws {
         let detail = try Fixture.decode(LibraryItemDetail.self, "library-detail")
         XCTAssertEqual(detail.kind, .series)

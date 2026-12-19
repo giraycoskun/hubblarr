@@ -115,6 +115,52 @@ enum MediaKind: String, Codable, Sendable {
     case movie
 }
 
+enum SeriesMonitor: String, Codable, CaseIterable, Hashable, Sendable {
+    case all
+    case future
+    case missing
+    case existing
+    case recent
+    case pilot
+    case firstSeason
+    case lastSeason
+    case monitorSpecials
+    case unmonitorSpecials
+    case none
+
+    var label: String {
+        switch self {
+        case .all: "All Episodes"
+        case .future: "Future Episodes"
+        case .missing: "Missing Episodes"
+        case .existing: "Existing Episodes"
+        case .recent: "Recent Episodes"
+        case .pilot: "Pilot Episode"
+        case .firstSeason: "First Season Only"
+        case .lastSeason: "Last Season Only"
+        case .monitorSpecials: "Monitor Specials"
+        case .unmonitorSpecials: "Unmonitor Specials"
+        case .none: "None"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .all: "Monitor every available episode and all future episodes."
+        case .future: "Monitor episodes that have not aired yet across all seasons."
+        case .missing: "Monitor episodes without files or that have not aired yet."
+        case .existing: "Monitor episodes that already have files."
+        case .recent: "Monitor episodes aired in the last 90 days and future episodes."
+        case .pilot: "Only monitor the first episode of the first season."
+        case .firstSeason: "Monitor all episodes of the first season only."
+        case .lastSeason: "Monitor all episodes of the latest season."
+        case .monitorSpecials: "Monitor special episodes without changing other episodes."
+        case .unmonitorSpecials: "Unmonitor special episodes without changing other episodes."
+        case .none: "Do not monitor any episodes."
+        }
+    }
+}
+
 enum QueueStatus: String, Codable, CaseIterable, Sendable {
     case downloading
     case paused
@@ -458,6 +504,7 @@ struct AddMediaBody: Encodable, Sendable {
     let monitored: Bool
     let search: Bool
     let seasonNumbers: [Int]?
+    let monitor: SeriesMonitor?
 }
 
 struct Release: Codable, Identifiable, Sendable {

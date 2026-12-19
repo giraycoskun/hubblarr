@@ -27,6 +27,14 @@ export interface MockSabSlot {
   priority: string;
 }
 
+export interface MockJellyfinItem {
+  Name: string;
+  Type: string;
+  ProductionYear?: number;
+  ProviderIds?: Record<string, string>;
+  UserData?: { Played?: boolean };
+}
+
 export interface MockState {
   series: Record<string, unknown>[];
   movies: Record<string, unknown>[];
@@ -38,6 +46,7 @@ export interface MockState {
   seerrStatuses: Record<number, number>;
   addedSeries: Record<string, unknown>[];
   addedMovies: Record<string, unknown>[];
+  jellyfinPlayed: MockJellyfinItem[];
 }
 
 export interface MockUpstream {
@@ -220,7 +229,23 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     grabs: [],
     seerrStatuses: { 101: 1, 102: 2, 103: 3 },
     addedSeries: [],
-    addedMovies: []
+    addedMovies: [],
+    jellyfinPlayed: [
+      {
+        Name: 'Dune: Part Two',
+        Type: 'Movie',
+        ProductionYear: 2024,
+        ProviderIds: { Tmdb: '693134' },
+        UserData: { Played: true }
+      },
+      {
+        Name: 'Severance',
+        Type: 'Series',
+        ProductionYear: 2022,
+        ProviderIds: { Tvdb: '371980' },
+        UserData: { Played: true }
+      }
+    ]
   };
 
   function checkArrAuth(headers: Record<string, unknown>): boolean {
@@ -503,6 +528,36 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         PlayState: { IsPaused: true }
       }
     ];
+  });
+
+  app.get('/jellyfin/Users', async (request, reply) => {
+    if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [{ Id: 'demo-user', Name: 'demo' }];
+  });
+
+  app.get('/jellyfin/Items', async (request, reply) => {
+    if (!hasJellyfinToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const query = request.query as {
+      startIndex?: string;
+      limit?: string;
+      includeItemTypes?: string;
+      isPlayed?: string;
+    };
+    const types = (query.includeItemTypes ?? '')
+      .split(',')
+      .map((type) => type.trim().toLowerCase())
+      .filter(Boolean);
+    let items = state.jellyfinPlayed.filter(
+      (item) => types.length === 0 || types.includes(item.Type.toLowerCase())
+    );
+    if (query.isPlayed === 'true') items = items.filter((item) => item.UserData?.Played !== false);
+    const start = Math.max(0, Number(query.startIndex ?? 0) || 0);
+    const limit = Math.max(1, Number(query.limit ?? 200) || 200);
+    return {
+      Items: items.slice(start, start + limit),
+      TotalRecordCount: items.length,
+      StartIndex: start
+    };
   });
 
   // ---- Seerr ----

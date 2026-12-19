@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SERVICE_META } from './types';
+import { SERIES_MONITORS } from './monitor';
 
 export const serviceTypeSchema = z.enum([
   'sonarr',
@@ -112,7 +113,8 @@ export const addMediaSchema = z.object({
   rootFolderPath: z.string().min(1).max(1000),
   monitored: z.boolean().default(true),
   search: z.boolean().default(true),
-  seasonNumbers: z.array(z.number().int().min(0).max(100)).optional()
+  seasonNumbers: z.array(z.number().int().min(0).max(100)).optional(),
+  monitor: z.enum(SERIES_MONITORS).optional()
 });
 
 export const downloadActionSchema = z.object({

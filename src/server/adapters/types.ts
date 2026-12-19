@@ -7,11 +7,22 @@ import type {
   IntegrationSnapshot,
   LibraryItemDetail,
   LookupResult,
+  MediaKind,
   OverviewStat,
   QueueItem,
   Release,
   ServiceType
 } from '../../shared/types';
+import type { SeriesMonitor } from '../../shared/monitor';
+
+export interface WatchedItem {
+  kind: MediaKind;
+  title: string;
+  year?: number;
+  tvdbId?: number;
+  tmdbId?: number;
+  imdbId?: string;
+}
 
 export interface AdapterPing {
   appName: string;
@@ -25,6 +36,7 @@ export interface AddMediaInput {
   monitored: boolean;
   search: boolean;
   seasonNumbers?: number[];
+  monitor?: SeriesMonitor;
 }
 
 export interface DownloadActionPayload {
@@ -41,6 +53,7 @@ export interface ServiceAdapter {
   integration?(): Promise<IntegrationSnapshot>;
   requestAction?(id: number, action: 'approve' | 'decline'): Promise<ActionOutcome>;
   library?(): Promise<LibraryItem[]>;
+  watched?(): Promise<WatchedItem[]>;
   item?(id: number): Promise<LibraryItemDetail>;
   calendar?(from: string, to: string): Promise<CalendarEntry[]>;
   lookup?(term: string): Promise<LookupResult[]>;
