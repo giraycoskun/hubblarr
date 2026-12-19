@@ -22,6 +22,7 @@ struct AddMediaView: View {
     @State private var qualityProfileId: Int?
     @State private var rootFolderPath = ""
     @State private var monitored = true
+    @State private var monitor: SeriesMonitor = .all
     @State private var searchOnAdd = true
     @State private var loading = false
     @State private var adding = false
@@ -205,17 +206,43 @@ struct AddMediaView: View {
                 .card(padding: 16)
 
                 VStack(spacing: 14) {
-                    Toggle(isOn: $monitored) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Monitor this title")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(AppTheme.text)
-                            Text("Future releases are tracked automatically.")
+                    if isSonarr {
+                        VStack(alignment: .leading, spacing: 7) {
+                            menuRow(
+                                title: "Monitor episodes",
+                                value: monitor.label
+                            ) {
+                                ForEach(SeriesMonitor.allCases, id: \.self) { option in
+                                    Button {
+                                        monitor = option
+                                    } label: {
+                                        if monitor == option {
+                                            Label(option.label, systemImage: "checkmark")
+                                        } else {
+                                            Text(option.label)
+                                        }
+                                    }
+                                }
+                            }
+                            .accessibilityIdentifier("add-monitor")
+                            Text(monitor.detail)
                                 .font(.caption2)
                                 .foregroundStyle(AppTheme.textFaint)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                    } else {
+                        Toggle(isOn: $monitored) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Monitor this title")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(AppTheme.text)
+                                Text("Future releases are tracked automatically.")
+                                    .font(.caption2)
+                                    .foregroundStyle(AppTheme.textFaint)
+                            }
+                        }
+                        .tint(AppTheme.accent)
                     }
-                    .tint(AppTheme.accent)
                     GlassDivider()
                     Toggle(isOn: $searchOnAdd) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -283,10 +310,15 @@ struct AddMediaView: View {
         candidate != nil && qualityProfileId != nil && !rootFolderPath.isEmpty && options != nil
     }
 
+    private var isSonarr: Bool {
+        services.contains(where: { $0.id == serviceId && $0.type == .sonarr })
+    }
+
     private func choose(_ result: LookupResult) {
         candidate = result
         qualityProfileId = nil
         rootFolderPath = ""
+        monitor = .all
         options = nil
         error = nil
         step = .configure
@@ -332,9 +364,10 @@ struct AddMediaView: View {
                     lookupId: candidate.lookupId,
                     qualityProfileId: qualityProfileId,
                     rootFolderPath: rootFolderPath,
-                    monitored: monitored,
+                    monitored: isSonarr ? monitor != .none : monitored,
                     search: searchOnAdd,
-                    seasonNumbers: nil
+                    seasonNumbers: nil,
+                    monitor: isSonarr ? monitor : nil
                 )
             )
             app.showToast(outcome.message, tone: .success)

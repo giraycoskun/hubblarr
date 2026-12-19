@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MockUpstream } from '../src/server/testing/mock-upstream';
 import { startMockUpstream } from '../src/server/testing/mock-upstream';
+import { cache } from '../src/server/cache';
 import {
   authed,
   createService,
@@ -477,6 +478,36 @@ describe('dashboard, library and calendar', () => {
     });
   });
 
+  it('filters the library by titles watched in Jellyfin', async () => {
+    await createService(test.app, cookie, {
+      name: 'Jellyfin',
+      type: 'jellyfin',
+      baseUrl: `${mock.url}/jellyfin`,
+      apiKey: 'test-api-key'
+    });
+
+    const watched = await authed(test.app, cookie, { method: 'GET', url: '/api/library?watched=true' });
+    expect(watched.statusCode).toBe(200);
+    expect(watched.json().total).toBe(2);
+    expect(watched.json().items.map((item: { title: string }) => item.title)).toEqual([
+      'Dune: Part Two',
+      'Severance'
+    ]);
+    expect(watched.json().errors).toEqual([]);
+
+    const watchedMovies = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?watched=true&type=movie'
+    });
+    expect(watchedMovies.json().total).toBe(1);
+    expect(watchedMovies.json().items[0].title).toBe('Dune: Part Two');
+
+    mock.state.jellyfinPlayed[0]!.ProviderIds = {};
+    cache.clear();
+    const byTitle = await authed(test.app, cookie, { method: 'GET', url: '/api/library?watched=true' });
+    expect(byTitle.json().total).toBe(2);
+  });
+
   it('returns item details and a sorted combined calendar', async () => {
     const detail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}/library/1` });
     expect(detail.statusCode).toBe(200);
@@ -590,9 +621,37 @@ describe('library actions', () => {
     });
     expect(add.statusCode).toBe(200);
     expect(add.json().message).toContain('Added series');
+    expect(mock.state.addedSeries.at(-1)!.addOptions).toMatchObject({ monitor: 'none' });
 
     const after = await authed(test.app, cookie, { method: 'GET', url: `/api/library?serviceId=${sonarr.id}` });
     expect(after.json().total).toBe(3);
+
+    const monitoredAdd = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/add`,
+      payload: {
+        lookupId: candidate.lookupId,
+        qualityProfileId: 1,
+        rootFolderPath: '/mnt/media/tv',
+        monitor: 'future',
+        search: false
+      }
+    });
+    expect(monitoredAdd.statusCode).toBe(200);
+    expect(mock.state.addedSeries.at(-1)!.addOptions).toMatchObject({ monitor: 'future' });
+    expect(mock.state.addedSeries.at(-1)!.monitored).toBe(true);
+
+    const invalidMonitor = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${sonarr.id}/add`,
+      payload: {
+        lookupId: candidate.lookupId,
+        qualityProfileId: 1,
+        rootFolderPath: '/mnt/media/tv',
+        monitor: 'everything'
+      }
+    });
+    expect(invalidMonitor.statusCode).toBe(400);
   });
 
   it('rejects library actions on a download client', async () => {

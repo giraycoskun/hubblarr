@@ -25,6 +25,7 @@ import type {
   ServiceTestResult,
   UserWithGrants
 } from '../shared/types';
+import type { SeriesMonitor } from '../shared/monitor';
 
 export class ApiError extends Error {
   constructor(
@@ -101,6 +102,7 @@ export interface LibraryQuery {
   type?: 'all' | 'series' | 'movie';
   serviceId?: string;
   missing?: boolean;
+  watched?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -170,6 +172,7 @@ export const api = {
         type: params.type,
         serviceId: params.serviceId,
         missing: params.missing ? 'true' : undefined,
+        watched: params.watched ? 'true' : undefined,
         page: params.page,
         pageSize: params.pageSize
       })}`
@@ -202,6 +205,7 @@ export const api = {
       monitored: boolean;
       search: boolean;
       seasonNumbers?: number[];
+      monitor?: SeriesMonitor;
     }
   ) => request<ActionOutcome>(`/api/services/${serviceId}/add`, { method: 'POST', body }),
   releases: (serviceId: string, scope: { seriesId?: number; movieId?: number }) =>

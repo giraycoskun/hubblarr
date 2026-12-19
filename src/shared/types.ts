@@ -178,6 +178,9 @@ export interface LibraryItem {
   addedAt?: string;
   genres?: string[];
   runtime?: number;
+  tvdbId?: number;
+  tmdbId?: number;
+  imdbId?: string;
   stats: LibraryStats;
   trackedStats?: LibraryStats;
 }

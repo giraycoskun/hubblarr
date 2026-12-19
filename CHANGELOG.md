@@ -9,6 +9,14 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Library pages in the PWA and native iOS app now include a Watched filter
+  backed by connected Jellyfin servers, alongside Missing.
+- Adding a Sonarr series now offers episode monitoring options such as all
+  episodes, future episodes, first season only, latest season, missing/existing
+  episodes, pilot and none.
+
 ## [0.2.3] - 2026-12-18
 
 ### Security

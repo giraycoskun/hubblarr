@@ -43,6 +43,7 @@ describe('Sonarr adapter', () => {
     expect(library).toHaveLength(2);
     const severance = library.find((item) => item.title === 'Severance')!;
     expect(severance.stats).toEqual({ total: 19, have: 16, missing: 3, sizeBytes: 72_000_000_000 });
+    expect(severance.tvdbId).toBe(371980);
     expect(severance.poster).toContain('image.tmdb.org');
     expect(severance.monitored).toBe(true);
     expect(severance.kind).toBe('series');
@@ -86,9 +87,32 @@ describe('Sonarr adapter', () => {
     expect(mock.state.addedSeries.at(-1)).toMatchObject({
       title: 'Severance: The Studio',
       qualityProfileId: 1,
-      rootFolderPath: '/mnt/media/tv'
+      rootFolderPath: '/mnt/media/tv',
+      monitored: true
     });
-    expect((mock.state.addedSeries.at(-1)!.addOptions as { searchForMissingEpisodes: boolean }).searchForMissingEpisodes).toBe(true);
+    expect(mock.state.addedSeries.at(-1)!.addOptions).toMatchObject({
+      monitor: 'none',
+      searchForMissingEpisodes: true
+    });
+    expect(mock.state.addedSeries.at(-1)!.seasons).toMatchObject([
+      { seasonNumber: 1, monitored: true },
+      { seasonNumber: 2, monitored: false }
+    ]);
+
+    const monitorSeason = await adapter.add!({
+      lookupId: fresh.lookupId,
+      qualityProfileId: 1,
+      rootFolderPath: '/mnt/media/tv',
+      monitored: true,
+      search: false,
+      monitor: 'firstSeason'
+    });
+    expect(monitorSeason.message).toContain('Added series');
+    expect(mock.state.addedSeries.at(-1)!.addOptions).toMatchObject({ monitor: 'firstSeason' });
+    expect(mock.state.addedSeries.at(-1)!.seasons).toMatchObject([
+      { seasonNumber: 1, monitored: true },
+      { seasonNumber: 2, monitored: false }
+    ]);
 
     await adapter.setMonitored!(2, true);
     expect(mock.state.series.find((series) => series.id === 2)!.monitored).toBe(true);
@@ -126,6 +150,7 @@ describe('Radarr adapter', () => {
     const library = await adapter.library!();
     expect(library).toHaveLength(2);
     const dune = library.find((item) => item.title === 'Dune: Part Two')!;
+    expect(dune.tmdbId).toBe(693134);
     expect(dune.stats).toMatchObject({ total: 1, have: 1, missing: 0 });
     expect(dune.quality).toBe('Bluray-1080p');
 
@@ -251,6 +276,12 @@ describe('Jellyfin adapter', () => {
       { label: 'Episodes', value: '312' },
       { label: 'Active streams', value: '2' }
     ]);
+    expect(await adapter.watched!()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'movie', title: 'Dune: Part Two', tmdbId: 693134 }),
+        expect.objectContaining({ kind: 'series', title: 'Severance', tvdbId: 371980 })
+      ])
+    );
     const integration = await adapter.integration!();
     const sessions = integration.sections.find((section) => section.title === 'Active sessions')!;
     expect(sessions.items).toHaveLength(2);

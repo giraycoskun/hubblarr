@@ -3,9 +3,10 @@ import type {
   IntegrationSnapshot,
   OverviewStat
 } from '../../shared/types';
-import { requestJson } from './http';
+import { cache, serviceCacheKey } from '../cache';
+import { requestJson, withQuery } from './http';
 import type { ServiceRecord, ServiceSecrets } from '../store';
-import type { AdapterPing, ServiceAdapter } from './types';
+import type { AdapterPing, ServiceAdapter, WatchedItem } from './types';
 
 interface JellyfinSystemInfo {
   ServerName?: string;
@@ -30,8 +31,45 @@ interface JellyfinSession {
   PlayState?: { IsPaused?: boolean; PositionTicks?: number };
 }
 
+interface JellyfinUser {
+  Id?: string;
+  Name?: string;
+}
+
+interface JellyfinItem {
+  Name?: string;
+  Type?: string;
+  ProductionYear?: number;
+  ProviderIds?: Record<string, string | null | undefined> | null;
+  UserData?: { Played?: boolean } | null;
+}
+
+interface JellyfinItemsResult {
+  Items?: JellyfinItem[];
+  TotalRecordCount?: number;
+}
+
+const PLAYED_TTL_MS = 60_000;
+const PLAYED_PAGE_SIZE = 200;
+const PLAYED_MAX_PAGES = 50;
+
 function metric(label: string, value: number): OverviewStat {
   return { label, value: value.toLocaleString() };
+}
+
+function providerValue(ids: Record<string, string | null | undefined> | null | undefined, provider: string): string | undefined {
+  if (!ids) return undefined;
+  for (const [key, value] of Object.entries(ids)) {
+    if (key.toLowerCase() === provider && typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+function providerNumber(ids: Record<string, string | null | undefined> | null | undefined, provider: string): number | undefined {
+  const value = providerValue(ids, provider);
+  if (!value) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 export class JellyfinAdapter implements ServiceAdapter {
@@ -46,9 +84,13 @@ export class JellyfinAdapter implements ServiceAdapter {
     this.apiBase = service.baseUrl.replace(/\/+$/, '');
   }
 
-  private get<T>(path: string): Promise<T> {
+  private get<T>(
+    path: string,
+    params?: Record<string, string | number | boolean | undefined>
+  ): Promise<T> {
+    const url = params ? withQuery(`${this.apiBase}${path}`, params) : `${this.apiBase}${path}`;
     return requestJson<T>(this.service.name, {
-      url: `${this.apiBase}${path}`,
+      url,
       headers: {
         Accept: 'application/json',
         Authorization: `MediaBrowser Token="${this.secrets.apiKey!}"`,
@@ -82,6 +124,59 @@ export class JellyfinAdapter implements ServiceAdapter {
       metric('Episodes', data.counts.EpisodeCount ?? 0),
       metric('Active streams', this.activeSessions(data.sessions).length)
     ];
+  }
+
+  async watched(): Promise<WatchedItem[]> {
+    return cache.getOrSet(serviceCacheKey(this.service.id, 'watched'), PLAYED_TTL_MS, async () => {
+      const users = (await this.get<JellyfinUser[]>('/Users')).filter(
+        (user): user is JellyfinUser & { Id: string } => typeof user.Id === 'string' && user.Id.length > 0
+      );
+      const watched = new Map<string, WatchedItem>();
+      for (const user of users) {
+        for (let page = 0; page < PLAYED_MAX_PAGES; page++) {
+          const startIndex = page * PLAYED_PAGE_SIZE;
+          const result = await this.get<JellyfinItem[] | JellyfinItemsResult>('/Items', {
+            userId: user.Id,
+            recursive: true,
+            includeItemTypes: 'Movie,Series',
+            fields: 'ProviderIds',
+            isPlayed: true,
+            enableUserData: true,
+            startIndex,
+            limit: PLAYED_PAGE_SIZE
+          });
+          const items = Array.isArray(result) ? result : result.Items ?? [];
+          const total = Array.isArray(result) ? undefined : result.TotalRecordCount;
+          for (const item of items) {
+            if (item.UserData?.Played === false) continue;
+            const type = item.Type?.toLowerCase();
+            const kind = type === 'movie' ? 'movie' : type === 'series' ? 'series' : undefined;
+            const title = typeof item.Name === 'string' ? item.Name.trim() : '';
+            if (!kind || !title) continue;
+            const mapped: WatchedItem = {
+              kind,
+              title,
+              year: Number.isInteger(item.ProductionYear) ? item.ProductionYear : undefined,
+              tvdbId: providerNumber(item.ProviderIds, 'tvdb'),
+              tmdbId: providerNumber(item.ProviderIds, 'tmdb'),
+              imdbId: providerValue(item.ProviderIds, 'imdb')
+            };
+            const key = [
+              mapped.kind,
+              mapped.tvdbId ?? '',
+              mapped.tmdbId ?? '',
+              mapped.imdbId?.toLowerCase() ?? '',
+              mapped.title.toLowerCase(),
+              mapped.year ?? ''
+            ].join(':');
+            if (!watched.has(key)) watched.set(key, mapped);
+          }
+          if (items.length === 0) break;
+          if (total !== undefined ? startIndex + items.length >= total : items.length < PLAYED_PAGE_SIZE) break;
+        }
+      }
+      return [...watched.values()];
+    });
   }
 
   async integration(): Promise<IntegrationSnapshot> {
