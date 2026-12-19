@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.5/Hubblarr.ipa",
+          "size": 1228290,
+          "version": "0.2.5",
+          "date": "2026-12-19T07:42:29Z",
+          "localizedDescription": "The Library screen now has a Watched filter backed by connected Jellyfin\nservers, alongside the Missing filter.\nAdding a Sonarr series now offers episode monitoring choices including all\nepisodes, future episodes, first season only, latest season, missing or\nexisting episodes, pilot and none.\nRead-only Uptime Kuma integration support is now available, including\ncredential-free setup for public status pages.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.4/Hubblarr.ipa",
           "size": 1218570,
           "version": "0.2.4",
