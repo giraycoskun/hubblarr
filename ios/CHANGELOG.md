@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-19
+
 ### Added
 
 - The Library screen now has a Watched filter backed by connected Jellyfin
@@ -13,6 +15,8 @@ uses semantic versioning and publishes releases from tags named
 - Adding a Sonarr series now offers episode monitoring choices including all
   episodes, future episodes, first season only, latest season, missing or
   existing episodes, pilot and none.
+- Read-only Uptime Kuma integration support is now available, including
+  credential-free setup for public status pages.
 
 ## [0.2.4] - 2026-12-16
 
