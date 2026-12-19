@@ -6,7 +6,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 
 **Release notes:** [gateway and PWA](CHANGELOG.md) · [native iOS](ios/CHANGELOG.md).
 
-**Status:** Pre-release `0.2.3`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
+**Status:** Pre-release `0.2.4`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 

@@ -9,6 +9,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-19
+
 ### Added
 
 - Library pages in the PWA and native iOS app now include a Watched filter
