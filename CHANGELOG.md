@@ -9,6 +9,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-20
+
 ### Added
 
 - Library pages in the web app and native iOS app can now be sorted by name,

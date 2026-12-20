@@ -7,7 +7,7 @@ Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-h
 [Go to demo instance](https://hubblarr.vps.giraycoskun.dev/){ .md-button .md-button--primary target="_blank" rel="noopener" }
 [Self-hosting guide](self-hosting.md){ .md-button }
 
-**Pre-release:** this is version `0.4.0`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
+**Pre-release:** this is version `0.4.1`. Expect breaking changes and incomplete flows; keep backups and do not expose it publicly until you are comfortable with the risk.
 
 ## Demo
 
