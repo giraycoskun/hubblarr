@@ -9,6 +9,12 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Saving or enabling a service in the web app and native iOS app now tests
+  the connection immediately, showing the result inline and keeping the form
+  open when the connection fails.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

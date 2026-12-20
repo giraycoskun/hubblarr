@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FlaskConical, Save, ShieldCheck, Trash2, Webhook } from 'lucide-react';
 import type { ServiceInput, ServiceTestResult, ServiceType } from '../../shared/types';
 import { SERVICE_META } from '../../shared/types';
@@ -22,9 +22,12 @@ const TYPES: ServiceType[] = ['sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'see
 export function ServiceForm() {
   const { id } = useParams();
   const editing = Boolean(id);
+  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const passedTestResult =
+    (location.state as { testResult?: ServiceTestResult } | null)?.testResult ?? null;
 
   const service = useQuery({
     queryKey: ['service', id],
@@ -41,9 +44,13 @@ export function ServiceForm() {
   const [enabled, setEnabled] = useState(true);
   const [headersText, setHeadersText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<ServiceTestResult | null>(null);
+  const [testResult, setTestResult] = useState<ServiceTestResult | null>(passedTestResult);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setTestResult(passedTestResult);
+  }, [location.key]);
 
   useEffect(() => {
     if (!service.data) return;
@@ -90,15 +97,46 @@ export function ServiceForm() {
   const save = useMutation({
     mutationFn: async () => {
       const input = formInput();
-      if (editing) return api.updateService(id!, input);
-      return api.createService(input);
+      const saved = editing ? await api.updateService(id!, input) : await api.createService(input);
+      if (input.enabled === false) return { saved, tested: false, result: null };
+      let result: ServiceTestResult;
+      try {
+        result = await api.testService(saved.id);
+      } catch (reason) {
+        result = { ok: false, latencyMs: 0, message: errorText(reason) };
+      }
+      return { saved, tested: true, result };
     },
-    onSuccess: (result) => {
-      toast.show(editing ? 'Service updated' : `${result.name} added`, 'success');
+    onSuccess: ({ saved, tested, result }) => {
       void queryClient.invalidateQueries({ queryKey: ['services'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['service', id] });
-      navigate(editing ? '/settings' : `/settings/services/${result.id}`);
+      void queryClient.invalidateQueries({ queryKey: ['service', saved.id] });
+      void queryClient.invalidateQueries({ queryKey: ['service-test', saved.id] });
+      if (result) setTestResult(result);
+
+      if (!tested) {
+        toast.show(editing ? 'Service updated' : `${saved.name} added`, 'success');
+        navigate(
+          editing ? '/settings' : `/settings/services/${saved.id}`,
+          editing ? undefined : { replace: true }
+        );
+        return;
+      }
+      if (result?.ok) {
+        toast.show(
+          `Connected to ${result.appName ?? saved.name}${result.version ? ` ${result.version}` : ''}`,
+          'success'
+        );
+        navigate(
+          editing ? '/settings' : `/settings/services/${saved.id}`,
+          editing ? undefined : { replace: true, state: { testResult: result } }
+        );
+      } else {
+        toast.show(result?.message ?? 'Connection failed', 'error');
+        if (!editing) {
+          navigate(`/settings/services/${saved.id}`, { replace: true, state: { testResult: result } });
+        }
+      }
     },
     onError: (reason) => setError(errorText(reason))
   });
@@ -312,6 +350,7 @@ export function ServiceForm() {
           <Switch checked={enabled} onChange={setEnabled} label="Enable this service" />
           <span>Enabled</span>
         </div>
+        <p className="form-hint">Saving an enabled service tests its connection automatically.</p>
 
         <details className="advanced">
           <summary>Custom headers (optional)</summary>

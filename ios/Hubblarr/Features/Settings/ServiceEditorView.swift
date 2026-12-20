@@ -23,8 +23,10 @@ struct ServiceEditorView: View {
     @State private var deletePresented = false
     @State private var webhookTesting = false
     @State private var loaded = false
+    @State private var createdServiceId: String?
 
-    private var editing: Bool { serviceId != nil }
+    private var activeServiceId: String? { serviceId ?? createdServiceId }
+    private var editing: Bool { activeServiceId != nil }
 
     var body: some View {
         ScrollView {
@@ -186,6 +188,10 @@ struct ServiceEditorView: View {
                 }
             }
             .tint(AppTheme.accent)
+            Text("Saving an enabled service tests the connection automatically.")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textFaint)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .card(padding: 16)
     }
@@ -379,33 +385,66 @@ struct ServiceEditorView: View {
         guard canSubmit, !saving else { return }
         saving = true
         error = nil
+        testResult = nil
         defer { saving = false }
         do {
-            let input: ServiceInput
-            let existing = try parseHeaders()
-            input = ServiceInput(
-                name: name.trimmingCharacters(in: .whitespaces),
-                type: type,
-                baseUrl: baseUrl.trimmingCharacters(in: .whitespaces),
-                apiKey: apiKey.trimmingCharacters(in: .whitespaces).isEmpty ? nil : apiKey.trimmingCharacters(in: .whitespaces),
-                username: username.trimmingCharacters(in: .whitespaces).isEmpty ? nil : username.trimmingCharacters(in: .whitespaces),
-                password: password.isEmpty ? nil : password,
-                headers: existing,
-                enabled: enabled
-            )
-            if let serviceId {
-                let patch = try draftPatch()
-                let updated = try await app.client.updateService(id: serviceId, patch: patch)
+            let wasEditing = activeServiceId != nil
+            let headers = try parseHeaders()
+            let trimmedName = name.trimmingCharacters(in: .whitespaces)
+            let trimmedUrl = baseUrl.trimmingCharacters(in: .whitespaces)
+            let trimmedKey = apiKey.trimmingCharacters(in: .whitespaces)
+            let trimmedUsername = username.trimmingCharacters(in: .whitespaces)
+            let savedId: String
+            if let existingId = activeServiceId {
+                let patch = ServicePatch(
+                    name: trimmedName,
+                    type: nil,
+                    baseUrl: trimmedUrl,
+                    apiKey: trimmedKey.isEmpty ? nil : trimmedKey,
+                    username: trimmedUsername.isEmpty ? nil : trimmedUsername,
+                    password: password.isEmpty ? nil : password,
+                    headers: headers,
+                    enabled: enabled
+                )
+                let updated = try await app.client.updateService(id: existingId, patch: patch)
                 loadedService = updated
-                app.showToast("Service updated", tone: .success)
+                savedId = existingId
             } else {
+                let input = ServiceInput(
+                    name: trimmedName,
+                    type: type,
+                    baseUrl: trimmedUrl,
+                    apiKey: trimmedKey.isEmpty ? nil : trimmedKey,
+                    username: trimmedUsername.isEmpty ? nil : trimmedUsername,
+                    password: password.isEmpty ? nil : password,
+                    headers: headers,
+                    enabled: enabled
+                )
                 let created = try await app.client.createService(input)
+                createdServiceId = created.id
                 loadedService = created
-                app.showToast("\(created.name) added", tone: .success)
+                loaded = true
+                savedId = created.id
             }
             app.bumpServicesRevision()
             await app.client.clearCachedResponses()
-            dismiss()
+            let serviceName = loadedService?.name ?? trimmedName
+            if !enabled {
+                app.showToast(wasEditing ? "Service updated" : "\(serviceName) added", tone: .success)
+                dismiss()
+                return
+            }
+            let result = try await app.client.testService(id: savedId)
+            testResult = result
+            if result.ok {
+                let connected = [result.appName ?? serviceName, result.version]
+                    .compactMap { $0 }
+                    .joined(separator: " ")
+                app.showToast("Connected to \(connected)", tone: .success)
+                dismiss()
+            } else {
+                app.showToast(result.message ?? "Connection failed", tone: .error)
+            }
         } catch let error as HeaderError {
             self.error = error.message
         } catch {
@@ -414,7 +453,7 @@ struct ServiceEditorView: View {
     }
 
     private func testConnection() async {
-        guard let serviceId else { return }
+        guard let serviceId = activeServiceId else { return }
         testing = true
         error = nil
         testResult = nil
@@ -430,7 +469,7 @@ struct ServiceEditorView: View {
     }
 
     private func testWebhook() async {
-        guard let serviceId else { return }
+        guard let serviceId = activeServiceId else { return }
         webhookTesting = true
         defer { webhookTesting = false }
         do {
@@ -448,7 +487,7 @@ struct ServiceEditorView: View {
     }
 
     private func deleteService() async {
-        guard let serviceId else { return }
+        guard let serviceId = activeServiceId else { return }
         do {
             try await app.client.deleteService(id: serviceId)
             app.showToast("Service removed", tone: .success)

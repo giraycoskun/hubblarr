@@ -6,6 +6,11 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- Saving or enabling a service now tests the connection immediately, shows
+  the result inline, and keeps the editor open when the connection fails.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
