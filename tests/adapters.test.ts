@@ -44,6 +44,7 @@ describe('Sonarr adapter', () => {
     const severance = library.find((item) => item.title === 'Severance')!;
     expect(severance.stats).toEqual({ total: 19, have: 16, missing: 3, sizeBytes: 72_000_000_000 });
     expect(severance.tvdbId).toBe(371980);
+    expect(severance.releaseDate).toBe('2022-02-18');
     expect(severance.poster).toContain('image.tmdb.org');
     expect(severance.monitored).toBe(true);
     expect(severance.kind).toBe('series');
@@ -155,6 +156,7 @@ describe('Radarr adapter', () => {
     expect(dune.quality).toBe('Bluray-1080p');
 
     const expectedDigital = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    expect(dune.releaseDate).toBe(expectedDigital);
     const calendar = await adapter.calendar!(
       new Date(Date.now() - 7 * 86_400_000).toISOString(),
       new Date(Date.now() + 35 * 86_400_000).toISOString()

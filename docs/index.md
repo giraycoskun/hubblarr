@@ -61,7 +61,7 @@ This gives you one stable private endpoint for the phone and a smaller credentia
 
 | Area | What works |
 | --- | --- |
-| Library | Combined Sonarr/Radarr library, search and filters, item details, missing titles and Jellyfin watched filter, calendar |
+| Library | Combined Sonarr/Radarr library, search and filters, sorting by name/release date/date added/runtime, item details, missing titles and Jellyfin watched filter, calendar |
 | Actions | Monitor series/seasons/movies, automatic search, release search and grab, add/remove media |
 | Downloads | qBittorrent and SABnzbd queues, speeds, progress, ETA, pause/resume/delete, per-status torrent counts |
 | Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma health showcases |

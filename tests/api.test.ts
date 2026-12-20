@@ -1027,6 +1027,42 @@ describe('dashboard, library and calendar', () => {
     });
   });
 
+  it('sorts the library by name, release date, added date and runtime', async () => {
+    const titles = async (sort: string) => {
+      const response = await authed(test.app, cookie, {
+        method: 'GET',
+        url: `/api/library?sort=${sort}`
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().items.map((item: { title: string }) => item.title);
+    };
+
+    expect(await titles('title-asc')).toEqual(['Andor', 'Dune: Part Two', 'Severance', 'Sinners']);
+    expect(await titles('title-desc')).toEqual(['Sinners', 'Severance', 'Dune: Part Two', 'Andor']);
+    expect(await titles('release-desc')).toEqual(['Sinners', 'Dune: Part Two', 'Andor', 'Severance']);
+    expect(await titles('release-asc')).toEqual(['Severance', 'Andor', 'Dune: Part Two', 'Sinners']);
+    expect(await titles('added-desc')).toEqual(['Sinners', 'Dune: Part Two', 'Severance', 'Andor']);
+    expect(await titles('added-asc')).toEqual(['Andor', 'Severance', 'Dune: Part Two', 'Sinners']);
+    expect(await titles('runtime-desc')).toEqual(['Dune: Part Two', 'Sinners', 'Severance', 'Andor']);
+    expect(await titles('runtime-asc')).toEqual(['Andor', 'Severance', 'Sinners', 'Dune: Part Two']);
+
+    const paged = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?sort=title-desc&page=1&pageSize=2'
+    });
+    expect(paged.json().items.map((item: { title: string }) => item.title)).toEqual([
+      'Sinners',
+      'Severance'
+    ]);
+
+    const invalid = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?sort=unknown'
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json().error.code).toBe('validation');
+  });
+
   it('filters the library by titles watched in Jellyfin', async () => {
     await createService(test.app, cookie, {
       name: 'Jellyfin',

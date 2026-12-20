@@ -12,6 +12,18 @@ export type ServiceType =
   | 'beszel'
   | 'uptime-kuma';
 export type MediaKind = 'series' | 'movie';
+
+export const LIBRARY_SORTS = [
+  'title-asc',
+  'title-desc',
+  'release-desc',
+  'release-asc',
+  'added-desc',
+  'added-asc',
+  'runtime-desc',
+  'runtime-asc'
+] as const;
+export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 export type QueueStatus = 'downloading' | 'paused' | 'queued' | 'checking' | 'seeding' | 'completed' | 'error' | 'unknown';
 export const QUEUE_STATUSES: QueueStatus[] = [
   'downloading',
@@ -171,6 +183,7 @@ export interface LibraryItem {
   kind: MediaKind;
   title: string;
   year?: number;
+  releaseDate?: string;
   overview?: string;
   poster?: string;
   monitored: boolean;

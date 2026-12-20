@@ -41,6 +41,7 @@ interface RawSeries {
   id: number;
   title: string;
   year?: number;
+  firstAired?: string;
   overview?: string;
   status?: string;
   monitored: boolean;
@@ -320,6 +321,7 @@ export class ArrAdapter implements ServiceAdapter {
       kind: 'series',
       title: raw.title,
       year: numberOrUndefined(raw.year),
+      releaseDate: normalizeDate(raw.firstAired),
       overview: raw.overview,
       poster: this.poster(raw.images),
       monitored: Boolean(raw.monitored),
@@ -352,6 +354,10 @@ export class ArrAdapter implements ServiceAdapter {
       kind: 'movie',
       title: raw.title,
       year: numberOrUndefined(raw.year),
+      releaseDate:
+        normalizeDate(raw.digitalRelease) ??
+        normalizeDate(raw.physicalRelease) ??
+        normalizeDate(raw.inCinemas),
       overview: raw.overview,
       poster: this.poster(raw.images),
       monitored: Boolean(raw.monitored),

@@ -53,12 +53,13 @@ final class APIModelsTests: XCTestCase {
     }
 
     func testLibraryQueryCarriesStatusFilters() {
-        let query = LibraryQuery(type: "series", missing: true, watched: true, page: 2, pageSize: 30)
+        let query = LibraryQuery(type: "series", missing: true, watched: true, page: 2, pageSize: 30, sort: .releaseDesc)
         let items = Dictionary(uniqueKeysWithValues: query.queryItems.compactMap { item -> (String, String)? in
             guard let value = item.value else { return nil }
             return (item.name, value)
         })
         XCTAssertEqual(items["type"], "series")
+        XCTAssertEqual(items["sort"], "release-desc")
         XCTAssertEqual(items["missing"], "true")
         XCTAssertEqual(items["watched"], "true")
         XCTAssertEqual(items["page"], "2")
@@ -85,6 +86,7 @@ final class APIModelsTests: XCTestCase {
         XCTAssertFalse(detail.seasons?.isEmpty ?? true)
         XCTAssertEqual(detail.seasons?.first?.seasonNumber, 1)
         XCTAssertEqual(detail.network, "Disney+")
+        XCTAssertEqual(detail.releaseDate, "2022-09-21")
         XCTAssertTrue(detail.tracked.total == 0)
     }
 

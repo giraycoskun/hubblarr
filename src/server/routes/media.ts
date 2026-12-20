@@ -7,7 +7,8 @@ import {
   releaseQuerySchema,
   searchLibrarySchema
 } from '../../shared/schemas';
-import type { CalendarEntry, LibraryItem, PublicUser } from '../../shared/types';
+import type { CalendarEntry, LibraryItem, LibrarySort, PublicUser } from '../../shared/types';
+import { LIBRARY_SORTS } from '../../shared/types';
 import type { AppContext } from '../context';
 import { HttpError, UpstreamError } from '../errors';
 import { accessibleService, adapterFor, parse, requireAuth } from '../http';
@@ -20,6 +21,7 @@ import type { ServiceError } from '../../shared/types';
 const libraryQuery = z.object({
   q: z.string().trim().max(200).optional(),
   type: z.enum(['all', 'series', 'movie']).default('all'),
+  sort: z.enum(LIBRARY_SORTS).default('title-asc'),
   missing: z.enum(['true', 'false']).optional(),
   watched: z.enum(['true', 'false']).optional(),
   serviceId: z.string().optional(),
@@ -83,6 +85,72 @@ function parseDate(value: string | undefined, fallback: Date): Date {
   return date;
 }
 
+function dateTimestamp(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const time = Date.parse(value.length === 10 ? `${value}T00:00:00Z` : value);
+  return Number.isFinite(time) ? time : undefined;
+}
+
+function releaseTimestamp(item: LibraryItem): number | undefined {
+  return dateTimestamp(item.releaseDate) ?? (item.year ? Date.UTC(item.year, 0, 1) : undefined);
+}
+
+function compareOptionalNumber(
+  left: number | undefined,
+  right: number | undefined,
+  direction: 'asc' | 'desc'
+): number {
+  if (left === undefined && right === undefined) return 0;
+  if (left === undefined) return 1;
+  if (right === undefined) return -1;
+  return direction === 'asc' ? left - right : right - left;
+}
+
+function sortLibrary(items: LibraryItem[], sort: LibrarySort): LibraryItem[] {
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const byTitle = (left: LibraryItem, right: LibraryItem) =>
+    collator.compare(left.title, right.title) ||
+    left.serviceName.localeCompare(right.serviceName) ||
+    left.upstreamId - right.upstreamId;
+
+  return items.slice().sort((left, right) => {
+    switch (sort) {
+      case 'title-desc':
+        return byTitle(right, left);
+      case 'release-desc':
+        return (
+          compareOptionalNumber(releaseTimestamp(left), releaseTimestamp(right), 'desc') ||
+          byTitle(left, right)
+        );
+      case 'release-asc':
+        return (
+          compareOptionalNumber(releaseTimestamp(left), releaseTimestamp(right), 'asc') ||
+          byTitle(left, right)
+        );
+      case 'added-desc':
+        return (
+          compareOptionalNumber(dateTimestamp(left.addedAt), dateTimestamp(right.addedAt), 'desc') ||
+          byTitle(left, right)
+        );
+      case 'added-asc':
+        return (
+          compareOptionalNumber(dateTimestamp(left.addedAt), dateTimestamp(right.addedAt), 'asc') ||
+          byTitle(left, right)
+        );
+      case 'runtime-desc':
+        return (
+          compareOptionalNumber(left.runtime, right.runtime, 'desc') || byTitle(left, right)
+        );
+      case 'runtime-asc':
+        return (
+          compareOptionalNumber(left.runtime, right.runtime, 'asc') || byTitle(left, right)
+        );
+      default:
+        return byTitle(left, right);
+    }
+  });
+}
+
 function queryOf(request: FastifyRequest): Record<string, unknown> {
   return request.query as Record<string, unknown>;
 }
@@ -136,7 +204,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
       const isWatched = createWatchedMatcher(watched);
       items = items.filter(isWatched);
     }
-    items.sort((a, b) => a.title.localeCompare(b.title) || a.serviceName.localeCompare(b.serviceName));
+    items = sortLibrary(items, query.sort);
     const total = items.length;
     const start = (query.page - 1) * query.pageSize;
     return {

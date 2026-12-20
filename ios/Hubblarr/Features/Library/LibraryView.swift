@@ -30,6 +30,7 @@ struct LibraryView: View {
     @State private var search = ""
     @State private var debouncedSearch = ""
     @State private var filter: MediaFilter = .all
+    @State private var sort: LibrarySort = .titleAsc
     @State private var missingOnly = false
     @State private var watchedOnly = false
     @State private var serviceId: String?
@@ -82,6 +83,43 @@ struct LibraryView: View {
                         watchedOnly.toggle()
                         if watchedOnly { missingOnly = false }
                     }
+                    Spacer()
+                }
+
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(LibrarySort.allCases, id: \.self) { option in
+                            Button {
+                                sort = option
+                            } label: {
+                                if option == sort {
+                                    Label(option.label, systemImage: "checkmark")
+                                } else {
+                                    Text(option.label)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.up.arrow.down")
+                                .font(.system(size: 10, weight: .bold))
+                            Text("Sort: \(sort.label)")
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .foregroundStyle(AppTheme.textMuted)
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(AppTheme.surface, in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(AppTheme.stroke, lineWidth: 1)
+                        }
+                    }
+                    .accessibilityLabel("Sort library")
+                    .accessibilityValue(sort.label)
+                    .accessibilityIdentifier("library-sort")
                     Spacer()
                 }
 
@@ -173,7 +211,7 @@ struct LibraryView: View {
             guard !Task.isCancelled else { return }
             debouncedSearch = search
         }
-        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(watchedOnly)|\(serviceId ?? "")|\(app.libraryRevision)") {
+        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(watchedOnly)|\(serviceId ?? "")|\(sort.rawValue)|\(app.libraryRevision)") {
             await reload()
         }
         .onChange(of: app.libraryServiceFilter) { _, value in
@@ -261,7 +299,8 @@ struct LibraryView: View {
                     missing: missingOnly,
                     watched: watchedOnly,
                     page: requestPage,
-                    pageSize: 30
+                    pageSize: 30,
+                    sort: sort
                 )
             )
             guard !Task.isCancelled else { return }
@@ -291,7 +330,8 @@ struct LibraryView: View {
                     missing: missingOnly,
                     watched: watchedOnly,
                     page: page + 1,
-                    pageSize: 30
+                    pageSize: 30,
+                    sort: sort
                 )
             )
             guard !Task.isCancelled else { return }

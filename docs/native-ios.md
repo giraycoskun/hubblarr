@@ -162,7 +162,7 @@ the server URL to your own gateway if needed.
 | Area | Native screens |
 | --- | --- |
 | Dashboard | Library completeness, movie/episode split, service health groups, aggregate download speed, upcoming media, development badge. |
-| Library | Search, type/service/missing/watched filters, paginated poster grid, detail, seasons with per-season monitoring, monitor, automatic search, release search and grab, add media with quality/root/monitoring options, remove with optional files. |
+| Library | Search, type/service/missing/watched filters, sorting by name/release date/added date/runtime, paginated poster grid, detail, seasons with per-season monitoring, monitor, automatic search, release search and grab, add media with quality/root/monitoring options, remove with optional files. |
 | Calendar | Configurable range, TV/movie filters, day grouping, deep links to detail. |
 | Downloads | qBittorrent/SABnzbd speed, free space, status counts, queue filters, pause/resume, recheck/reannounce, delete with optional files. |
 | Integrations | Seerr approvals/declines plus read-only Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma sections and metrics. |

@@ -10,6 +10,30 @@ struct WebhookTestResult: Codable, Sendable {
     let sent: Int
 }
 
+enum LibrarySort: String, CaseIterable, Sendable {
+    case titleAsc = "title-asc"
+    case titleDesc = "title-desc"
+    case releaseDesc = "release-desc"
+    case releaseAsc = "release-asc"
+    case addedDesc = "added-desc"
+    case addedAsc = "added-asc"
+    case runtimeDesc = "runtime-desc"
+    case runtimeAsc = "runtime-asc"
+
+    var label: String {
+        switch self {
+        case .titleAsc: "Name (A–Z)"
+        case .titleDesc: "Name (Z–A)"
+        case .releaseDesc: "Release date (newest)"
+        case .releaseAsc: "Release date (oldest)"
+        case .addedDesc: "Recently added"
+        case .addedAsc: "Oldest added"
+        case .runtimeDesc: "Longest runtime"
+        case .runtimeAsc: "Shortest runtime"
+        }
+    }
+}
+
 struct LibraryQuery: Sendable {
     var q: String?
     var type: String = "all"
@@ -18,10 +42,12 @@ struct LibraryQuery: Sendable {
     var watched: Bool = false
     var page: Int = 1
     var pageSize: Int = 30
+    var sort: LibrarySort = .titleAsc
 
     var queryItems: [URLQueryItem] {
         var items: [URLQueryItem] = [
             .init(name: "type", value: type),
+            .init(name: "sort", value: sort.rawValue),
             .init(name: "page", value: String(page)),
             .init(name: "pageSize", value: String(pageSize))
         ]

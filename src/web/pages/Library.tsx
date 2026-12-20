@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Eye, Plus, Search, X } from 'lucide-react';
-import type { ServiceSummary } from '../../shared/types';
+import { ArrowUpDown, CheckCircle2, Eye, Plus, Search, X } from 'lucide-react';
+import { LIBRARY_SORTS, type LibrarySort, type ServiceSummary } from '../../shared/types';
 import { formatBytes } from '../../shared/format';
 import { api } from '../api';
 import { useDebounced } from '../hooks';
@@ -21,12 +21,24 @@ import {
 type Filter = 'all' | 'series' | 'movie';
 type StatusFilter = 'all' | 'missing' | 'watched';
 
+const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
+  'title-asc': 'Name (A–Z)',
+  'title-desc': 'Name (Z–A)',
+  'release-desc': 'Release date (newest)',
+  'release-asc': 'Release date (oldest)',
+  'added-desc': 'Recently added',
+  'added-asc': 'Oldest added',
+  'runtime-desc': 'Longest runtime',
+  'runtime-asc': 'Shortest runtime'
+};
+
 export function LibraryPage() {
   const [params] = useSearchParams();
   const serviceParam = params.get('service') ?? undefined;
   const [serviceId, setServiceId] = useState<string | undefined>(serviceParam);
   const [type, setType] = useState<Filter>('all');
   const [status, setStatus] = useState<StatusFilter>('all');
+  const [sort, setSort] = useState<LibrarySort>('title-asc');
   const [q, setQ] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const debounced = useDebounced(q, 300);
@@ -47,11 +59,12 @@ export function LibraryPage() {
   const hasJellyfin = (services.data ?? []).some((service) => service.type === 'jellyfin');
 
   const library = useInfiniteQuery({
-    queryKey: ['library', debounced, type, status, serviceId],
+    queryKey: ['library', debounced, type, status, serviceId, sort],
     queryFn: ({ pageParam }) =>
       api.library({
         q: debounced.trim() || undefined,
         type,
+        sort,
         serviceId,
         missing: status === 'missing',
         watched: status === 'watched',
@@ -111,16 +124,33 @@ export function LibraryPage() {
           ) : null}
         </label>
 
-        <Segmented
-          label="Media type"
-          value={type}
-          onChange={setType}
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'series', label: 'TV' },
-            { value: 'movie', label: 'Movies' }
-          ]}
-        />
+        <div className="library-toolbar">
+          <Segmented
+            label="Media type"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'series', label: 'TV' },
+              { value: 'movie', label: 'Movies' }
+            ]}
+          />
+
+          <label className="library-sort-field">
+            <ArrowUpDown size={16} aria-hidden="true" />
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as LibrarySort)}
+              aria-label="Sort library"
+            >
+              {LIBRARY_SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {LIBRARY_SORT_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <div className="chip-row" role="group" aria-label="Filter by status">
           <button

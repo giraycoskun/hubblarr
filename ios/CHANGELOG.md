@@ -6,6 +6,11 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- The Library screen can now be sorted by name, release date, date added or
+  runtime, with ascending/descending options for each.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

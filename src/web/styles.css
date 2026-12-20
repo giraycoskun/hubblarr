@@ -2425,6 +2425,44 @@ textarea::placeholder {
   gap: 11px;
 }
 
+.library-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 240px);
+  align-items: center;
+  gap: 10px;
+}
+
+.library-sort-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.library-sort-field > svg {
+  position: absolute;
+  left: 13px;
+  z-index: 1;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.library-sort-field select {
+  min-height: 48px;
+  padding: 0 34px 0 37px;
+  border-radius: 12px;
+  color: var(--text);
+  background-color: rgba(255, 255, 255, 0.035);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+@media (max-width: 560px) {
+  .library-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
 .media-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

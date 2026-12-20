@@ -13,6 +13,7 @@ import type {
   DownloadsData,
   LibraryItemDetail,
   LibraryResponse,
+  LibrarySort,
   LookupResult,
   NotificationsData,
   NotificationPreference,
@@ -100,6 +101,7 @@ function query(params: Record<string, string | number | undefined>): string {
 export interface LibraryQuery {
   q?: string;
   type?: 'all' | 'series' | 'movie';
+  sort?: LibrarySort;
   serviceId?: string;
   missing?: boolean;
   watched?: boolean;
@@ -170,6 +172,7 @@ export const api = {
       `/api/library${query({
         q: params.q,
         type: params.type,
+        sort: params.sort,
         serviceId: params.serviceId,
         missing: params.missing ? 'true' : undefined,
         watched: params.watched ? 'true' : undefined,

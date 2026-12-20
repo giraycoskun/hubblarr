@@ -16,7 +16,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 
 - **Connections:** add, edit, test and remove multiple Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma instances. Credentials are encrypted at rest with AES-256-GCM.
 - **Dashboard:** library completeness split into movies and TV episodes, with missing movie/episode counts; service health, live download speeds, queue counts and upcoming media.
-- **Library:** combined Sonarr/Radarr library, search, TV/movies, missing, watched (from Jellyfin) and service filters, pagination and item details, plus a missing-titles view for tracked media.
+- **Library:** combined Sonarr/Radarr library, search, TV/movies, missing, watched (from Jellyfin) and service filters, sorting by name, release date, date added or runtime, pagination and item details, plus a missing-titles view for tracked media.
 - **Actions:** monitor series, seasons and movies; automatic searches; interactive release search and grab; remove with optional file deletion; add media with quality profile, root folder and Sonarr monitoring options.
 - **Calendar:** recent and upcoming episodes and digital releases grouped by day, with Europe/Berlin-friendly date rendering.
 - **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files; qBittorrent shows counts for every torrent status.
