@@ -7,6 +7,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Download,
   Github,
   Linkedin,
@@ -14,6 +15,7 @@ import {
   MessageSquarePlus,
   Pause,
   Play,
+  Plug,
   Server,
   ShieldCheck,
   Smartphone,
@@ -39,6 +41,32 @@ const LANDING_INTEGRATIONS: { type: ServiceType; description: string }[] = [
   { type: 'jellyfin', description: 'Media server health' },
   { type: 'beszel', description: 'Server monitoring' },
   { type: 'uptime-kuma', description: 'Uptime monitoring' }
+];
+
+const LANDING_SERVICE_GROUPS: {
+  key: 'library' | 'downloads' | 'integrations';
+  title: string;
+  description: string;
+  icon: typeof Clapperboard;
+}[] = [
+  {
+    key: 'library',
+    title: 'Media',
+    description: 'TV and movie libraries, release calendars and automation.',
+    icon: Clapperboard
+  },
+  {
+    key: 'downloads',
+    title: 'Downloads',
+    description: 'Torrent and Usenet clients with live queues and controls.',
+    icon: Download
+  },
+  {
+    key: 'integrations',
+    title: 'Integrations',
+    description: 'Requests, subtitles, indexers, playback and infrastructure monitoring.',
+    icon: Plug
+  }
 ];
 
 const GITHUB_URL = 'https://github.com/giraycoskun/hubblarr';
@@ -501,7 +529,7 @@ export function LandingPage({
         <section className="landing-integrations" aria-labelledby="available-integrations">
           <div className="landing-section-head">
             <div>
-              <p className="eyebrow">Available integrations</p>
+              <p className="eyebrow">Integrated services</p>
               <h2 id="available-integrations">Your stack, all in one view.</h2>
             </div>
             <Button
@@ -514,16 +542,48 @@ export function LandingPage({
             </Button>
           </div>
 
-          <div className="landing-integration-grid">
-            {LANDING_INTEGRATIONS.map(({ type, description }) => (
-              <div className="landing-integration" key={type}>
-                <ServiceIcon type={type} size={19} />
-                <div>
-                  <strong>{SERVICE_META[type].label}</strong>
-                  <span>{description}</span>
-                </div>
-              </div>
-            ))}
+          <div className="landing-integration-groups">
+            {LANDING_SERVICE_GROUPS.map(({ key, title, description, icon: GroupIcon }) => {
+              const services = LANDING_INTEGRATIONS.filter(
+                ({ type }) => SERVICE_META[type].group === key
+              );
+              if (services.length === 0) return null;
+              const headingId = `landing-service-group-${key}`;
+              return (
+                <section
+                  className="landing-integration-group"
+                  key={key}
+                  aria-labelledby={headingId}
+                >
+                  <div className="landing-integration-group-head">
+                    <span
+                      className={`landing-integration-group-icon landing-integration-group-icon-${key}`}
+                      aria-hidden="true"
+                    >
+                      <GroupIcon size={17} />
+                    </span>
+                    <div>
+                      <h3 id={headingId}>{title}</h3>
+                      <p>{description}</p>
+                    </div>
+                    <span className="landing-integration-group-count" aria-hidden="true">
+                      {services.length}
+                    </span>
+                  </div>
+                  <div className="landing-integration-grid">
+                    {services.map(({ type, description: serviceDescription }) => (
+                      <div className="landing-integration" key={type}>
+                        <ServiceIcon type={type} size={21} />
+                        <div>
+                          <strong>{SERVICE_META[type].label}</strong>
+                          <span>{serviceDescription}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
 
           <p className="landing-integration-note">

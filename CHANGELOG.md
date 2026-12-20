@@ -9,6 +9,11 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Changed
+
+- The landing page now groups supported services into Media, Downloads and
+  Integrations sections with larger service icons and group headers.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
