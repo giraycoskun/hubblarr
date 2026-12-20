@@ -57,7 +57,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL reachable by Sonarr/Radarr for webhooks. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. |
-| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Seconds between gateway checks for server access problems and Sonarr/Radarr library additions/deletions. Set `0` to disable background checks. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Whole seconds between gateway checks for server access problems and Sonarr/Radarr library additions, deletions and upgrades. Set `0` to disable background checks. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
 | `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`; the Docker image fills this automatically. |
 

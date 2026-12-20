@@ -90,6 +90,27 @@ describe('configuration', () => {
       HUBBLARR_MONITOR_INTERVAL_SECONDS: 'soon'
     });
     expect(invalid.monitorIntervalSeconds).toBe(60);
+
+    const fractional = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: '0.5'
+    });
+    expect(fractional.monitorIntervalSeconds).toBe(60);
+
+    const overflow = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: '2147484'
+    });
+    expect(overflow.monitorIntervalSeconds).toBe(60);
+
+    const maximum = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: '2147483'
+    });
+    expect(maximum.monitorIntervalSeconds).toBe(2147483);
   });
 
   it('prefers HUBBLARR_ADMIN_TOKEN and falls back to HUBBLARR_SETUP_TOKEN', () => {

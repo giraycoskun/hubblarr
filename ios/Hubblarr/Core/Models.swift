@@ -707,9 +707,10 @@ struct NotificationItem: Codable, Identifiable, Sendable {
     var isUnread: Bool { readAt == nil }
 
     var displaySymbol: String {
-        let type = eventType.lowercased()
+        let type = "\(eventType) \(title)".lowercased()
         switch category {
         case .library:
+            if type.contains("upgrad") { return "arrow.up.circle.fill" }
             if type.contains("delete") || type.contains("remove") { return "trash.fill" }
             if type.contains("add") || type.contains("download") || type.contains("import") {
                 return "plus.circle.fill"

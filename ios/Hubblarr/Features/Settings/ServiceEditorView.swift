@@ -293,7 +293,7 @@ struct ServiceEditorView: View {
                 .buttonStyle(GhostButtonStyle())
                 .disabled(webhookTesting)
             }
-            Text("Hubblarr checks this server and its library in the background for access problems, additions and deletions. To also receive grabs, imports, renames and health events, paste this URL into Sonarr or Radarr under Settings → Connect → Add → Webhook.")
+            Text("Hubblarr checks this server and its library in the background for access problems, additions, deletions and upgrades. To also receive grabs, imports, renames and health events, paste this URL into Sonarr or Radarr under Settings → Connect → Add → Webhook.")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textFaint)
         }

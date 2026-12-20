@@ -80,7 +80,6 @@ interface NotificationRow {
   url: string;
   read_at: string | null;
   created_at: string;
-  source_key: string | null;
 }
 
 interface PushRow {
@@ -378,6 +377,7 @@ export class Store {
     const current = this.getService(id);
     if (!current) throw new Error('Service not found');
     const baseUrl = input.baseUrl !== undefined ? normalizeBaseUrl(input.baseUrl) : current.baseUrl;
+    const baseUrlChanged = baseUrl !== current.baseUrl;
     const config = JSON.stringify({
       username: input.username !== undefined ? input.username : current.username
     });
@@ -392,6 +392,10 @@ export class Store {
         nowIso(),
         id
       );
+      if (baseUrlChanged) {
+        this.db.run('DELETE FROM service_monitor_state WHERE service_id = ?', id);
+        this.db.run('DELETE FROM notification_dedupe WHERE source_key LIKE ?', `library:${id}:%`);
+      }
       if (input.apiKey) this.writeSecret(id, 'api_key', input.apiKey);
       if (input.password) this.writeSecret(id, 'password', input.password);
       if (input.headers) {
@@ -557,13 +561,12 @@ export class Store {
     title: string;
     body: string;
     url: string;
-    sourceKey?: string;
   }): NotificationItem {
     const id = randomUUID();
     this.db.run(
       `INSERT INTO notifications
-        (id, user_id, service_id, event_type, category, title, body, url, source_key, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, user_id, service_id, event_type, category, title, body, url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.userId,
       input.serviceId ?? null,
@@ -572,7 +575,6 @@ export class Store {
       input.title,
       input.body,
       input.url,
-      input.sourceKey ?? null,
       nowIso()
     );
     this.db.run(
@@ -621,17 +623,34 @@ export class Store {
     );
   }
 
-  hasRecentNotificationSource(userId: string, sourceKey: string, since: string): boolean {
-    return Boolean(
-      this.db.get<{ ok: number }>(
-        `SELECT 1 AS ok FROM notifications
-         WHERE user_id = ? AND source_key = ? AND created_at >= ?
-         LIMIT 1`,
-        userId,
-        sourceKey,
-        since
-      )
+  claimNotificationSource(userId: string, sourceKey: string, origin: string, windowMs: number): boolean {
+    const now = Date.now();
+    const timestamp = new Date(now).toISOString();
+    const recentSince = new Date(now - windowMs).toISOString();
+    this.db.run(
+      'DELETE FROM notification_dedupe WHERE created_at < ?',
+      new Date(now - 24 * 60 * 60_000).toISOString()
     );
+    const existing = this.db.get<{ origin: string; created_at: string }>(
+      'SELECT origin, created_at FROM notification_dedupe WHERE user_id = ? AND source_key = ?',
+      userId,
+      sourceKey
+    );
+    if (existing && existing.origin !== origin && existing.created_at >= recentSince) {
+      return false;
+    }
+    this.db.run(
+      `INSERT INTO notification_dedupe (user_id, source_key, origin, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, source_key) DO UPDATE SET
+         origin = excluded.origin,
+         created_at = excluded.created_at`,
+      userId,
+      sourceKey,
+      origin,
+      timestamp
+    );
+    return true;
   }
 
   markNotificationRead(userId: string, id: string): number {

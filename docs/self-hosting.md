@@ -38,7 +38,7 @@ Edit `.env` before starting:
 | `HUBBLARR_SECURE_COOKIES` | Set to `true` when Hubblarr is served over HTTPS. Leave `false` only for a local HTTP trial. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | Optional. URL that Sonarr and Radarr use to reach Hubblarr webhooks, for example `http://192.168.1.10:8787`, when that differs from the public origin. |
 | `HUBBLARR_VAPID_SUBJECT` | A contact for Web Push, such as `mailto:you@example.com`. |
-| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | Optional. Seconds between background checks for server access problems and Sonarr/Radarr library additions/deletions. Defaults to `60`; set `0` to disable them. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | Optional. Whole seconds between background checks for server access problems and Sonarr/Radarr library additions, deletions and upgrades. Defaults to `60`; set `0` to disable them. |
 
 Start the stack:
 

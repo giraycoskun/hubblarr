@@ -23,7 +23,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
 - **Operator console:** token-protected analytics, user administration and an integration-request queue with an optional contact email.
 - **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, and read-only Uptime Kuma status-page monitoring with monitor status, 24-hour uptime, response times, active incidents and scheduled maintenance, each linked from the dashboard. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`. Uptime Kuma uses a published status page with no credentials: enter the status page URL, for example `http://192.168.1.10:3001/status/default`, or the hub root URL for the `default` slug.
-- **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, background checks for Sonarr/Radarr media additions/deletions and server access problems, and optional Sonarr/Radarr webhooks for grabs, imports, renames and health events. Service settings include a test-event button.
+- **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, background checks for Sonarr/Radarr media additions, deletions, upgrades and server access problems, and optional Sonarr/Radarr webhooks for grabs, imports, renames and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
 - **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed AltStore/SideStore IPA; no paid Apple Developer account.
 
@@ -95,7 +95,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin, e.g. `https://hubblarr.example.com`, used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL that upstream services use to reach Hubblarr webhooks, e.g. an internal LAN address when the public UI is behind SSO. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. Use a real `mailto:` or HTTPS URL. |
-| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Seconds between gateway checks for server access problems and Sonarr/Radarr library additions/deletions. Set `0` to disable background checks. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Whole seconds between gateway checks for server access problems and Sonarr/Radarr library additions, deletions and upgrades. Set `0` to disable background checks. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
 | `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`. The Docker image fills this automatically. |
 

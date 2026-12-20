@@ -200,8 +200,14 @@ const MIGRATIONS: string[] = [
   );
   `,
   `
-  ALTER TABLE notifications ADD COLUMN source_key TEXT;
-  CREATE INDEX notifications_source_idx ON notifications(user_id, source_key, created_at);
+  CREATE TABLE notification_dedupe (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source_key TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, source_key)
+  );
+  CREATE INDEX notification_dedupe_created_idx ON notification_dedupe(created_at);
   `
 ];
 

@@ -226,13 +226,14 @@ private struct NotificationRow: View {
     }
 
     private var tint: Color {
-        let type = item.eventType.lowercased()
+        let text = "\(item.eventType) \(item.title)".lowercased()
         switch item.category {
         case .library:
-            if type.contains("delete") || type.contains("remove") { return AppTheme.warning }
+            if text.contains("upgrad") { return AppTheme.accent }
+            if text.contains("delete") || text.contains("remove") { return AppTheme.warning }
             return AppTheme.accent
         case .health:
-            if type.contains("restor") || type.contains("recover") { return AppTheme.success }
+            if text.contains("restor") || text.contains("recover") { return AppTheme.success }
             return AppTheme.warning
         case .test:
             return AppTheme.indigo

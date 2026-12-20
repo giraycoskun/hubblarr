@@ -351,8 +351,8 @@ export function ServiceForm() {
             <h2>Service webhook</h2>
           </div>
           <p>
-            Hubblarr checks this server and its library in the background for access problems, additions and
-            deletions. To also receive grabs, imports, renames and health events, open {SERVICE_META[type].label} →
+            Hubblarr checks this server and its library in the background for access problems, additions,
+            deletions and upgrades. To also receive grabs, imports, renames and health events, open {SERVICE_META[type].label} →
             Settings → Connect → Add → Webhook, paste this URL and enable grabs, imports, health issues and test.
           </p>
           <div className="copy-row">

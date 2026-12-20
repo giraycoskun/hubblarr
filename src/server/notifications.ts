@@ -8,7 +8,8 @@ export interface NotificationContext {
   push: PushService;
 }
 
-export type LibraryChange = 'added' | 'removed' | 'files-added' | 'files-deleted';
+export type LibraryChange = 'added' | 'removed' | 'files-added' | 'files-deleted' | 'files-upgraded';
+export type NotificationOrigin = 'webhook' | 'monitor';
 
 export interface ServiceEvent {
   title: string;
@@ -29,6 +30,7 @@ export interface ServiceNotification {
   url: string | ((user: PublicUser) => string);
   tag?: string;
   sourceKey?: string;
+  origin?: NotificationOrigin;
 }
 
 const LIBRARY_DEDUPE_WINDOW_MS = 5 * 60_000;
@@ -86,6 +88,9 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
     optionalNumber(episodes[0]?.episodeNumber);
   const episodeLabel = season !== undefined ? `S${season}${episode !== undefined ? `E${episode}` : ''}` : undefined;
   const message = optionalString(body.message);
+  const deleteReason = optionalString(body.deleteReason)?.toLowerCase();
+  const isUpgrade =
+    body.isUpgrade === true || normalized.includes('upgrade') || Boolean(deleteReason?.includes('upgrade'));
   const mediaLabel = mediaTitle
     ? `${mediaTitle}${mediaYear !== undefined ? ` (${mediaYear})` : ''}`
     : undefined;
@@ -156,11 +161,21 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
     normalized === 'moviefiledelete' ||
     normalized === 'moviefiledeleted'
   ) {
+    const episode = normalized.startsWith('episode');
+    const fileBody = (episode ? detail || mediaLabel : mediaLabel || detail) || message;
+    if (isUpgrade) {
+      return {
+        title: episode ? `Episode upgraded on ${serviceName}` : `Movie upgraded on ${serviceName}`,
+        body: clip(fileBody || 'A media file was upgraded.', 600),
+        eventType,
+        category,
+        ...mediaFields,
+        ...sourceChange('files-upgraded')
+      };
+    }
     return {
-      title: normalized.startsWith('episode')
-        ? `Episode deleted from ${serviceName}`
-        : `Movie deleted from ${serviceName}`,
-      body: clip(detail || mediaLabel || message || 'A media file was deleted.', 600),
+      title: episode ? `Episode deleted from ${serviceName}` : `Movie deleted from ${serviceName}`,
+      body: clip(fileBody || 'A media file was deleted.', 600),
       eventType,
       category,
       ...mediaFields,
@@ -168,6 +183,22 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
     };
   }
   if (normalized === 'download' || normalized === 'import' || normalized === 'downloadcompleted') {
+    if (isUpgrade && (movie || series || episodeLabel)) {
+      const movieUpgrade = Boolean(movie);
+      return {
+        title: movieUpgrade ? `Movie upgraded on ${serviceName}` : `Episode upgraded on ${serviceName}`,
+        body: clip(
+          movieUpgrade
+            ? mediaLabel ?? message ?? 'A movie was upgraded.'
+            : detail || mediaLabel || message || 'An episode was upgraded.',
+          600
+        ),
+        eventType,
+        category,
+        ...mediaFields,
+        ...sourceChange('files-upgraded')
+      };
+    }
     if (movie) {
       return {
         title: `New movie on ${serviceName}`,
@@ -226,16 +257,22 @@ export async function notifyServiceUsers(
     .filter((user) => context.store.canAccessService(user, service.id));
   let created = 0;
   let pushed = 0;
-  const dedupeSince = new Date(Date.now() - LIBRARY_DEDUPE_WINDOW_MS).toISOString();
 
   for (const user of users) {
+    const preference = context.store.getNotificationPreference(user.id, notification.category);
+    if (!preference.inApp && !preference.push) continue;
     if (
       notification.sourceKey &&
-      context.store.hasRecentNotificationSource(user.id, notification.sourceKey, dedupeSince)
+      notification.origin &&
+      !context.store.claimNotificationSource(
+        user.id,
+        notification.sourceKey,
+        notification.origin,
+        LIBRARY_DEDUPE_WINDOW_MS
+      )
     ) {
       continue;
     }
-    const preference = context.store.getNotificationPreference(user.id, notification.category);
     const url = typeof notification.url === 'function' ? notification.url(user) : notification.url;
     if (preference.inApp) {
       context.store.createNotification({
@@ -245,8 +282,7 @@ export async function notifyServiceUsers(
         category: notification.category,
         title,
         body,
-        url,
-        sourceKey: notification.sourceKey
+        url
       });
       created += 1;
     }
@@ -280,6 +316,7 @@ export async function ingestServiceEvent(
     category: event.category,
     url: (user) => eventUrl(service, event, user),
     tag: `hubblarr-${event.category}-${service.id}`,
+    origin: 'webhook',
     ...(event.sourceChange
       ? { sourceKey: librarySourceKey(service.id, event.sourceChange.change, event.sourceChange.mediaId) }
       : {})

@@ -116,8 +116,8 @@ final class APIModelsTests: XCTestCase {
 
     func testNotificationPreferencesAndUnread() throws {
         let notifications = try Fixture.decode(NotificationsData.self, "notifications")
-        XCTAssertEqual(notifications.unread, 5)
-        XCTAssertEqual(notifications.items.count, 5)
+        XCTAssertEqual(notifications.unread, 6)
+        XCTAssertEqual(notifications.items.count, 6)
         XCTAssertEqual(notifications.preferences.count, 3)
         XCTAssertEqual(notifications.items.first?.category, .test)
         XCTAssertEqual(notifications.items.first?.isUnread, true)
@@ -135,6 +135,25 @@ final class APIModelsTests: XCTestCase {
 
         let recovered = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "ServiceRecovered" }))
         XCTAssertEqual(recovered.displaySymbol, "checkmark.circle.fill")
+
+        let upgraded = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "MovieFileUpgraded" }))
+        XCTAssertEqual(upgraded.displaySymbol, "arrow.up.circle.fill")
+    }
+
+    func testUpgradedWebhookItemUsesUpgradeIcon() {
+        let item = NotificationItem(
+            id: "n-upgrade",
+            serviceId: "svc-sonarr",
+            serviceName: "Sonarr",
+            eventType: "Download",
+            category: .library,
+            title: "Episode upgraded on Sonarr",
+            body: "Severance · S2E7",
+            url: "/library/svc-sonarr/1",
+            readAt: nil,
+            createdAt: "2026-12-20T11:32:10.521Z"
+        )
+        XCTAssertEqual(item.displaySymbol, "arrow.up.circle.fill")
     }
 
     func testNotificationDeepLinksParse() throws {

@@ -8,9 +8,9 @@ uses semantic versioning and publishes releases from tags named
 
 ### Added
 
-- The Inbox now displays event-specific icons for library additions/deletions
-  and server access problems/recoveries, with deep links to the added media or
-  affected service.
+- The Inbox now displays event-specific icons for library additions, deletions,
+  upgrades and server access problems/recoveries, with deep links to the media
+  or affected service.
 - Notification settings describe the gateway's automatic library and server
   access alerts and how they arrive as local notifications.
 

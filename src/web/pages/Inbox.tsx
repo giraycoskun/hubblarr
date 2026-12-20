@@ -11,6 +11,7 @@ import {
   LibraryBig,
   PackageMinus,
   PackagePlus,
+  RefreshCw,
   Settings
 } from 'lucide-react';
 import type { NotificationCategory, NotificationItem } from '../../shared/types';
@@ -36,18 +37,21 @@ const CATEGORY_LABEL: Record<NotificationCategory, string> = {
 function notificationIcon(
   item: NotificationItem
 ): { Icon: typeof Bell; tone: NotificationCategory | 'library-removed' | 'health-ok' } {
-  const eventType = item.eventType.toLowerCase();
+  const text = `${item.eventType} ${item.title}`.toLowerCase();
   if (item.category === 'library') {
-    if (eventType.includes('delete') || eventType.includes('remove')) {
+    if (text.includes('upgrad')) {
+      return { Icon: RefreshCw, tone: 'library' };
+    }
+    if (text.includes('delete') || text.includes('remove')) {
       return { Icon: PackageMinus, tone: 'library-removed' };
     }
-    if (eventType.includes('add') || eventType.includes('download') || eventType.includes('import')) {
+    if (text.includes('add') || text.includes('download') || text.includes('import')) {
       return { Icon: PackagePlus, tone: 'library' };
     }
     return { Icon: LibraryBig, tone: 'library' };
   }
   if (item.category === 'health') {
-    if (eventType.includes('restor') || eventType.includes('recover')) {
+    if (text.includes('restor') || text.includes('recover')) {
       return { Icon: CheckCircle2, tone: 'health-ok' };
     }
     return { Icon: HeartPulse, tone: 'health' };

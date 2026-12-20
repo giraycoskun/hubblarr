@@ -17,11 +17,20 @@ export interface LibrarySnapshotItem {
   kind: MediaKind;
   year?: number;
   have: number;
+  sizeBytes: number | null;
+  quality: string | null;
+  fileId: number | null;
 }
 
 export interface MonitorRunResult {
   services: number;
   libraries: number;
+}
+
+const LIBRARY_SNAPSHOT_VERSION = 2;
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function snapshotOf(items: LibraryItem[]): LibrarySnapshotItem[] {
@@ -31,7 +40,10 @@ function snapshotOf(items: LibraryItem[]): LibrarySnapshotItem[] {
       title: item.title,
       kind: item.kind,
       ...(item.year !== undefined ? { year: item.year } : {}),
-      have: Math.max(0, item.stats.have ?? (item.hasFile ? 1 : 0))
+      have: Math.max(0, item.stats.have ?? (item.hasFile ? 1 : 0)),
+      sizeBytes: numberOrNull(item.stats.sizeBytes),
+      quality: item.quality ?? null,
+      fileId: numberOrNull(item.fileId)
     }))
     .sort((left, right) => left.id - right.id);
 }
@@ -39,10 +51,17 @@ function snapshotOf(items: LibraryItem[]): LibrarySnapshotItem[] {
 function parseSnapshot(raw: string | null | undefined): LibrarySnapshotItem[] | undefined {
   if (!raw) return undefined;
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return undefined;
+    const parsed = JSON.parse(raw) as { version?: unknown; items?: unknown } | null;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== LIBRARY_SNAPSHOT_VERSION ||
+      !Array.isArray(parsed.items)
+    ) {
+      return undefined;
+    }
     const items: LibrarySnapshotItem[] = [];
-    for (const entry of parsed) {
+    for (const entry of parsed.items) {
       if (
         typeof entry !== 'object' ||
         entry === null ||
@@ -53,13 +72,25 @@ function parseSnapshot(raw: string | null | undefined): LibrarySnapshotItem[] | 
       ) {
         continue;
       }
-      const item = entry as { id: number; title: string; kind: MediaKind; year?: unknown; have: number };
+      const item = entry as {
+        id: number;
+        title: string;
+        kind: MediaKind;
+        year?: unknown;
+        have: number;
+        sizeBytes?: unknown;
+        quality?: unknown;
+        fileId?: unknown;
+      };
       items.push({
         id: item.id,
         title: item.title,
         kind: item.kind,
         ...(typeof item.year === 'number' ? { year: item.year } : {}),
-        have: item.have
+        have: item.have,
+        sizeBytes: numberOrNull(item.sizeBytes),
+        quality: typeof item.quality === 'string' && item.quality ? item.quality : null,
+        fileId: numberOrNull(item.fileId)
       });
     }
     return items;
@@ -70,6 +101,14 @@ function parseSnapshot(raw: string | null | undefined): LibrarySnapshotItem[] | 
 
 function mediaLabel(item: LibrarySnapshotItem): string {
   return item.year !== undefined ? `${item.title} (${item.year})` : item.title;
+}
+
+function fileMetadataChanged(previous: LibrarySnapshotItem, current: LibrarySnapshotItem): boolean {
+  return (
+    previous.sizeBytes !== current.sizeBytes ||
+    previous.quality !== current.quality ||
+    previous.fileId !== current.fileId
+  );
 }
 
 function unavailableTitle(serviceName: string, kind: string): string {
@@ -105,7 +144,8 @@ function libraryNotifications(
       body: mediaLabel(item),
       url: `/library?service=${service.id}`,
       tag: tag(item.id),
-      sourceKey: sourceKey('removed', item.id)
+      sourceKey: sourceKey('removed', item.id),
+      origin: 'monitor'
     });
   }
 
@@ -119,12 +159,28 @@ function libraryNotifications(
         body: mediaLabel(item),
         url: itemUrl(item.id),
         tag: tag(item.id),
-        sourceKey: sourceKey('added', item.id)
+        sourceKey: sourceKey('added', item.id),
+        origin: 'monitor'
       });
       continue;
     }
     const delta = item.have - prior.have;
-    if (delta === 0) continue;
+    if (delta === 0) {
+      if (item.have > 0 && prior.have > 0 && fileMetadataChanged(prior, item)) {
+        const movie = item.kind === 'movie';
+        notifications.push({
+          eventType: movie ? 'MovieFileUpgraded' : 'EpisodesUpgraded',
+          category: 'library',
+          title: movie ? `Movie upgraded on ${service.name}` : `Episode files upgraded on ${service.name}`,
+          body: movie && item.quality ? `${mediaLabel(item)} · ${item.quality}` : mediaLabel(item),
+          url: itemUrl(item.id),
+          tag: tag(item.id),
+          sourceKey: sourceKey('files-upgraded', item.id),
+          origin: 'monitor'
+        });
+      }
+      continue;
+    }
     const count = Math.abs(delta);
     const added = delta > 0;
     notifications.push({
@@ -146,7 +202,8 @@ function libraryNotifications(
       body: mediaLabel(item),
       url: itemUrl(item.id),
       tag: tag(item.id),
-      sourceKey: sourceKey(added ? 'files-added' : 'files-deleted', item.id)
+      sourceKey: sourceKey(added ? 'files-added' : 'files-deleted', item.id),
+      origin: 'monitor'
     });
   }
 
@@ -160,7 +217,7 @@ export class ServiceMonitor {
   constructor(private readonly context: NotificationContext) {}
 
   start(intervalMs: number): void {
-    if (intervalMs <= 0 || this.timer) return;
+    if (!Number.isFinite(intervalMs) || intervalMs <= 0 || intervalMs > 2_147_483_647 || this.timer) return;
     const tick = () => void this.runOnce().catch(() => undefined);
     tick();
     this.timer = setInterval(tick, intervalMs);
@@ -218,6 +275,9 @@ export class ServiceMonitor {
       kind = error instanceof UpstreamError ? error.kind : 'http';
     }
 
+    const latest = this.context.store.getService(service.id);
+    if (!latest || !latest.enabled || latest.baseUrl !== service.baseUrl) return status;
+
     const checkedAt = new Date().toISOString();
     const changedAt = previousStatus === status ? previous?.health_changed_at ?? checkedAt : checkedAt;
     this.context.store.saveServiceMonitorHealth(service.id, { status, message, checkedAt, changedAt });
@@ -257,12 +317,14 @@ export class ServiceMonitor {
     } catch {
       return { added: 0, removed: 0 };
     }
+    const latest = this.context.store.getService(service.id);
+    if (!latest || !latest.enabled || latest.baseUrl !== service.baseUrl) return { added: 0, removed: 0 };
 
     const current = snapshotOf(items);
     const state = this.context.store.getServiceMonitorState(service.id);
     const previous = parseSnapshot(state?.library_snapshot);
     this.context.store.saveServiceMonitorLibrary(service.id, {
-      snapshot: JSON.stringify(current),
+      snapshot: JSON.stringify({ version: LIBRARY_SNAPSHOT_VERSION, items: current }),
       checkedAt: new Date().toISOString()
     });
     if (!previous) return { added: 0, removed: 0 };

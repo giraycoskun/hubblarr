@@ -39,10 +39,12 @@ function loadOrCreateMasterKey(dataDir: string, env: NodeJS.ProcessEnv): Buffer 
   return key;
 }
 
+const MAX_MONITOR_INTERVAL_SECONDS = Math.floor((2 ** 31 - 1) / 1000);
+
 function parseMonitorInterval(value: string | undefined): number {
   if (value === undefined || value.trim() === '') return 60;
   const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 60;
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= MAX_MONITOR_INTERVAL_SECONDS ? parsed : 60;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

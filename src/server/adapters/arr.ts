@@ -77,7 +77,7 @@ interface RawMovie {
   digitalRelease?: string;
   physicalRelease?: string;
   inCinemas?: string;
-  movieFile?: { size?: number; quality?: { quality?: { name?: string } } };
+  movieFile?: { id?: number; size?: number; quality?: { quality?: { name?: string } } };
   [key: string]: unknown;
 }
 
@@ -342,6 +342,7 @@ export class ArrAdapter implements ServiceAdapter {
   }
 
   private normalizeMovie(raw: RawMovie): LibraryItem {
+    const fileId = numberOrUndefined(raw.movieFile?.id);
     return {
       key: `${this.service.id}:movie:${raw.id}`,
       serviceId: this.service.id,
@@ -357,6 +358,7 @@ export class ArrAdapter implements ServiceAdapter {
       hasFile: Boolean(raw.hasFile),
       status: raw.status,
       quality: raw.movieFile?.quality?.quality?.name,
+      ...(fileId !== undefined ? { fileId } : {}),
       addedAt: raw.added,
       genres: raw.genres,
       runtime: numberOrUndefined(raw.runtime),

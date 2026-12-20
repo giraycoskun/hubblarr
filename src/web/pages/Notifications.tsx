@@ -236,7 +236,7 @@ export function NotificationsPage() {
         {prefs.map((preference) => {
           const copy =
             preference.category === 'library'
-              ? { title: 'Library additions & deletions', detail: 'Media added or removed, new files and other Sonarr/Radarr events.' }
+              ? { title: 'Library additions & deletions', detail: 'Media added, removed or upgraded, new files and other Sonarr/Radarr events.' }
               : preference.category === 'health'
                 ? { title: 'Server access & health', detail: 'Unreachable servers, authentication failures, recoveries and health warnings.' }
                 : { title: 'Test events', detail: 'Webhook tests from service settings.' };
@@ -273,9 +273,9 @@ export function NotificationsPage() {
         <CheckCircle2 size={18} aria-hidden="true" />
         <p>
           The gateway checks enabled services and Sonarr/Radarr libraries in the background for media
-          additions, deletions and server access problems. Sonarr/Radarr webhooks add grabs, imports
-          and health updates, and alerts reach this device through your browser’s push service (APNs
-          on iOS, FCM on Android and Chrome). Credentials stay in your stack.
+          additions, deletions, upgrades and server access problems. Sonarr/Radarr webhooks add grabs,
+          imports and health updates, and alerts reach this device through your browser’s push service
+          (APNs on iOS, FCM on Android and Chrome). Credentials stay in your stack.
         </p>
       </div>
     </div>

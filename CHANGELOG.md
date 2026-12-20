@@ -12,13 +12,19 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 ### Added
 
 - Gateway background monitors now create notifications when Sonarr/Radarr
-  media is added, removed or changes files, and when enabled services become
-  unreachable, fail authentication or recover access.
-- Sonarr/Radarr webhook add, delete, download and health-restored events map to
-  readable library and health notifications with deep links, and overlapping
-  library alerts from webhooks and monitoring are deduplicated.
+  media is added, removed, upgraded or changes files, and when enabled
+  services including Seerr become unreachable, reject credentials or recover
+  access. Changing a service URL resets its monitoring baseline.
+- Sonarr/Radarr webhook add, delete, download, upgrade and health-restored
+  events map to readable library and health notifications with deep links.
+  Overlapping library alerts from webhooks and monitoring are deduplicated per
+  user, including push-only preferences, without collapsing distinct episode
+  imports.
 - Web and native iOS inboxes show event-specific icons and updated notification
-  preference descriptions for library changes and server access alerts.
+  preference descriptions for library changes, upgrades and server access
+  alerts.
+- `HUBBLARR_MONITOR_INTERVAL_SECONDS` accepts bounded whole seconds so invalid
+  or overflowing timer values fall back to the 60-second default.
 
 ## [0.2.4] - 2026-12-19
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockUpstream } from '../src/server/testing/mock-upstream';
 import { startMockUpstream } from '../src/server/testing/mock-upstream';
 import { cache } from '../src/server/cache';
@@ -503,6 +503,105 @@ describe('proactive notifications', () => {
     expect(repeated.json().items).toHaveLength(4);
   });
 
+  it('notifies when media files are upgraded in place', async () => {
+    await test.context.monitor.runOnce();
+
+    const dune = mock.state.movies.find((movie) => movie.id === 1)!;
+    const duneFile = dune.movieFile as {
+      id?: number;
+      size?: number;
+      quality: { quality: { name: string } };
+    };
+    duneFile.id = 7001;
+    duneFile.size = 28_000_000_000;
+    duneFile.quality.quality.name = 'Remux-2160p';
+    const severance = mock.state.series.find((series) => series.id === 1)!;
+    (severance.statistics as { sizeOnDisk?: number }).sizeOnDisk = 96_000_000_000;
+
+    await test.context.monitor.runOnce();
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'MovieFileUpgraded',
+          category: 'library',
+          title: 'Movie upgraded on Radarr',
+          body: 'Dune: Part Two (2024) · Remux-2160p',
+          url: `/library/${radarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'EpisodesUpgraded',
+          category: 'library',
+          title: 'Episode files upgraded on Sonarr',
+          body: 'Severance (2022)',
+          url: `/library/${sonarr.id}/1`
+        })
+      ])
+    );
+
+    await test.context.monitor.runOnce();
+    const repeated = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(repeated.json().items).toHaveLength(2);
+  });
+
+  it('alerts when Seerr rejects its API key', async () => {
+    const seerr = await createService(test.app, cookie, {
+      name: 'Seerr',
+      type: 'seerr',
+      baseUrl: `${mock.url}/seerr`,
+      apiKey: 'test-api-key'
+    });
+    await test.context.monitor.runOnce();
+
+    const broken = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${seerr.id}`,
+      payload: { apiKey: 'wrong-key' }
+    });
+    expect(broken.statusCode).toBe(200);
+    await test.context.monitor.runOnce();
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      serviceId: seerr.id,
+      serviceName: 'Seerr',
+      eventType: 'ServiceUnavailable',
+      category: 'health',
+      title: 'Seerr: authentication failed',
+      body: 'Authentication failed. Check the API key or login.',
+      url: `/settings/services/${seerr.id}`
+    });
+  });
+
+  it('resets monitor snapshots when a service URL changes', async () => {
+    await test.context.monitor.runOnce();
+    expect(test.context.store.getServiceMonitorState(radarr.id)?.library_snapshot).toBeTruthy();
+
+    const same = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { baseUrl: `${mock.url}/radarr/` }
+    });
+    expect(same.statusCode).toBe(200);
+    expect(test.context.store.getServiceMonitorState(radarr.id)?.library_snapshot).toBeTruthy();
+
+    const moved = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { baseUrl: `${mock.url}/radarr-moved` }
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(test.context.store.getServiceMonitorState(radarr.id)).toBeUndefined();
+
+    await test.context.monitor.runOnce();
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(inbox.json().items).toHaveLength(0);
+  });
+
   it('alerts when a server cannot be accessed and when access returns', async () => {
     await test.context.monitor.runOnce();
 
@@ -660,6 +759,88 @@ describe('proactive notifications', () => {
     ]);
   });
 
+  it('deduplicates push-only library alerts without creating inbox rows', async () => {
+    await test.context.monitor.runOnce();
+    const radarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${radarr.id}` });
+    const radarrToken = (radarrDetail.json().webhookUrl as string).split('/').pop()!;
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: '/api/notification-preferences',
+      payload: { preferences: [{ category: 'library', inApp: false, push: true }] }
+    });
+    const send = vi.spyOn(test.context.push, 'sendToUser').mockResolvedValue({ sent: 1, failed: 0 });
+    try {
+      mock.state.movies.push({
+        id: 3,
+        title: 'Arrival',
+        year: 2016,
+        monitored: true,
+        hasFile: false,
+        status: 'released'
+      });
+      await test.app.inject({
+        method: 'POST',
+        url: `/api/hooks/${radarr.id}/${radarrToken}`,
+        payload: { eventType: 'MovieAdded', movie: { id: 3, title: 'Arrival', year: 2016 } }
+      });
+      await test.context.monitor.runOnce();
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      send.mockRestore();
+    }
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(inbox.json().items).toHaveLength(0);
+  });
+
+  it('maps webhook upgrade deletes and imports to upgrade notifications', async () => {
+    const radarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${radarr.id}` });
+    const radarrToken = (radarrDetail.json().webhookUrl as string).split('/').pop()!;
+    const sonarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}` });
+    const sonarrToken = (sonarrDetail.json().webhookUrl as string).split('/').pop()!;
+
+    await test.app.inject({
+      method: 'POST',
+      url: `/api/hooks/${radarr.id}/${radarrToken}`,
+      payload: {
+        eventType: 'MovieFileDelete',
+        movie: { id: 1, title: 'Dune: Part Two', year: 2024 },
+        deleteReason: 'upgrade'
+      }
+    });
+    await test.app.inject({
+      method: 'POST',
+      url: `/api/hooks/${sonarr.id}/${sonarrToken}`,
+      payload: {
+        eventType: 'Download',
+        series: { id: 1, title: 'Severance', year: 2022 },
+        episodes: [{ seasonNumber: 2, episodeNumber: 7 }],
+        isUpgrade: true
+      }
+    });
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'MovieFileDelete',
+          category: 'library',
+          title: 'Movie upgraded on Radarr',
+          body: 'Dune: Part Two (2024)',
+          url: `/library/${radarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'Download',
+          category: 'library',
+          title: 'Episode upgraded on Sonarr',
+          body: 'Severance · S2E7',
+          url: `/library/${sonarr.id}/1`
+        })
+      ])
+    );
+  });
+
   it('maps webhook add, delete, download and health events to readable notifications', async () => {
     const radarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${radarr.id}` });
     const radarrToken = (radarrDetail.json().webhookUrl as string).split('/').pop()!;
@@ -688,6 +869,11 @@ describe('proactive notifications', () => {
       episodes: [{ seasonNumber: 2, episodeNumber: 7 }]
     });
     await postHook(sonarr.id, sonarrToken, {
+      eventType: 'Download',
+      series: { id: 1, title: 'Severance', year: 2022 },
+      episodes: [{ seasonNumber: 2, episodeNumber: 6 }]
+    });
+    await postHook(sonarr.id, sonarrToken, {
       eventType: 'EpisodeFileDelete',
       series: { id: 1, title: 'Severance', year: 2022 },
       seasonNumber: 2,
@@ -697,7 +883,7 @@ describe('proactive notifications', () => {
 
     const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
     const items = inbox.json().items as Array<Record<string, string>>;
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     expect(items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -719,6 +905,13 @@ describe('proactive notifications', () => {
           category: 'library',
           title: 'New episode on Sonarr',
           body: 'Severance · S2E7',
+          url: `/library/${sonarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'Download',
+          category: 'library',
+          title: 'New episode on Sonarr',
+          body: 'Severance · S2E6',
           url: `/library/${sonarr.id}/1`
         }),
         expect.objectContaining({

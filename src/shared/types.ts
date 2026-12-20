@@ -175,6 +175,7 @@ export interface LibraryItem {
   hasFile?: boolean;
   status?: string;
   quality?: string;
+  fileId?: number;
   addedAt?: string;
   genres?: string[];
   runtime?: number;

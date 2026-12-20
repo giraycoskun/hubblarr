@@ -4,6 +4,7 @@ import type {
   OverviewStat
 } from '../../shared/types';
 import { formatDate } from '../../shared/format';
+import { UpstreamError } from '../errors';
 import { requestJson } from './http';
 import type { ServiceRecord, ServiceSecrets } from '../store';
 import type { AdapterPing, ServiceAdapter } from './types';
@@ -71,7 +72,7 @@ export class SeerrAdapter implements ServiceAdapter {
     private readonly service: ServiceRecord,
     private readonly secrets: ServiceSecrets
   ) {
-    if (!secrets.apiKey) throw new Error('API key is missing');
+    if (!secrets.apiKey) throw new UpstreamError(service.name, undefined, 'API key is missing', 'auth');
     const base = service.baseUrl.replace(/\/+$/, '');
     this.apiBase = base.endsWith('/api/v1') ? base : `${base}/api/v1`;
   }
@@ -97,7 +98,10 @@ export class SeerrAdapter implements ServiceAdapter {
   }
 
   async ping(): Promise<AdapterPing> {
-    const status = await this.get<SeerrStatus>('/status');
+    const [status] = await Promise.all([
+      this.get<SeerrStatus>('/status'),
+      this.get<SeerrCounts>('/request/count')
+    ]);
     return { appName: 'Seerr', version: status.version ?? 'unknown' };
   }
 

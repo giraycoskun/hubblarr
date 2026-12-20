@@ -215,7 +215,7 @@ struct NotificationSettingsView: View {
 
     private func categoryHint(_ category: NotificationCategory) -> String {
         switch category {
-        case .library: "Library additions, deletions and webhook events"
+        case .library: "Library additions, deletions, upgrades and webhook events"
         case .health: "Server access problems, recoveries and health warnings"
         case .test: "Webhook test events"
         }
