@@ -11,6 +11,8 @@ uses semantic versioning and publishes releases from tags named
 - Read-only Audiobookshelf and Grimmory integrations, including add/edit
   service forms with the right credential fields and native integration detail
   screens for library metrics, recent activity and server health.
+- Saving or enabling a service now tests the connection immediately, shows
+  the result inline, and keeps the editor open when the connection fails.
 
 ## [0.3.0] - 2026-12-20
 

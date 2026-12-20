@@ -17,6 +17,9 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 - Grimmory integration with username/password API login and read-only library,
   book, audiobook and ebook metrics, in-progress and recently added books, and
   server health in the web and native iOS apps.
+- Saving or enabling a service in the web app and native iOS app now tests
+  the connection immediately, showing the result inline and keeping the form
+  open when the connection fails.
 
 ### Changed
 
