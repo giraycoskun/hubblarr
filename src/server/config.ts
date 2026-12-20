@@ -17,6 +17,7 @@ export interface Config {
   staticDir: string;
   docsDir: string;
   sessionTtlDays: number;
+  monitorIntervalSeconds: number;
   isProduction: boolean;
   deploymentEnv: DeploymentEnvironment;
   logLevel: string;
@@ -36,6 +37,12 @@ function loadOrCreateMasterKey(dataDir: string, env: NodeJS.ProcessEnv): Buffer 
   const key = randomBytes(32);
   writeFileSync(keyPath, key.toString('base64'), { mode: 0o600 });
   return key;
+}
+
+function parseMonitorInterval(value: string | undefined): number {
+  if (value === undefined || value.trim() === '') return 60;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 60;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -64,6 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     staticDir,
     docsDir,
     sessionTtlDays: Number(env.HUBBLARR_SESSION_DAYS ?? 30),
+    monitorIntervalSeconds: parseMonitorInterval(env.HUBBLARR_MONITOR_INTERVAL_SECONDS),
     isProduction,
     deploymentEnv,
     logLevel: env.HUBBLARR_LOG_LEVEL ?? (isProduction ? 'info' : 'debug')

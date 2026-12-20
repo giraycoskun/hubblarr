@@ -1,7 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, BellRing, CheckCheck, FlaskConical, HeartPulse, LibraryBig, Settings } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  CheckCheck,
+  CheckCircle2,
+  FlaskConical,
+  HeartPulse,
+  LibraryBig,
+  PackageMinus,
+  PackagePlus,
+  Settings
+} from 'lucide-react';
 import type { NotificationCategory, NotificationItem } from '../../shared/types';
 import { formatDate } from '../../shared/format';
 import { api } from '../api';
@@ -16,17 +27,33 @@ import {
   Skeleton
 } from '../components/ui';
 
-const CATEGORY_ICON = {
-  library: LibraryBig,
-  health: HeartPulse,
-  test: FlaskConical
-} satisfies Record<NotificationCategory, typeof Bell>;
-
 const CATEGORY_LABEL: Record<NotificationCategory, string> = {
   library: 'Library',
   health: 'Health',
   test: 'Test'
 };
+
+function notificationIcon(
+  item: NotificationItem
+): { Icon: typeof Bell; tone: NotificationCategory | 'library-removed' | 'health-ok' } {
+  const eventType = item.eventType.toLowerCase();
+  if (item.category === 'library') {
+    if (eventType.includes('delete') || eventType.includes('remove')) {
+      return { Icon: PackageMinus, tone: 'library-removed' };
+    }
+    if (eventType.includes('add') || eventType.includes('download') || eventType.includes('import')) {
+      return { Icon: PackagePlus, tone: 'library' };
+    }
+    return { Icon: LibraryBig, tone: 'library' };
+  }
+  if (item.category === 'health') {
+    if (eventType.includes('restor') || eventType.includes('recover')) {
+      return { Icon: CheckCircle2, tone: 'health-ok' };
+    }
+    return { Icon: HeartPulse, tone: 'health' };
+  }
+  return { Icon: FlaskConical, tone: 'test' };
+}
 
 function NotificationRow({
   item,
@@ -35,10 +62,10 @@ function NotificationRow({
   item: NotificationItem;
   onOpen: (item: NotificationItem) => void;
 }) {
-  const Icon = CATEGORY_ICON[item.category];
+  const { Icon, tone } = notificationIcon(item);
   return (
     <button type="button" className={`notification-row ${item.readAt ? '' : 'unread'}`} onClick={() => onOpen(item)}>
-      <span className={`notification-icon notification-icon-${item.category}`} aria-hidden="true">
+      <span className={`notification-icon notification-icon-${tone}`} aria-hidden="true">
         <Icon size={17} />
       </span>
       <span className="notification-copy">
@@ -139,8 +166,8 @@ export function InboxPage() {
           title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
           message={
             filter === 'unread'
-              ? 'Everything is read. New grabs, imports, health issues and test events will appear here.'
-              : 'Connect a Sonarr or Radarr webhook under Settings → Services. Events will land here and on your registered devices.'
+              ? 'Everything is read. Library changes, server access problems and test events will appear here.'
+              : 'The gateway watches enabled servers and Sonarr/Radarr libraries automatically. Additions, deletions and access problems will land here and on your registered devices.'
           }
         />
       ) : (

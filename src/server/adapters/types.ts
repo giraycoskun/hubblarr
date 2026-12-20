@@ -52,7 +52,7 @@ export interface ServiceAdapter {
   overview(): Promise<OverviewStat[]>;
   integration?(): Promise<IntegrationSnapshot>;
   requestAction?(id: number, action: 'approve' | 'decline'): Promise<ActionOutcome>;
-  library?(): Promise<LibraryItem[]>;
+  library?(options?: { fresh?: boolean }): Promise<LibraryItem[]>;
   watched?(): Promise<WatchedItem[]>;
   item?(id: number): Promise<LibraryItemDetail>;
   calendar?(from: string, to: string): Promise<CalendarEntry[]>;

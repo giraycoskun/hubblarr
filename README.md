@@ -23,7 +23,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
 - **Operator console:** token-protected analytics, user administration and an integration-request queue with an optional contact email.
 - **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, and read-only Uptime Kuma status-page monitoring with monitor status, 24-hour uptime, response times, active incidents and scheduled maintenance, each linked from the dashboard. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`. Uptime Kuma uses a published status page with no credentials: enter the status page URL, for example `http://192.168.1.10:3001/status/default`, or the hub root URL for the `default` slug.
-- **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, and Sonarr/Radarr webhooks for grabs, imports and health events. Service settings include a test-event button.
+- **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, background checks for Sonarr/Radarr media additions/deletions and server access problems, and optional Sonarr/Radarr webhooks for grabs, imports, renames and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
 - **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed AltStore/SideStore IPA; no paid Apple Developer account.
 
@@ -95,6 +95,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin, e.g. `https://hubblarr.example.com`, used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL that upstream services use to reach Hubblarr webhooks, e.g. an internal LAN address when the public UI is behind SSO. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. Use a real `mailto:` or HTTPS URL. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Seconds between gateway checks for server access problems and Sonarr/Radarr library additions/deletions. Set `0` to disable background checks. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
 | `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`. The Docker image fills this automatically. |
 
@@ -126,10 +127,10 @@ The native SwiftUI app is distributed as an unsigned IPA for AltStore/SideStore.
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
 4. In **Settings → Notifications**, enable notifications on the device and send a push test.
-5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**. Enable grabs, imports, health issues and test, then use **Send test event** in Hubblarr.
+5. Background checks for server access problems and Sonarr/Radarr media additions/deletions run automatically once services are connected. Optionally, in **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**, enable grabs, imports, health issues and test, then use **Send test event** in Hubblarr for more detailed events.
 6. Use the bell in the app bar to open the inbox. Mark alerts read, follow their deep link, or turn whole categories of in-app and push alerts off under **Settings → Notifications**.
 
-Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. The native iOS app uses local notifications after a background inbox refresh instead of APNs, because a self-signed build cannot use a push entitlement.
+Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. The native iOS app uses local notifications after a background inbox refresh instead of APNs, because a self-signed build cannot use a push entitlement; it receives the same library-change and server-access notifications from the gateway inbox.
 
 ## Development
 
@@ -150,7 +151,7 @@ xcodebuild test -project Hubblarr.xcodeproj -scheme Hubblarr \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Beszel/Uptime Kuma integration showcases.
+The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, background service/library monitoring, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Beszel/Uptime Kuma integration showcases.
 
 GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
 

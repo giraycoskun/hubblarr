@@ -116,11 +116,44 @@ final class APIModelsTests: XCTestCase {
 
     func testNotificationPreferencesAndUnread() throws {
         let notifications = try Fixture.decode(NotificationsData.self, "notifications")
-        XCTAssertEqual(notifications.unread, 1)
-        XCTAssertEqual(notifications.items.count, 1)
+        XCTAssertEqual(notifications.unread, 5)
+        XCTAssertEqual(notifications.items.count, 5)
         XCTAssertEqual(notifications.preferences.count, 3)
         XCTAssertEqual(notifications.items.first?.category, .test)
         XCTAssertEqual(notifications.items.first?.isUnread, true)
+
+        let added = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "LibraryAdded" }))
+        XCTAssertEqual(added.displaySymbol, "plus.circle.fill")
+        XCTAssertEqual(added.url, "/library/svc-sonarr/1")
+
+        let removed = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "LibraryRemoved" }))
+        XCTAssertEqual(removed.displaySymbol, "trash.fill")
+
+        let unavailable = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "ServiceUnavailable" }))
+        XCTAssertEqual(unavailable.category, .health)
+        XCTAssertEqual(unavailable.displaySymbol, "exclamationmark.triangle.fill")
+
+        let recovered = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "ServiceRecovered" }))
+        XCTAssertEqual(recovered.displaySymbol, "checkmark.circle.fill")
+    }
+
+    func testNotificationDeepLinksParse() throws {
+        let notifications = try Fixture.decode(NotificationsData.self, "notifications")
+        let added = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "LibraryAdded" }))
+        XCTAssertEqual(
+            DeepLinkParser.parse(try XCTUnwrap(URL(string: "https://hub.example.com\(added.url)"))),
+            .media(serviceId: "svc-sonarr", itemId: 1)
+        )
+        let removed = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "LibraryRemoved" }))
+        XCTAssertEqual(
+            DeepLinkParser.parse(try XCTUnwrap(URL(string: "https://hub.example.com\(removed.url)"))),
+            .library(serviceId: "svc-sonarr")
+        )
+        let unavailable = try XCTUnwrap(notifications.items.first(where: { $0.eventType == "ServiceUnavailable" }))
+        XCTAssertEqual(
+            DeepLinkParser.parse(try XCTUnwrap(URL(string: "https://hub.example.com\(unavailable.url)"))),
+            .serviceEditor(id: "svc-radarr")
+        )
     }
 
     func testServiceListCoversAllSupportedIntegrations() throws {

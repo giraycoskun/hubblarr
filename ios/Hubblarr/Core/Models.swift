@@ -705,6 +705,23 @@ struct NotificationItem: Codable, Identifiable, Sendable {
     let createdAt: String
 
     var isUnread: Bool { readAt == nil }
+
+    var displaySymbol: String {
+        let type = eventType.lowercased()
+        switch category {
+        case .library:
+            if type.contains("delete") || type.contains("remove") { return "trash.fill" }
+            if type.contains("add") || type.contains("download") || type.contains("import") {
+                return "plus.circle.fill"
+            }
+            return category.symbol
+        case .health:
+            if type.contains("restor") || type.contains("recover") { return "checkmark.circle.fill" }
+            return "exclamationmark.triangle.fill"
+        case .test:
+            return category.symbol
+        }
+    }
 }
 
 struct NotificationPreference: Codable, Identifiable, Sendable {

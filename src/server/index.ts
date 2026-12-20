@@ -15,6 +15,7 @@ if (config.adminToken) {
 const shutdown = async (signal: string) => {
   app.log.info(`Received ${signal}, shutting down`);
   try {
+    context.monitor.stop();
     await app.close();
     db.close();
     process.exit(0);
@@ -29,6 +30,10 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 
 try {
   await app.listen({ host: config.host, port: config.port });
+  context.monitor.start(config.monitorIntervalSeconds * 1000);
+  if (config.monitorIntervalSeconds > 0) {
+    app.log.info(`Background service monitor running every ${config.monitorIntervalSeconds}s`);
+  }
 } catch (error) {
   app.log.error(error);
   db.close();

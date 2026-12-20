@@ -96,6 +96,7 @@ if (context.store.listServices().length === 0) {
 }
 
 const shutdown = async () => {
+  context.monitor.stop();
   await app.close();
   await mock.close();
   db.close();
@@ -105,6 +106,7 @@ process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 
 await app.listen({ host: config.host, port: config.port });
+context.monitor.start(config.monitorIntervalSeconds * 1000);
 app.log.info(`Hubblarr demo ready at http://localhost:${config.port}`);
 app.log.info('Demo login: demo / hubblarr-demo (mock upstream, not real media services)');
 app.log.info(`Mock upstream: ${mock.url}`);

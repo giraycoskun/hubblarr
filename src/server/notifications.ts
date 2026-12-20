@@ -1,17 +1,48 @@
-import type { AppContext } from './context';
-import type { NotificationCategory } from '../shared/types';
-import type { ServiceRecord } from './store';
+import type { NotificationCategory, PublicUser } from '../shared/types';
+import type { PushService } from './push';
+import type { ServiceRecord, Store } from './store';
 import { toPublicUser } from './store';
 
-interface ServiceEvent {
+export interface NotificationContext {
+  store: Store;
+  push: PushService;
+}
+
+export type LibraryChange = 'added' | 'removed' | 'files-added' | 'files-deleted';
+
+export interface ServiceEvent {
   title: string;
   body: string;
   eventType: string;
   category: NotificationCategory;
+  mediaId?: number;
+  sourceChange?: { change: LibraryChange; mediaId: number };
+  removed?: boolean;
+  url?: string;
+}
+
+export interface ServiceNotification {
+  title: string;
+  body: string;
+  eventType: string;
+  category: NotificationCategory;
+  url: string | ((user: PublicUser) => string);
+  tag?: string;
+  sourceKey?: string;
+}
+
+const LIBRARY_DEDUPE_WINDOW_MS = 5 * 60_000;
+
+export function librarySourceKey(serviceId: string, change: LibraryChange, mediaId: number): string {
+  return `library:${serviceId}:${change}:${mediaId}`;
 }
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
 function clip(value: string, length: number): string {
@@ -28,23 +59,42 @@ function categoryFor(eventType: string): NotificationCategory {
 export function describeServiceEvent(serviceName: string, body: Record<string, unknown>): ServiceEvent {
   const rawType = optionalString(body.eventType) ?? optionalString(body.event) ?? 'Event';
   const eventType = clip(rawType, 80);
+  const normalized = eventType.toLowerCase().replace(/[^a-z]/g, '');
   const category = categoryFor(eventType);
-  const series = body.series as { title?: unknown } | undefined;
-  const movie = body.movie as { title?: unknown } | undefined;
+  const series = body.series as { id?: unknown; title?: unknown; year?: unknown } | undefined;
+  const movie = body.movie as { id?: unknown; title?: unknown; year?: unknown } | undefined;
   const episodeFile = body.episodeFile as { series?: { title?: unknown } } | undefined;
+  const episodeInfo = body.episode as { seasonNumber?: unknown; episodeNumber?: unknown } | undefined;
+  const episodes = Array.isArray(body.episodes)
+    ? (body.episodes as Array<{ seasonNumber?: unknown; episodeNumber?: unknown }>)
+    : [];
   const mediaTitle =
     optionalString(series?.title) ??
     optionalString(movie?.title) ??
     optionalString(episodeFile?.series?.title) ??
     optionalString(body.title) ??
     optionalString((body.release as { title?: unknown } | undefined)?.title);
-
-  const season = typeof body.seasonNumber === 'number' ? body.seasonNumber : undefined;
-  const episode = typeof body.episodeNumber === 'number' ? body.episodeNumber : undefined;
+  const mediaYear = optionalNumber(series?.year) ?? optionalNumber(movie?.year);
+  const mediaId = optionalNumber(series?.id) ?? optionalNumber(movie?.id);
+  const season =
+    optionalNumber(body.seasonNumber) ??
+    optionalNumber(episodeInfo?.seasonNumber) ??
+    optionalNumber(episodes[0]?.seasonNumber);
+  const episode =
+    optionalNumber(body.episodeNumber) ??
+    optionalNumber(episodeInfo?.episodeNumber) ??
+    optionalNumber(episodes[0]?.episodeNumber);
   const episodeLabel = season !== undefined ? `S${season}${episode !== undefined ? `E${episode}` : ''}` : undefined;
   const message = optionalString(body.message);
+  const mediaLabel = mediaTitle
+    ? `${mediaTitle}${mediaYear !== undefined ? ` (${mediaYear})` : ''}`
+    : undefined;
+  const detail = [mediaTitle, episodeLabel].filter(Boolean).join(' · ');
+  const mediaFields = mediaId !== undefined ? { mediaId } : {};
+  const sourceChange =
+    mediaId !== undefined ? (change: LibraryChange) => ({ sourceChange: { change, mediaId } }) : () => ({});
 
-  if (eventType.toLowerCase() === 'test') {
+  if (normalized === 'test') {
     return {
       title: `${serviceName} webhook connected`,
       body: 'Hubblarr received the test event.',
@@ -52,58 +102,161 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
       category
     };
   }
-  if (category === 'health' && message) {
-    return { title: `${serviceName}: health issue`, body: clip(message, 600), eventType, category };
+  if (normalized.includes('health')) {
+    if (normalized.includes('restored') || normalized.includes('recovered') || normalized.includes('recovery')) {
+      return {
+        title: `${serviceName}: health restored`,
+        body: clip(message ?? 'The service is healthy again.', 600),
+        eventType,
+        category
+      };
+    }
+    return {
+      title: `${serviceName}: health issue`,
+      body: clip(message ?? 'A service reported a health issue.', 600),
+      eventType,
+      category
+    };
   }
-  const detail = [mediaTitle, episodeLabel].filter(Boolean).join(' · ');
+  if (
+    normalized === 'seriesadd' ||
+    normalized === 'seriesadded' ||
+    normalized === 'movieadd' ||
+    normalized === 'movieadded' ||
+    normalized === 'episodefileadded' ||
+    normalized === 'moviefileadded'
+  ) {
+    return {
+      title: `Added to ${serviceName}`,
+      body: clip(mediaLabel ?? message ?? 'Added to your library.', 600),
+      eventType,
+      category,
+      ...mediaFields,
+      ...sourceChange('added')
+    };
+  }
+  if (
+    normalized === 'seriesdelete' ||
+    normalized === 'seriesdeleted' ||
+    normalized === 'moviedelete' ||
+    normalized === 'moviedeleted'
+  ) {
+    return {
+      title: `Removed from ${serviceName}`,
+      body: clip(mediaLabel ?? message ?? 'Removed from your library.', 600),
+      eventType,
+      category,
+      removed: true,
+      ...sourceChange('removed')
+    };
+  }
+  if (
+    normalized === 'episodefiledelete' ||
+    normalized === 'episodefiledeleteforupgrade' ||
+    normalized === 'moviefiledelete' ||
+    normalized === 'moviefiledeleted'
+  ) {
+    return {
+      title: normalized.startsWith('episode')
+        ? `Episode deleted from ${serviceName}`
+        : `Movie deleted from ${serviceName}`,
+      body: clip(detail || mediaLabel || message || 'A media file was deleted.', 600),
+      eventType,
+      category,
+      ...mediaFields,
+      ...sourceChange('files-deleted')
+    };
+  }
+  if (normalized === 'download' || normalized === 'import' || normalized === 'downloadcompleted') {
+    if (movie) {
+      return {
+        title: `New movie on ${serviceName}`,
+        body: clip(mediaLabel ?? message ?? 'A movie was added to your library.', 600),
+        eventType,
+        category,
+        ...mediaFields,
+        ...sourceChange('files-added')
+      };
+    }
+    if (series || episodeLabel) {
+      return {
+        title: `New episode on ${serviceName}`,
+        body: clip(detail || mediaLabel || message || 'An episode was added to your library.', 600),
+        eventType,
+        category,
+        ...mediaFields,
+        ...sourceChange('files-added')
+      };
+    }
+  }
   return {
     title: clip(`${serviceName}: ${eventType}`, 160),
-    body: clip(detail || message || 'A service event was received.', 600),
+    body: clip(detail || mediaLabel || message || 'A service event was received.', 600),
     eventType,
-    category
+    category,
+    ...mediaFields
   };
 }
 
-function eventUrl(service: ServiceRecord, category: NotificationCategory): string {
-  if (category === 'test') return '/settings/notifications';
-  if (category === 'health') return `/settings/services/${service.id}`;
+export function serviceDestination(service: ServiceRecord, user: PublicUser): string {
+  if (user.role === 'owner') return `/settings/services/${service.id}`;
+  if (service.type === 'sonarr' || service.type === 'radarr') return `/library?service=${service.id}`;
+  if (service.type === 'qbittorrent' || service.type === 'sabnzbd') return '/downloads';
+  return `/integration/${service.id}`;
+}
+
+function eventUrl(service: ServiceRecord, event: ServiceEvent, user: PublicUser): string {
+  if (event.url) return event.url;
+  if (event.category === 'test') return '/settings/notifications';
+  if (event.category === 'health') return serviceDestination(service, user);
+  if (event.mediaId !== undefined && !event.removed) return `/library/${service.id}/${event.mediaId}`;
   return `/library?service=${service.id}`;
 }
 
-export async function ingestServiceEvent(
-  context: AppContext,
+export async function notifyServiceUsers(
+  context: NotificationContext,
   service: ServiceRecord,
-  body: Record<string, unknown>
+  notification: ServiceNotification
 ): Promise<{ created: number; pushed: number }> {
-  const event = describeServiceEvent(service.name, body);
-  const url = eventUrl(service, event.category);
+  const title = clip(notification.title, 160);
+  const body = clip(notification.body, 600);
   const users = context.store
     .listUsers()
-    .filter((user) => context.store.canAccessService(toPublicUser(user), service.id));
+    .map(toPublicUser)
+    .filter((user) => context.store.canAccessService(user, service.id));
   let created = 0;
   let pushed = 0;
+  const dedupeSince = new Date(Date.now() - LIBRARY_DEDUPE_WINDOW_MS).toISOString();
 
   for (const user of users) {
-    const preference = context.store.getNotificationPreference(user.id, event.category);
+    if (
+      notification.sourceKey &&
+      context.store.hasRecentNotificationSource(user.id, notification.sourceKey, dedupeSince)
+    ) {
+      continue;
+    }
+    const preference = context.store.getNotificationPreference(user.id, notification.category);
+    const url = typeof notification.url === 'function' ? notification.url(user) : notification.url;
     if (preference.inApp) {
       context.store.createNotification({
         userId: user.id,
         serviceId: service.id,
-        eventType: event.eventType,
-        category: event.category,
-        title: event.title,
-        body: event.body,
-        url
+        eventType: notification.eventType,
+        category: notification.category,
+        title,
+        body,
+        url,
+        sourceKey: notification.sourceKey
       });
       created += 1;
     }
     if (preference.push) {
       const badge = context.store.countUnreadNotifications(user.id);
       const result = await context.push.sendToUser(user.id, {
-        title: event.title,
-        body: event.body,
+        title,
+        body,
         url,
-        tag: `hubblarr-${service.id}`,
+        tag: notification.tag ?? `hubblarr-${notification.category}-${service.id}`,
         badge: badge > 0 ? badge : undefined
       });
       pushed += result.sent;
@@ -112,4 +265,23 @@ export async function ingestServiceEvent(
 
   context.store.audit({ action: 'notification.ingest', target: service.id, result: 'success' });
   return { created, pushed };
+}
+
+export async function ingestServiceEvent(
+  context: NotificationContext,
+  service: ServiceRecord,
+  body: Record<string, unknown>
+): Promise<{ created: number; pushed: number }> {
+  const event = describeServiceEvent(service.name, body);
+  return notifyServiceUsers(context, service, {
+    title: event.title,
+    body: event.body,
+    eventType: event.eventType,
+    category: event.category,
+    url: (user) => eventUrl(service, event, user),
+    tag: `hubblarr-${event.category}-${service.id}`,
+    ...(event.sourceChange
+      ? { sourceKey: librarySourceKey(service.id, event.sourceChange.change, event.sourceChange.mediaId) }
+      : {})
+  });
 }

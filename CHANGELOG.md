@@ -9,6 +9,17 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Gateway background monitors now create notifications when Sonarr/Radarr
+  media is added, removed or changes files, and when enabled services become
+  unreachable, fail authentication or recover access.
+- Sonarr/Radarr webhook add, delete, download and health-restored events map to
+  readable library and health notifications with deep links, and overlapping
+  library alerts from webhooks and monitoring are deduplicated.
+- Web and native iOS inboxes show event-specific icons and updated notification
+  preference descriptions for library changes and server access alerts.
+
 ## [0.2.4] - 2026-12-19
 
 ### Added

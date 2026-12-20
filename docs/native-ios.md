@@ -86,7 +86,7 @@ account or an App Store/TestFlight build.
 | State | `@Observable` `AppState` on the main actor for session, preferences, navigation and feedback; screen-local state for loading/errors. |
 | Networking | `APIClient` actor over `URLSession`; explicit cookie header from a Keychain-backed token; gateway error envelopes decoded into `APIError`; base paths preserved for reverse proxies. |
 | Persistence | `UserDefaults` for non-secret preferences; Keychain for the session token; Caches for read-only API/image snapshots. No upstream secrets on the device. |
-| Alerts | `UNUserNotificationCenter` local notifications scheduled by a `BGAppRefreshTask` after fetching the inbox. No APNs in self-signed builds. |
+| Alerts | `UNUserNotificationCenter` local notifications scheduled by a `BGAppRefreshTask` after fetching the inbox, covering library additions/deletions and server access problems from the gateway monitor plus webhook events. No APNs in self-signed builds. |
 | Security | Face ID/Touch ID gate via LocalAuthentication; `AfterFirstUnlockThisDeviceOnly` Keychain item so background refresh can run while the screen is locked; app-switcher privacy shield; no TLS bypass; session header only on gateway-host requests; cross-host and HTTPS-downgrade redirects are cancelled; read cache cleared on sign-out. |
 
 ### Request and mutation semantics
@@ -165,7 +165,7 @@ the server URL to your own gateway if needed.
 | Calendar | Configurable range, TV/movie filters, day grouping, deep links to detail. |
 | Downloads | qBittorrent/SABnzbd speed, free space, status counts, queue filters, pause/resume, recheck/reannounce, delete with optional files. |
 | Integrations | Seerr approvals/declines plus read-only Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma sections and metrics. |
-| Inbox | Unread filter, mark read/all, category preferences, local alert toggle, Web Push preferences for the PWA, deep links. |
+| Inbox | Unread filter, mark read/all, event-specific library/access icons, category preferences, local alert toggle, Web Push preferences for the PWA, and deep links to added media or affected services. |
 | Household | Owner service CRUD and connection tests, webhook URL copy/share/test, members, per-service grants, password reset, account password change, Face ID, sign-out and forget-server. |
 | Support | About, gateway version, source/docs/AltStore links, public integration request form, operator console link. |
 

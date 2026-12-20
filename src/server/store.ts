@@ -9,6 +9,7 @@ import type {
   PublicUser,
   Role,
   ServiceInput,
+  ServiceStatus,
   ServiceSummary,
   ServiceType
 } from '../shared/types';
@@ -79,6 +80,7 @@ interface NotificationRow {
   url: string;
   read_at: string | null;
   created_at: string;
+  source_key: string | null;
 }
 
 interface PushRow {
@@ -89,6 +91,16 @@ interface PushRow {
   auth: string;
   created_at: string;
   last_used_at: string | null;
+}
+
+export interface ServiceMonitorStateRow {
+  service_id: string;
+  health_status: ServiceStatus;
+  health_message: string | null;
+  health_checked_at: string | null;
+  health_changed_at: string | null;
+  library_snapshot: string | null;
+  library_checked_at: string | null;
 }
 
 export interface IntegrationRequestRow {
@@ -441,6 +453,52 @@ export class Store {
     this.db.run('DELETE FROM services WHERE id = ?', id);
   }
 
+  getServiceMonitorState(serviceId: string): ServiceMonitorStateRow | undefined {
+    return this.db.get<ServiceMonitorStateRow>(
+      'SELECT * FROM service_monitor_state WHERE service_id = ?',
+      serviceId
+    );
+  }
+
+  saveServiceMonitorHealth(
+    serviceId: string,
+    input: { status: ServiceStatus; message?: string; checkedAt: string; changedAt: string }
+  ): void {
+    this.db.run(
+      `INSERT INTO service_monitor_state
+        (service_id, health_status, health_message, health_checked_at, health_changed_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(service_id) DO UPDATE SET
+         health_status = excluded.health_status,
+         health_message = excluded.health_message,
+         health_checked_at = excluded.health_checked_at,
+         health_changed_at = excluded.health_changed_at,
+         updated_at = excluded.updated_at`,
+      serviceId,
+      input.status,
+      input.message ?? null,
+      input.checkedAt,
+      input.changedAt,
+      nowIso()
+    );
+  }
+
+  saveServiceMonitorLibrary(serviceId: string, input: { snapshot: string; checkedAt: string }): void {
+    this.db.run(
+      `INSERT INTO service_monitor_state
+        (service_id, library_snapshot, library_checked_at, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(service_id) DO UPDATE SET
+         library_snapshot = excluded.library_snapshot,
+         library_checked_at = excluded.library_checked_at,
+         updated_at = excluded.updated_at`,
+      serviceId,
+      input.snapshot,
+      input.checkedAt,
+      nowIso()
+    );
+  }
+
   canAccessService(user: PublicUser, serviceId: string): boolean {
     if (user.role === 'owner') return true;
     return Boolean(
@@ -499,12 +557,13 @@ export class Store {
     title: string;
     body: string;
     url: string;
+    sourceKey?: string;
   }): NotificationItem {
     const id = randomUUID();
     this.db.run(
       `INSERT INTO notifications
-        (id, user_id, service_id, event_type, category, title, body, url, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, user_id, service_id, event_type, category, title, body, url, source_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.userId,
       input.serviceId ?? null,
@@ -513,6 +572,7 @@ export class Store {
       input.title,
       input.body,
       input.url,
+      input.sourceKey ?? null,
       nowIso()
     );
     this.db.run(
@@ -558,6 +618,19 @@ export class Store {
         'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL',
         userId
       )?.count ?? 0
+    );
+  }
+
+  hasRecentNotificationSource(userId: string, sourceKey: string, since: string): boolean {
+    return Boolean(
+      this.db.get<{ ok: number }>(
+        `SELECT 1 AS ok FROM notifications
+         WHERE user_id = ? AND source_key = ? AND created_at >= ?
+         LIMIT 1`,
+        userId,
+        sourceKey,
+        since
+      )
     );
   }
 

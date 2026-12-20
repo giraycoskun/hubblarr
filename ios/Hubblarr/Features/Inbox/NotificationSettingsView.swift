@@ -104,7 +104,7 @@ struct NotificationSettingsView: View {
                 .buttonStyle(GhostButtonStyle())
             }
 
-            Text("This self-signed build cannot use Apple Push Notification service. Hubblarr refreshes the inbox in the background and posts local alerts when new events arrive. Timing is controlled by iOS; open the app for an immediate refresh.")
+            Text("This self-signed build cannot use Apple Push Notification service. Hubblarr refreshes the inbox in the background and posts local alerts for library changes and server access problems when new events arrive. Timing is controlled by iOS; open the app for an immediate refresh.")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
@@ -215,8 +215,8 @@ struct NotificationSettingsView: View {
 
     private func categoryHint(_ category: NotificationCategory) -> String {
         switch category {
-        case .library: "Grabs, imports and library events"
-        case .health: "Service health issues and warnings"
+        case .library: "Library additions, deletions and webhook events"
+        case .health: "Server access problems, recoveries and health warnings"
         case .test: "Webhook test events"
         }
     }

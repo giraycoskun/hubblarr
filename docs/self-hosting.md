@@ -38,6 +38,7 @@ Edit `.env` before starting:
 | `HUBBLARR_SECURE_COOKIES` | Set to `true` when Hubblarr is served over HTTPS. Leave `false` only for a local HTTP trial. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | Optional. URL that Sonarr and Radarr use to reach Hubblarr webhooks, for example `http://192.168.1.10:8787`, when that differs from the public origin. |
 | `HUBBLARR_VAPID_SUBJECT` | A contact for Web Push, such as `mailto:you@example.com`. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | Optional. Seconds between background checks for server access problems and Sonarr/Radarr library additions/deletions. Defaults to `60`; set `0` to disable them. |
 
 Start the stack:
 
@@ -181,9 +182,11 @@ and credentials, and use **Test connection** before saving. Supported services
 are Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin,
 Beszel and Uptime Kuma.
 
-- **Sonarr and Radarr:** create an API key under **Settings → General**. After
-  saving, copy the service webhook URL from Hubblarr into each app under
-  **Settings → Connect → Add → Webhook** and enable grabs, imports and health.
+- **Sonarr and Radarr:** create an API key under **Settings → General**.
+  Hubblarr checks the server and its library automatically for access problems
+  and media additions/deletions. Optionally copy the service webhook URL from
+  Hubblarr into each app under **Settings → Connect → Add → Webhook** and
+  enable grabs, imports and health to receive more detailed webhook events.
 - **qBittorrent:** uses its web UI username and password.
 - **Beszel:** create a user API key under **Settings → API keys** and enter the
   hub root URL, for example `http://192.168.1.10:8090`.
@@ -209,7 +212,8 @@ not required to self-host Hubblarr.
 
 | Symptom | Check |
 | --- | --- |
-| Upstream service cannot be reached | The gateway needs a network path to the service. From a container, `localhost` points at the container itself; use the host's LAN address or a shared Docker network. |
+| Upstream service cannot be reached | The gateway needs a network path to the service. From a container, `localhost` points at the container itself; use the host's LAN address or a shared Docker network. Health alerts appear in the inbox for users with access to that service. |
+| No access or library notifications | Leave `HUBBLARR_MONITOR_INTERVAL_SECONDS` above `0` (default `60`), check the library and server-access toggles under **Settings → Notifications**, and confirm the user has access to the service. |
 | Login redirects or cookies do not stick | Set `HUBBLARR_APP_ORIGIN` to the exact HTTPS origin and `HUBBLARR_SECURE_COOKIES=true`, then restart the gateway. |
 | PWA install or push is unavailable | Open the HTTPS URL in Safari or Chrome, and install to the Home Screen before enabling notifications. Plain HTTP and untrusted certificates are not sufficient on iPhone. |
 | Uptime Kuma says the status page was not found | Check the URL and slug. Monitors must be assigned to a published status page; `http://host:3001` uses the `default` slug. |

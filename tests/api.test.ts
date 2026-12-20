@@ -434,6 +434,312 @@ describe('notification inbox', () => {
   });
 });
 
+describe('proactive notifications', () => {
+  it('detects media library additions, removals and file changes without webhooks', async () => {
+    await test.context.monitor.runOnce();
+    const initial = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json().items).toHaveLength(0);
+
+    const severance = mock.state.series.find((series) => series.id === 1)!;
+    const severanceStats = severance.statistics as { episodeCount: number; episodeFileCount: number };
+    severanceStats.episodeFileCount = 14;
+    mock.state.series = mock.state.series.filter((series) => series.id !== 2);
+    mock.state.movies.push({
+      id: 3,
+      title: 'Arrival',
+      year: 2016,
+      monitored: true,
+      hasFile: false,
+      status: 'released'
+    });
+    mock.state.movies.find((movie) => movie.id === 2)!.hasFile = true;
+
+    await test.context.monitor.runOnce();
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<{
+      eventType: string;
+      category: string;
+      title: string;
+      body: string;
+      url: string;
+    }>;
+    expect(items).toHaveLength(4);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'LibraryRemoved',
+          category: 'library',
+          title: 'Removed from Sonarr',
+          body: 'Andor (2022)',
+          url: `/library?service=${sonarr.id}`
+        }),
+        expect.objectContaining({
+          eventType: 'EpisodesDeleted',
+          category: 'library',
+          title: '2 episodes deleted from Sonarr',
+          body: 'Severance (2022)',
+          url: `/library/${sonarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'LibraryAdded',
+          category: 'library',
+          title: 'Added to Radarr',
+          body: 'Arrival (2016)',
+          url: `/library/${radarr.id}/3`
+        }),
+        expect.objectContaining({
+          eventType: 'MovieFileAdded',
+          category: 'library',
+          title: 'New movie on Radarr',
+          body: 'Sinners (2025)',
+          url: `/library/${radarr.id}/2`
+        })
+      ])
+    );
+
+    await test.context.monitor.runOnce();
+    const repeated = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(repeated.json().items).toHaveLength(4);
+  });
+
+  it('alerts when a server cannot be accessed and when access returns', async () => {
+    await test.context.monitor.runOnce();
+
+    const broken = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { apiKey: 'wrong-key' }
+    });
+    expect(broken.statusCode).toBe(200);
+
+    await test.context.monitor.runOnce();
+    const afterFailure = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const failure = afterFailure.json().items as Array<Record<string, string>>;
+    expect(failure).toHaveLength(1);
+    expect(failure[0]).toMatchObject({
+      serviceId: radarr.id,
+      serviceName: 'Radarr',
+      eventType: 'ServiceUnavailable',
+      category: 'health',
+      title: 'Radarr: authentication failed',
+      body: 'Authentication failed. Check the API key or login.',
+      url: `/settings/services/${radarr.id}`
+    });
+
+    await test.context.monitor.runOnce();
+    expect(
+      (await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' })).json().items
+    ).toHaveLength(1);
+
+    const restored = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { apiKey: 'test-api-key' }
+    });
+    expect(restored.statusCode).toBe(200);
+
+    await test.context.monitor.runOnce();
+    const afterRecovery = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = afterRecovery.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => item.eventType)).toEqual(expect.arrayContaining(['ServiceUnavailable', 'ServiceRecovered']));
+    expect(items.find((item) => item.eventType === 'ServiceRecovered')).toMatchObject({
+      category: 'health',
+      title: 'Radarr is reachable again',
+      body: 'Hubblarr can access this server again.',
+      url: `/settings/services/${radarr.id}`
+    });
+  });
+
+  it('honors health preferences and uses member-safe links for granted services', async () => {
+    await test.context.monitor.runOnce();
+
+    const created = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/users',
+      payload: { username: 'watcher', displayName: 'Watcher', password: 'another-good-password' }
+    });
+    const memberId = created.json().user.id as string;
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/users/${memberId}/grants`,
+      payload: { serviceIds: [radarr.id] }
+    });
+    const memberCookie = await login(test.app, 'watcher', 'another-good-password');
+
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { apiKey: 'wrong-key' }
+    });
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${sonarr.id}`,
+      payload: { apiKey: 'wrong-key' }
+    });
+    await test.context.monitor.runOnce();
+
+    const ownerInbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(ownerInbox.json().items).toHaveLength(2);
+    const memberInbox = await authed(test.app, memberCookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const memberItems = memberInbox.json().items as Array<Record<string, string>>;
+    expect(memberItems).toHaveLength(1);
+    expect(memberItems[0]).toMatchObject({
+      serviceName: 'Radarr',
+      eventType: 'ServiceUnavailable',
+      url: `/library?service=${radarr.id}`
+    });
+
+    const restoredSonarr = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${sonarr.id}`,
+      payload: { apiKey: 'test-api-key' }
+    });
+    expect(restoredSonarr.statusCode).toBe(200);
+    const restoredRadarr = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { apiKey: 'test-api-key' }
+    });
+    expect(restoredRadarr.statusCode).toBe(200);
+    await test.context.monitor.runOnce();
+
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: '/api/notification-preferences',
+      payload: { preferences: [{ category: 'health', inApp: false, push: false }] }
+    });
+    await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${radarr.id}`,
+      payload: { apiKey: 'wrong-key' }
+    });
+    await test.context.monitor.runOnce();
+    const afterMuted = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    expect(afterMuted.json().items).toHaveLength(4);
+  });
+
+  it('deduplicates the same library change reported by webhook and monitor', async () => {
+    await test.context.monitor.runOnce();
+    const radarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${radarr.id}` });
+    const radarrToken = (radarrDetail.json().webhookUrl as string).split('/').pop()!;
+    const postHook = (payload: Record<string, unknown>) =>
+      test.app.inject({ method: 'POST', url: `/api/hooks/${radarr.id}/${radarrToken}`, payload });
+
+    mock.state.movies.push({
+      id: 3,
+      title: 'Arrival',
+      year: 2016,
+      monitored: true,
+      hasFile: false,
+      status: 'released'
+    });
+    await postHook({ eventType: 'MovieAdded', movie: { id: 3, title: 'Arrival', year: 2016 } });
+    await test.context.monitor.runOnce();
+
+    mock.state.movies.push({
+      id: 4,
+      title: 'Contact',
+      year: 1997,
+      monitored: true,
+      hasFile: false,
+      status: 'released'
+    });
+    await test.context.monitor.runOnce();
+    await postHook({ eventType: 'MovieAdded', movie: { id: 4, title: 'Contact', year: 1997 } });
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(2);
+    expect(items.filter((item) => item.body?.startsWith('Arrival'))).toMatchObject([
+      { eventType: 'MovieAdded', title: 'Added to Radarr', body: 'Arrival (2016)' }
+    ]);
+    expect(items.filter((item) => item.body?.startsWith('Contact'))).toMatchObject([
+      { eventType: 'LibraryAdded', title: 'Added to Radarr', body: 'Contact (1997)' }
+    ]);
+  });
+
+  it('maps webhook add, delete, download and health events to readable notifications', async () => {
+    const radarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${radarr.id}` });
+    const radarrToken = (radarrDetail.json().webhookUrl as string).split('/').pop()!;
+    const sonarrDetail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}` });
+    const sonarrToken = (sonarrDetail.json().webhookUrl as string).split('/').pop()!;
+
+    const postHook = (serviceId: string, token: string, payload: Record<string, unknown>) =>
+      test.app.inject({ method: 'POST', url: `/api/hooks/${serviceId}/${token}`, payload });
+
+    expect(
+      (
+        await postHook(radarr.id, radarrToken, {
+          eventType: 'MovieAdded',
+          movie: { id: 1, title: 'Dune: Part Two', year: 2024 }
+        })
+      ).statusCode
+    ).toBe(200);
+    await postHook(radarr.id, radarrToken, {
+      eventType: 'MovieDelete',
+      movie: { id: 2, title: 'Sinners', year: 2025 },
+      deletedFiles: true
+    });
+    await postHook(sonarr.id, sonarrToken, {
+      eventType: 'Download',
+      series: { id: 1, title: 'Severance', year: 2022 },
+      episodes: [{ seasonNumber: 2, episodeNumber: 7 }]
+    });
+    await postHook(sonarr.id, sonarrToken, {
+      eventType: 'EpisodeFileDelete',
+      series: { id: 1, title: 'Severance', year: 2022 },
+      seasonNumber: 2,
+      episodeNumber: 7
+    });
+    await postHook(sonarr.id, sonarrToken, { eventType: 'HealthRestored', message: 'All good' });
+
+    const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications?limit=100' });
+    const items = inbox.json().items as Array<Record<string, string>>;
+    expect(items).toHaveLength(5);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'MovieAdded',
+          category: 'library',
+          title: 'Added to Radarr',
+          body: 'Dune: Part Two (2024)',
+          url: `/library/${radarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'MovieDelete',
+          category: 'library',
+          title: 'Removed from Radarr',
+          body: 'Sinners (2025)',
+          url: `/library?service=${radarr.id}`
+        }),
+        expect.objectContaining({
+          eventType: 'Download',
+          category: 'library',
+          title: 'New episode on Sonarr',
+          body: 'Severance · S2E7',
+          url: `/library/${sonarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'EpisodeFileDelete',
+          category: 'library',
+          title: 'Episode deleted from Sonarr',
+          body: 'Severance · S2E7',
+          url: `/library/${sonarr.id}/1`
+        }),
+        expect.objectContaining({
+          eventType: 'HealthRestored',
+          category: 'health',
+          title: 'Sonarr: health restored',
+          body: 'All good',
+          url: `/settings/services/${sonarr.id}`
+        })
+      ])
+    );
+  });
+});
+
 describe('dashboard, library and calendar', () => {
   it('aggregates real values across services', async () => {
     const unreleased = mock.state.movies.find((movie) => movie.title === 'Sinners')!;

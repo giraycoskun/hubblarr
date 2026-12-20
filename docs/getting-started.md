@@ -57,6 +57,7 @@ Put Hubblarr behind an HTTPS reverse proxy (Caddy, Traefik, Nginx) or a VPN befo
 | `HUBBLARR_APP_ORIGIN` | request origin | Public origin used for CSRF checks and webhook URLs. |
 | `HUBBLARR_WEBHOOK_BASE_URL` | app origin | URL reachable by Sonarr/Radarr for webhooks. |
 | `HUBBLARR_VAPID_SUBJECT` | `mailto:admin@hubblarr.local` | VAPID contact for Web Push. |
+| `HUBBLARR_MONITOR_INTERVAL_SECONDS` | `60` | Seconds between gateway checks for server access problems and Sonarr/Radarr library additions/deletions. Set `0` to disable background checks. |
 | `HUBBLARR_STATIC_DIR` | `./dist/web` | Built PWA assets. |
 | `HUBBLARR_DOCS_DIR` | `./dist/docs` | Built Material docs served at `/docs`; the Docker image fills this automatically. |
 
@@ -84,10 +85,10 @@ The web client is an installable Progressive Web App served by your gateway. No 
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Hubblarr from the Home Screen.
 4. In **Settings → Notifications**, enable notifications and send a push test.
-5. In **Settings → [Sonarr/Radarr] → Service webhook**, copy the webhook URL into Sonarr/Radarr under **Settings → Connect → Add → Webhook**.
+5. Background checks for server access problems and Sonarr/Radarr media additions/deletions run automatically once services are connected. Optionally add a Sonarr/Radarr webhook under **Settings → Connect → Add → Webhook** from the service's webhook URL in Hubblarr for grabs, imports, renames and health events.
 6. Use the bell in the app bar for the inbox, unread state and deep links.
 
-Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings.
+Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. The native iOS app receives the same inbox notifications as local alerts after its background refresh.
 
 See [PWA setup](pwa.md) for platform-specific install steps, updates, troubleshooting and the comparison with the native client. To use the native iOS app through AltStore instead, see [Native iOS](native-ios.md).
 

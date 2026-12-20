@@ -72,8 +72,8 @@ struct InboxView: View {
                         symbol: filter == .unread ? "bell" : "bell.badge",
                         title: filter == .unread ? "No unread notifications" : "No notifications yet",
                         message: filter == .unread
-                            ? "Everything is read. New grabs, imports, health issues and test events appear here."
-                            : "Add a Sonarr or Radarr webhook in Settings → Services. Events land here and can trigger local alerts."
+                            ? "Everything is read. Library changes, server access problems and test events appear here."
+                            : "The gateway watches enabled servers and Sonarr/Radarr libraries automatically. Additions, deletions and access problems land here and can trigger local alerts."
                     )
                     .card()
                 } else {
@@ -187,7 +187,7 @@ private struct NotificationRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 11) {
-            Image(systemName: item.category.symbol)
+            Image(systemName: item.displaySymbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 34, height: 34)
@@ -226,10 +226,16 @@ private struct NotificationRow: View {
     }
 
     private var tint: Color {
+        let type = item.eventType.lowercased()
         switch item.category {
-        case .library: AppTheme.accent
-        case .health: AppTheme.warning
-        case .test: AppTheme.indigo
+        case .library:
+            if type.contains("delete") || type.contains("remove") { return AppTheme.warning }
+            return AppTheme.accent
+        case .health:
+            if type.contains("restor") || type.contains("recover") { return AppTheme.success }
+            return AppTheme.warning
+        case .test:
+            return AppTheme.indigo
         }
     }
 

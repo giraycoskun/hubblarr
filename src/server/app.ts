@@ -8,6 +8,7 @@ import { Db } from './db';
 import { AdminService } from './admin';
 import { AuthService } from './auth';
 import { PushService } from './push';
+import { ServiceMonitor } from './monitor';
 import { Store } from './store';
 import { HttpError, UpstreamError } from './errors';
 import type { AppContext } from './context';
@@ -66,13 +67,18 @@ export async function buildApp(config: Config, db: Db, options: { logger?: boole
   });
 
   const store = new Store(db, config.masterKey);
-  const context: AppContext = {
+  const baseContext = {
     config,
     store,
     auth: new AuthService(store, config),
     admin: new AdminService(store, config),
     push: new PushService(store, config)
   };
+  const context: AppContext = { ...baseContext, monitor: new ServiceMonitor(baseContext) };
+
+  app.addHook('onClose', async () => {
+    context.monitor.stop();
+  });
 
   await app.register(cookie);
 

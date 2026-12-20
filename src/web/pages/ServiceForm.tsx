@@ -351,8 +351,9 @@ export function ServiceForm() {
             <h2>Service webhook</h2>
           </div>
           <p>
-            In {SERVICE_META[type].label}, open Settings → Connect → Add → Webhook, paste this URL and enable
-            grabs, imports, health issues and test. Hubblarr will push those events to your registered phones.
+            Hubblarr checks this server and its library in the background for access problems, additions and
+            deletions. To also receive grabs, imports, renames and health events, open {SERVICE_META[type].label} →
+            Settings → Connect → Add → Webhook, paste this URL and enable grabs, imports, health issues and test.
           </p>
           <div className="copy-row">
             <textarea

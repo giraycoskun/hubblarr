@@ -41,6 +41,7 @@ async function appFor(files: { dir: string; web: string; docs: string }) {
     staticDir: files.web,
     docsDir: files.docs,
     sessionTtlDays: 30,
+    monitorIntervalSeconds: 0,
     isProduction: true,
     deploymentEnv: 'production',
     logLevel: 'silent'

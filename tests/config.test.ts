@@ -62,6 +62,36 @@ describe('configuration', () => {
     expect(config.logLevel).toBe('info');
   });
 
+  it('parses the background monitor interval, defaulting to 60 seconds', () => {
+    const key = randomBytes(32).toString('base64');
+    const defaultConfig = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key
+    });
+    expect(defaultConfig.monitorIntervalSeconds).toBe(60);
+
+    const custom = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: '15'
+    });
+    expect(custom.monitorIntervalSeconds).toBe(15);
+
+    const disabled = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: '0'
+    });
+    expect(disabled.monitorIntervalSeconds).toBe(0);
+
+    const invalid = loadConfig({
+      HUBBLARR_DATA_DIR: tempDir(),
+      HUBBLARR_MASTER_KEY: key,
+      HUBBLARR_MONITOR_INTERVAL_SECONDS: 'soon'
+    });
+    expect(invalid.monitorIntervalSeconds).toBe(60);
+  });
+
   it('prefers HUBBLARR_ADMIN_TOKEN and falls back to HUBBLARR_SETUP_TOKEN', () => {
     const key = randomBytes(32).toString('base64');
     const preferred = loadConfig({

@@ -188,7 +188,7 @@ export function NotificationsPage() {
           <p>
             {subscribed
               ? 'This device is registered. Send a test to verify delivery.'
-              : 'Enable this device to verify push delivery. Service alerts use the same channel once configured.'}
+              : 'Enable this device to verify push delivery. Library changes and server access problems use the same channel.'}
           </p>
           {config.data ? (
             <p className="muted-text">
@@ -236,9 +236,9 @@ export function NotificationsPage() {
         {prefs.map((preference) => {
           const copy =
             preference.category === 'library'
-              ? { title: 'Library events', detail: 'Grabs, imports, deletions and other Sonarr/Radarr activity.' }
+              ? { title: 'Library additions & deletions', detail: 'Media added or removed, new files and other Sonarr/Radarr events.' }
               : preference.category === 'health'
-                ? { title: 'Health issues', detail: 'Service warnings and health-check problems.' }
+                ? { title: 'Server access & health', detail: 'Unreachable servers, authentication failures, recoveries and health warnings.' }
                 : { title: 'Test events', detail: 'Webhook tests from service settings.' };
           return (
             <div className="preference-row" key={preference.category}>
@@ -272,9 +272,10 @@ export function NotificationsPage() {
       <div className="privacy-card">
         <CheckCircle2 size={18} aria-hidden="true" />
         <p>
-          Alerts are delivered through your browser’s push service (APNs on iOS, FCM on Android and
-          Chrome). Configure a webhook on each Sonarr or Radarr service to send grabs, imports and
-          health issues here. Credentials stay in your stack.
+          The gateway checks enabled services and Sonarr/Radarr libraries in the background for media
+          additions, deletions and server access problems. Sonarr/Radarr webhooks add grabs, imports
+          and health updates, and alerts reach this device through your browser’s push service (APNs
+          on iOS, FCM on Android and Chrome). Credentials stay in your stack.
         </p>
       </div>
     </div>

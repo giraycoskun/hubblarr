@@ -44,7 +44,10 @@ flowchart TD
 5. Open **More → Notifications** (Settings on the web layout), enable
    notifications and send a push test. On iPhone and iPad, Web Push requires the
    installed Home Screen app plus the system notification permission prompt.
-6. To connect webhooks, open a Sonarr or Radarr service in Hubblarr, copy its
+6. The gateway checks enabled servers and Sonarr/Radarr libraries in the
+   background for access problems and media additions/deletions, so no webhook
+   is required for those alerts. To also forward grabs, imports, renames and
+   health events, open a Sonarr or Radarr service in Hubblarr, copy its
    **Service webhook** URL, then add it in Sonarr or Radarr under
    **Settings → Connect → Add → Webhook**. Use the gateway's test-event button
    to confirm the event lands in the inbox.
@@ -61,8 +64,10 @@ flowchart TD
 - The gateway session uses an HttpOnly cookie scoped to the gateway origin.
   Upstream API keys and service passwords stay encrypted in the gateway
   database and never enter browser storage.
-- Web Push is delivered by the gateway while it is running. The phone's focus
-  mode and browser permission determine when the notification is shown.
+- Web Push is delivered by the gateway while it is running. The gateway keeps
+  checking enabled servers and Sonarr/Radarr libraries even when the PWA is
+  closed, and the phone's focus mode and browser permission determine when the
+  notification is shown.
 
 ## PWA or native iOS?
 
@@ -89,6 +94,7 @@ production release flow and resource links.
 | Add to Home Screen is missing | Open the gateway in Safari on iPhone/iPad over HTTPS. Chrome/Firefox on iOS cannot add a web app to the Home Screen. |
 | No install prompt on Android/desktop | Use the browser menu's Install app or Add to Home screen action. |
 | Notification toggle is missing or no push arrives | Install the PWA first, allow notifications in iOS/Android settings, confirm the gateway uses HTTPS and a stable public origin. Send a push test from the installed app. |
+| Library changes or server access problems do not appear | Confirm `HUBBLARR_MONITOR_INTERVAL_SECONDS` is not `0`, the relevant library/server-access toggles are on under **Settings → Notifications**, and your account has access to the affected service. |
 | Webhook events do not appear | Make sure `HUBBLARR_WEBHOOK_BASE_URL` (or the request origin) is reachable by Sonarr/Radarr, and paste the exact service webhook URL into each service. |
 | An update is not appearing | Reload or relaunch the installed PWA, apply the service worker update prompt, and confirm the gateway is running the new image tag. |
 | Gateway unreachable | Check DNS, TLS certificate, reverse proxy and VPN. The PWA is only a client; the gateway must be reachable for live data. |

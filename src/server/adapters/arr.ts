@@ -266,16 +266,14 @@ export class ArrAdapter implements ServiceAdapter {
     return { appName: status.appName ?? this.service.type, version: status.version ?? 'unknown' };
   }
 
-  private async rawLibrary(): Promise<RawSeries[] | RawMovie[]> {
-    return cache.getOrSet(
-      serviceCacheKey(this.service.id, 'raw-library'),
-      LIBRARY_TTL_MS,
-      () => this.get<RawSeries[] | RawMovie[]>(this.type === 'sonarr' ? '/series' : '/movie')
-    );
+  private async rawLibrary(fresh = false): Promise<RawSeries[] | RawMovie[]> {
+    const load = () => this.get<RawSeries[] | RawMovie[]>(this.type === 'sonarr' ? '/series' : '/movie');
+    if (fresh) return load();
+    return cache.getOrSet(serviceCacheKey(this.service.id, 'raw-library'), LIBRARY_TTL_MS, load);
   }
 
-  async library(): Promise<LibraryItem[]> {
-    const raw = await this.rawLibrary();
+  async library(options: { fresh?: boolean } = {}): Promise<LibraryItem[]> {
+    const raw = await this.rawLibrary(Boolean(options.fresh));
     if (this.type === 'sonarr') {
       return (raw as RawSeries[])
         .map((series) => this.normalizeSeries(series))

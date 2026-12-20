@@ -186,6 +186,22 @@ const MIGRATIONS: string[] = [
 
   DROP TABLE services;
   ALTER TABLE services_new RENAME TO services;
+  `,
+  `
+  CREATE TABLE service_monitor_state (
+    service_id TEXT PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
+    health_status TEXT NOT NULL DEFAULT 'unknown' CHECK (health_status IN ('ok', 'error', 'unknown')),
+    health_message TEXT,
+    health_checked_at TEXT,
+    health_changed_at TEXT,
+    library_snapshot TEXT,
+    library_checked_at TEXT,
+    updated_at TEXT NOT NULL
+  );
+  `,
+  `
+  ALTER TABLE notifications ADD COLUMN source_key TEXT;
+  CREATE INDEX notifications_source_idx ON notifications(user_id, source_key, created_at);
   `
 ];
 

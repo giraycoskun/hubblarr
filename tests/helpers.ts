@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { buildApp } from '../src/server/app';
 import type { Config } from '../src/server/config';
+import type { AppContext } from '../src/server/context';
 import { Db } from '../src/server/db';
 
 export const TEST_ADMIN_TOKEN = 'test-admin-token';
@@ -12,6 +13,7 @@ export const TEST_PASSWORD = 'correct-horse-battery';
 
 export interface TestApp {
   app: FastifyInstance;
+  context: AppContext;
   db: Db;
   config: Config;
   dataDir: string;
@@ -32,14 +34,16 @@ export async function createTestApp(): Promise<TestApp> {
     staticDir: join(dataDir, 'web'),
     docsDir: join(dataDir, 'docs'),
     sessionTtlDays: 30,
+    monitorIntervalSeconds: 0,
     isProduction: false,
     deploymentEnv: 'production',
     logLevel: 'silent'
   };
   const db = new Db(':memory:');
-  const { app } = await buildApp(config, db, { logger: false });
+  const { app, context } = await buildApp(config, db, { logger: false });
   return {
     app,
+    context,
     db,
     config,
     dataDir,
