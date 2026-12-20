@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
 ### Added
 
 - Read-only Audiobookshelf and Grimmory integrations, including add/edit
