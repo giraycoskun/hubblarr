@@ -1195,6 +1195,11 @@ textarea::placeholder {
   border: 1px solid transparent;
 }
 
+.service-icon-logo {
+  display: block;
+  object-fit: contain;
+}
+
 .service-icon-sonarr {
   color: #93c5fd;
   background: rgba(59, 130, 246, 0.14);
@@ -5066,10 +5071,16 @@ textarea::placeholder {
   border: 1px solid transparent;
 }
 
-.landing-integration-group-icon-library {
+.landing-integration-group-icon-media {
   color: #93c5fd;
   background: rgba(59, 130, 246, 0.14);
   border-color: rgba(59, 130, 246, 0.22);
+}
+
+.landing-integration-group-icon-arr {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.22);
 }
 
 .landing-integration-group-icon-downloads {

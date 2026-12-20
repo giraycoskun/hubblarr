@@ -24,6 +24,16 @@ source tree and container image.
 - Data is made available under CC-BY-4.0; attribution: Can I Use / caniuse-lite
   contributors.
 
+### Service icons — CC-BY-4.0
+
+- Source: <https://github.com/selfhst/icons> (`public/service-icons/*.svg`)
+- License: Creative Commons Attribution 4.0 International
+  (<https://creativecommons.org/licenses/by/4.0/>)
+- Bundled unmodified for Sonarr, Radarr, Bazarr, Prowlarr, qBittorrent,
+  SABnzbd, Seerr, Jellyfin, Beszel and Uptime Kuma.
+- Service names and logos are trademarks of their respective projects and are
+  shown only to identify supported integrations.
+
 ### BlueOak-1.0.0
 
 The BlueOak Model License is a permissive license. Packages under it are listed

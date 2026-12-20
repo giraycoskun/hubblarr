@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useState } from 'react';
-import { AlertTriangle, Activity, Captions, Clapperboard, Download, HeartPulse, Inbox, MessagesSquare, MonitorPlay, RefreshCw, Search, Tv } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ServiceStatus, ServiceType } from '../../shared/types';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -204,24 +204,18 @@ export function Segmented<T extends string>({
   );
 }
 
-const SERVICE_ICONS: Record<ServiceType, typeof Tv> = {
-  sonarr: Tv,
-  radarr: Clapperboard,
-  qbittorrent: Download,
-  sabnzbd: Inbox,
-  seerr: MessagesSquare,
-  bazarr: Captions,
-  prowlarr: Search,
-  jellyfin: MonitorPlay,
-  beszel: Activity,
-  'uptime-kuma': HeartPulse
-};
-
 export function ServiceIcon({ type, size = 18 }: { type: ServiceType; size?: number }) {
-  const Icon = SERVICE_ICONS[type];
   return (
     <span className={`service-icon service-icon-${type}`} aria-hidden="true">
-      <Icon size={size} />
+      <img
+        className="service-icon-logo"
+        src={`/service-icons/${type}.svg`}
+        alt=""
+        width={size}
+        height={size}
+        decoding="async"
+        draggable={false}
+      />
     </span>
   );
 }

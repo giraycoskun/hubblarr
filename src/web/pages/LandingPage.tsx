@@ -13,6 +13,7 @@ import {
   Linkedin,
   Mail,
   MessageSquarePlus,
+  MonitorPlay,
   Pause,
   Play,
   Plug,
@@ -30,29 +31,41 @@ import { useToast } from '../components/Toast';
 import { Button, ServiceIcon } from '../components/ui';
 import { errorText } from '../lib';
 
-const LANDING_INTEGRATIONS: { type: ServiceType; description: string }[] = [
-  { type: 'sonarr', description: 'TV libraries and automation' },
-  { type: 'radarr', description: 'Movie libraries and automation' },
-  { type: 'qbittorrent', description: 'Torrent downloads' },
-  { type: 'sabnzbd', description: 'Usenet downloads' },
-  { type: 'seerr', description: 'Media requests and discovery' },
-  { type: 'bazarr', description: 'Subtitle automation' },
-  { type: 'prowlarr', description: 'Indexer management' },
-  { type: 'jellyfin', description: 'Media server health' },
-  { type: 'beszel', description: 'Server monitoring' },
-  { type: 'uptime-kuma', description: 'Uptime monitoring' }
+type LandingServiceGroupKey = 'media' | 'arr' | 'downloads' | 'integrations';
+
+const LANDING_INTEGRATIONS: {
+  type: ServiceType;
+  group: LandingServiceGroupKey;
+  description: string;
+}[] = [
+  { type: 'jellyfin', group: 'media', description: 'Media server health' },
+  { type: 'sonarr', group: 'arr', description: 'TV libraries and automation' },
+  { type: 'radarr', group: 'arr', description: 'Movie libraries and automation' },
+  { type: 'bazarr', group: 'arr', description: 'Subtitle automation' },
+  { type: 'prowlarr', group: 'arr', description: 'Indexer management' },
+  { type: 'qbittorrent', group: 'downloads', description: 'Torrent downloads' },
+  { type: 'sabnzbd', group: 'downloads', description: 'Usenet downloads' },
+  { type: 'seerr', group: 'integrations', description: 'Media requests and discovery' },
+  { type: 'beszel', group: 'integrations', description: 'Server monitoring' },
+  { type: 'uptime-kuma', group: 'integrations', description: 'Uptime monitoring' }
 ];
 
 const LANDING_SERVICE_GROUPS: {
-  key: 'library' | 'downloads' | 'integrations';
+  key: LandingServiceGroupKey;
   title: string;
   description: string;
   icon: typeof Clapperboard;
 }[] = [
   {
-    key: 'library',
+    key: 'media',
     title: 'Media',
-    description: 'TV and movie libraries, release calendars and automation.',
+    description: 'Jellyfin media server health and playback status.',
+    icon: MonitorPlay
+  },
+  {
+    key: 'arr',
+    title: '*arr',
+    description: 'TV, movie, subtitle and indexer automation for your library.',
     icon: Clapperboard
   },
   {
@@ -64,7 +77,7 @@ const LANDING_SERVICE_GROUPS: {
   {
     key: 'integrations',
     title: 'Integrations',
-    description: 'Requests, subtitles, indexers, playback and infrastructure monitoring.',
+    description: 'Requests, discovery and infrastructure monitoring.',
     icon: Plug
   }
 ];
@@ -545,7 +558,7 @@ export function LandingPage({
           <div className="landing-integration-groups">
             {LANDING_SERVICE_GROUPS.map(({ key, title, description, icon: GroupIcon }) => {
               const services = LANDING_INTEGRATIONS.filter(
-                ({ type }) => SERVICE_META[type].group === key
+                ({ group }) => group === key
               );
               if (services.length === 0) return null;
               const headingId = `landing-service-group-${key}`;
@@ -573,7 +586,7 @@ export function LandingPage({
                   <div className="landing-integration-grid">
                     {services.map(({ type, description: serviceDescription }) => (
                       <div className="landing-integration" key={type}>
-                        <ServiceIcon type={type} size={21} />
+                        <ServiceIcon type={type} size={24} />
                         <div>
                           <strong>{SERVICE_META[type].label}</strong>
                           <span>{serviceDescription}</span>

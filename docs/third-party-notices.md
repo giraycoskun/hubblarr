@@ -17,6 +17,13 @@ Hubblarr is built with the following production dependencies and their transitiv
 - Used by the web build toolchain for browser compatibility data, not as a runtime dependency of the gateway.
 - Data is made available under CC-BY-4.0; attribution: Can I Use / caniuse-lite contributors.
 
+### Service icons — CC-BY-4.0
+
+- Source: [selfh.st/icons](https://github.com/selfhst/icons) (`public/service-icons/*.svg`)
+- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
+- Bundled unmodified for Sonarr, Radarr, Bazarr, Prowlarr, qBittorrent, SABnzbd, Seerr, Jellyfin, Beszel and Uptime Kuma.
+- Service names and logos are trademarks of their respective projects and are shown only to identify supported integrations.
+
 ## Production dependency summary
 
 | License | Packages |

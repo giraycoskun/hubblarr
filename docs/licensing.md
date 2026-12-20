@@ -80,6 +80,13 @@ the AGPL. Hubblarr uses the package unmodified; its source is available from
 `caniuse-lite` is build tooling for browser compatibility data, not a runtime
 dependency. Attribution is included in the notices.
 
+### CC-BY-4.0: bundled service icons
+
+Service icons in `public/service-icons/` come from
+[selfh.st/icons](https://github.com/selfhst/icons) under CC BY 4.0. Attribution
+is included in the notices; service names and logos remain trademarks of their
+respective projects.
+
 See [Third-party notices](third-party-notices.md) for the dependency inventory and
 special notices. The canonical file is also at the repository root:
 [`THIRD_PARTY_NOTICES.md`](https://github.com/giraycoskun/hubblarr/blob/main/THIRD_PARTY_NOTICES.md).

@@ -11,8 +11,11 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ### Changed
 
-- The landing page now groups supported services into Media, Downloads and
-  Integrations sections with larger service icons and group headers.
+- The landing page now groups supported services into Media (Jellyfin),
+  *arr (Sonarr, Radarr, Bazarr, Prowlarr), Downloads and Integrations sections
+  with group headers and counts.
+- Web service tiles, including landing integration cards, now display each
+  service's official logo instead of a generic icon.
 
 ## [0.3.0] - 2026-12-20
 
