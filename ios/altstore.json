@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.3.0/Hubblarr.ipa",
+          "size": 1229183,
+          "version": "0.3.0",
+          "date": "2026-12-20T12:51:13Z",
+          "localizedDescription": "The Inbox now displays event-specific icons for library additions, deletions,\nupgrades and server access problems/recoveries, with deep links to the media\nor affected service.\nNotification settings describe the gateway's automatic library and server\naccess alerts and how they arrive as local notifications.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.2.5/Hubblarr.ipa",
           "size": 1228290,
           "version": "0.2.5",
