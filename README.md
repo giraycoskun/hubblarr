@@ -6,7 +6,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 
 **Release notes:** [gateway and PWA](CHANGELOG.md) · [native iOS](ios/CHANGELOG.md).
 
-**Status:** Pre-release `0.3.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
+**Status:** Pre-release `0.3.0`. Expect breaking changes between builds; keep backups and avoid exposing the app publicly until you are comfortable with the risk. Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma use their documented HTTP APIs and are exercised end to end against a local mock stack; first-hand verification against your exact upstream versions is the next step. The remaining Helmarr integrations and native iOS limitations are tracked in [`docs/features-user-stories.md`](docs/features-user-stories.md). The native client lives in [`ios/`](ios/README.md) and shares the same gateway API.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -14,7 +14,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 
 ## What works
 
-- **Connections:** add, edit, test and remove multiple Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma instances. Credentials are encrypted at rest with AES-256-GCM.
+- **Connections:** add, edit, test and remove multiple Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma instances. Credentials are encrypted at rest with AES-256-GCM.
 - **Dashboard:** library completeness split into movies and TV episodes, with missing movie/episode counts; service health, live download speeds, queue counts and upcoming media.
 - **Library:** combined Sonarr/Radarr library, search, TV/movies, missing, watched (from Jellyfin) and service filters, pagination and item details, plus a missing-titles view for tracked media.
 - **Actions:** monitor series, seasons and movies; automatic searches; interactive release search and grab; remove with optional file deletion; add media with quality profile, root folder and Sonarr monitoring options.
@@ -22,7 +22,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 - **Downloads:** qBittorrent and SABnzbd queue aggregation, progress, speeds, ETA, pause/resume and delete with optional files; qBittorrent shows counts for every torrent status.
 - **Household:** owner and member accounts, server-enforced per-service grants, session revocation.
 - **Operator console:** token-protected analytics, user administration and an integration-request queue with an optional contact email.
-- **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, and read-only Uptime Kuma status-page monitoring with monitor status, 24-hour uptime, response times, active incidents and scheduled maintenance, each linked from the dashboard. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`. Uptime Kuma uses a published status page with no credentials: enter the status page URL, for example `http://192.168.1.10:3001/status/default`, or the hub root URL for the `default` slug.
+- **Integrations:** Seerr request pipeline with approve/decline actions, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, read-only Audiobookshelf library, audio-track and recently-added stats, read-only Grimmory library counts plus in-progress and recently-added books, read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, and read-only Uptime Kuma status-page monitoring with monitor status, 24-hour uptime, response times, active incidents and scheduled maintenance, each linked from the dashboard. Audiobookshelf authenticates with a user API token from **Config → Users → your account**; enter the server URL, for example `http://192.168.1.10:13378`. Grimmory uses a local username and password and signs in through its API; enter the server URL, for example `http://192.168.1.10:6060`. Beszel authenticates with a user API key created under **Settings → API keys**; enter the hub root URL, for example `http://192.168.1.10:8090`. Uptime Kuma uses a published status page with no credentials: enter the status page URL, for example `http://192.168.1.10:3001/status/default`, or the hub root URL for the `default` slug.
 - **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, background checks for Sonarr/Radarr media additions, deletions, upgrades and server access problems, and optional Sonarr/Radarr webhooks for grabs, imports, renames and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
 - **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed AltStore/SideStore IPA; no paid Apple Developer account.
@@ -64,7 +64,7 @@ npm install
 npm run demo
 ```
 
-Open `http://localhost:8787` and sign in with **`demo` / `hubblarr-demo`**. The demo starts mock Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma upstreams, seeds those connections, and resets its data on every run. It is for local evaluation only; do not expose it to the internet.
+Open `http://localhost:8787` and sign in with **`demo` / `hubblarr-demo`**. The demo starts mock Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma upstreams, seeds those connections, and resets its data on every run. It is for local evaluation only; do not expose it to the internet.
 
 ## Run your own instance
 
@@ -151,7 +151,7 @@ xcodebuild test -project Hubblarr.xcodeproj -scheme Hubblarr \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, background service/library monitoring, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Beszel/Uptime Kuma integration showcases.
+The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, background service/library monitoring, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Audiobookshelf/Grimmory/Beszel/Uptime Kuma integration showcases.
 
 GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
 
@@ -186,6 +186,6 @@ The production dependency audit found MIT, ISC, BlueOak, BSD, Apache-2.0 and one
 
 ## Scope
 
-Implemented: Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma. Planned but not implemented: Lidarr, Jackett, NZBHydra2, Plex, Emby, Tautulli, Jellystat, Tracearr, Tdarr, Unraid, SSH/SFTP/Wake-on-LAN and Wizarr. Seerr supports request approval/decline; Bazarr, Prowlarr, Jellyfin, Beszel and Uptime Kuma are currently read-only. Manual subtitle search/download, indexer editing, Jellyfin actions, Beszel and Uptime Kuma administration are not implemented.
+Implemented: Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma. Planned but not implemented: Lidarr, Jackett, NZBHydra2, Plex, Emby, Tautulli, Jellystat, Tracearr, Tdarr, Unraid, SSH/SFTP/Wake-on-LAN and Wizarr. Seerr supports request approval/decline; Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma are currently read-only. Manual subtitle search/download, indexer editing, Jellyfin/Audiobookshelf/Grimmory actions, and Beszel and Uptime Kuma administration are not implemented.
 
 Native client: the SwiftUI app in [`ios/`](ios/README.md) covers the same dashboard, library, calendar, downloads, inbox, integrations and household screens. Accepted native limits in the self-signed release: no Home Screen widgets, no Siri/App Intents and no APNs; the app uses local alerts after background refresh. See [Native iOS](docs/native-ios.md), the [technical plan](docs/technical-plan.md) and the [user stories](docs/features-user-stories.md).

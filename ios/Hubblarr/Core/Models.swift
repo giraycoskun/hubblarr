@@ -21,6 +21,8 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
     case bazarr
     case prowlarr
     case jellyfin
+    case audiobookshelf
+    case grimmory
     case beszel
     case uptimeKuma = "uptime-kuma"
     case unknown
@@ -60,6 +62,12 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
         case .jellyfin:
             ServiceMeta(label: "Jellyfin", shortLabel: "Jellyfin", group: .integrations, credential: .apiKey,
                         hint: "Media server health", symbol: "play.tv.fill", tint: .init(hex: 0x9B8CFF))
+        case .audiobookshelf:
+            ServiceMeta(label: "Audiobookshelf", shortLabel: "Audiobooks", group: .integrations, credential: .apiKey,
+                        hint: "Audiobook and podcast library", symbol: "headphones", tint: .init(hex: 0xD9A441))
+        case .grimmory:
+            ServiceMeta(label: "Grimmory", shortLabel: "Books", group: .integrations, credential: .login,
+                        hint: "Ebooks, comics and audiobooks", symbol: "books.vertical.fill", tint: .init(hex: 0xF16422))
         case .beszel:
             ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .integrations, credential: .apiKey,
                         hint: "Server monitoring", symbol: "waveform.path.ecg", tint: .init(hex: 0x4ED6A8))

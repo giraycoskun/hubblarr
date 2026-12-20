@@ -26,6 +26,19 @@ struct ServiceEditorView: View {
 
     private var editing: Bool { serviceId != nil }
 
+    private var urlPlaceholder: String {
+        switch type {
+        case .uptimeKuma: "http://192.168.1.10:3001/status/default"
+        case .audiobookshelf: "http://192.168.1.10:13378"
+        case .grimmory: "http://192.168.1.10:6060"
+        default: "http://192.168.1.10:8989"
+        }
+    }
+
+    private var apiKeyPlaceholder: String {
+        type == .audiobookshelf ? "Config → Users → API token" : "Settings → General → API key"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -141,7 +154,7 @@ struct ServiceEditorView: View {
             FormField(
                 title: "Server URL",
                 text: $baseUrl,
-                placeholder: type == .uptimeKuma ? "http://192.168.1.10:3001/status/default" : "http://192.168.1.10:8989",
+                placeholder: urlPlaceholder,
                 keyboard: .URL,
                 capitalization: .never
             )
@@ -156,7 +169,7 @@ struct ServiceEditorView: View {
                 FormField(
                     title: "API key",
                     text: $apiKey,
-                    placeholder: editing ? "Leave blank to keep the current key" : "Settings → General → API key",
+                    placeholder: editing ? "Leave blank to keep the current key" : apiKeyPlaceholder,
                     secure: true,
                     capitalization: .never
                 )

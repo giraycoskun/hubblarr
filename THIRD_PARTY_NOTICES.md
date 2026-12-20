@@ -30,7 +30,7 @@ source tree and container image.
 - License: Creative Commons Attribution 4.0 International
   (<https://creativecommons.org/licenses/by/4.0/>)
 - Bundled unmodified for Sonarr, Radarr, Bazarr, Prowlarr, qBittorrent,
-  SABnzbd, Seerr, Jellyfin, Beszel and Uptime Kuma.
+  SABnzbd, Seerr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma.
 - Service names and logos are trademarks of their respective projects and are
   shown only to identify supported integrations.
 

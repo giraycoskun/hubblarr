@@ -180,7 +180,7 @@ migration already ran, and confirm `/api/health` and `/` respond.
 Sign in as the owner, open **Settings → Add service**, enter the service URL
 and credentials, and use **Test connection** before saving. Supported services
 are Sonarr, Radarr, qBittorrent, SABnzbd, Seerr, Bazarr, Prowlarr, Jellyfin,
-Beszel and Uptime Kuma.
+Audiobookshelf, Grimmory, Beszel and Uptime Kuma.
 
 - **Sonarr and Radarr:** create an API key under **Settings → General**.
   Hubblarr checks the server and its library automatically for access problems
@@ -188,6 +188,14 @@ Beszel and Uptime Kuma.
   Hubblarr into each app under **Settings → Connect → Add → Webhook** and
   enable grabs, imports and health to receive more detailed webhook events.
 - **qBittorrent:** uses its web UI username and password.
+- **Audiobookshelf:** create an API token under **Config → Users → your
+  account** and enter the server URL, for example `http://192.168.1.10:13378`.
+  Hubblarr shows library counts, audio-track stats, recent items and server
+  health.
+- **Grimmory:** uses a local Grimmory username and password and signs in
+  through its API. Enter the server URL, for example
+  `http://192.168.1.10:6060`. Hubblarr shows library counts, audiobook/ebook
+  totals, books in progress, recently added titles and server health.
 - **Beszel:** create a user API key under **Settings → API keys** and enter the
   hub root URL, for example `http://192.168.1.10:8090`.
 - **Uptime Kuma:** uses a published status page and needs no credential. Enter
@@ -217,4 +225,6 @@ not required to self-host Hubblarr.
 | Login redirects or cookies do not stick | Set `HUBBLARR_APP_ORIGIN` to the exact HTTPS origin and `HUBBLARR_SECURE_COOKIES=true`, then restart the gateway. |
 | PWA install or push is unavailable | Open the HTTPS URL in Safari or Chrome, and install to the Home Screen before enabling notifications. Plain HTTP and untrusted certificates are not sufficient on iPhone. |
 | Uptime Kuma says the status page was not found | Check the URL and slug. Monitors must be assigned to a published status page; `http://host:3001` uses the `default` slug. |
+| Audiobookshelf reports authentication failed | Generate a fresh API token under **Config → Users → your account** and paste it into the API token field. |
+| Grimmory rejects the username or password | Use a local Grimmory account with library access. Accounts restricted to OIDC-only sign-in need an admin-created local account or an account that can use password login. |
 | Admin console says not configured | Set `HUBBLARR_ADMIN_TOKEN` in `.env` and recreate the container. |

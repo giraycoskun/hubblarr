@@ -206,6 +206,19 @@ describe('integration showcases', () => {
       type: 'uptime-kuma',
       baseUrl: `${mock.url}/uptime-kuma`
     });
+    const audiobookshelf = await createService(test.app, cookie, {
+      name: 'Audiobookshelf',
+      type: 'audiobookshelf',
+      baseUrl: `${mock.url}/audiobookshelf`,
+      apiKey: 'test-api-key'
+    });
+    const grimmory = await createService(test.app, cookie, {
+      name: 'Grimmory',
+      type: 'grimmory',
+      baseUrl: `${mock.url}/grimmory`,
+      username: 'admin',
+      password: 'adminadmin'
+    });
 
     const seerrView = await authed(test.app, cookie, {
       method: 'GET',
@@ -334,6 +347,43 @@ describe('integration showcases', () => {
     });
     expect(uptimeKumaTest.statusCode).toBe(200);
     expect(uptimeKumaTest.json()).toMatchObject({ ok: true, appName: 'Uptime Kuma' });
+
+    const audiobookshelfView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${audiobookshelf.id}/integration`
+    });
+    expect(audiobookshelfView.statusCode).toBe(200);
+    expect(audiobookshelfView.json().health).toMatchObject({
+      status: 'ok',
+      appName: 'Audiobookshelf',
+      version: '2.39.0'
+    });
+    expect(audiobookshelfView.json().metrics).toEqual([
+      { label: 'Libraries', value: '2' },
+      { label: 'Titles', value: '15' },
+      { label: 'Audio tracks', value: '86' },
+      { label: 'Total duration', value: '5d 0h' }
+    ]);
+
+    const grimmoryView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${grimmory.id}/integration`
+    });
+    expect(grimmoryView.statusCode).toBe(200);
+    expect(grimmoryView.json().health).toMatchObject({
+      status: 'ok',
+      appName: 'Grimmory',
+      version: '3.6.0'
+    });
+    expect(grimmoryView.json().metrics).toEqual([
+      { label: 'Libraries', value: '2' },
+      { label: 'Books', value: '14' },
+      { label: 'Audiobooks', value: '4' },
+      { label: 'Ebooks', value: '7' }
+    ]);
+    expect(
+      grimmoryView.json().sections.find((section: { title: string }) => section.title === 'In progress').items
+    ).toHaveLength(2);
 
     const unsupported = await authed(test.app, cookie, {
       method: 'GET',

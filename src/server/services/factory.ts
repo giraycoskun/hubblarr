@@ -1,6 +1,8 @@
 import { arrAdapter } from '../adapters/arr';
+import { AudiobookshelfAdapter } from '../adapters/audiobookshelf';
 import { BazarrAdapter } from '../adapters/bazarr';
 import { BeszelAdapter } from '../adapters/beszel';
+import { GrimmoryAdapter } from '../adapters/grimmory';
 import { JellyfinAdapter } from '../adapters/jellyfin';
 import { ProwlarrAdapter } from '../adapters/prowlarr';
 import { QbittorrentAdapter } from '../adapters/qbittorrent';
@@ -31,6 +33,10 @@ export function createServiceAdapter(
       return new ProwlarrAdapter(service, secrets);
     case 'jellyfin':
       return new JellyfinAdapter(service, secrets);
+    case 'audiobookshelf':
+      return new AudiobookshelfAdapter(service, secrets);
+    case 'grimmory':
+      return new GrimmoryAdapter(service, secrets);
     case 'beszel':
       return new BeszelAdapter(service, secrets);
     case 'uptime-kuma':

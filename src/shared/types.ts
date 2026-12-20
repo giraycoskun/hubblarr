@@ -7,6 +7,8 @@ export type ServiceType =
   | 'bazarr'
   | 'prowlarr'
   | 'jellyfin'
+  | 'audiobookshelf'
+  | 'grimmory'
   | 'beszel'
   | 'uptime-kuma';
 export type MediaKind = 'series' | 'movie';
@@ -444,6 +446,23 @@ export const SERVICE_META: Record<
     group: 'integrations',
     credential: 'apiKey',
     hint: 'Media server health'
+  },
+  audiobookshelf: {
+    label: 'Audiobookshelf',
+    shortLabel: 'Audiobooks',
+    group: 'integrations',
+    credential: 'apiKey',
+    hint: 'Audiobook and podcast library',
+    apiKeyPlaceholder: 'Config → Users → your account → API token',
+    urlPlaceholder: 'http://192.168.1.10:13378'
+  },
+  grimmory: {
+    label: 'Grimmory',
+    shortLabel: 'Books',
+    group: 'integrations',
+    credential: 'login',
+    hint: 'Ebooks, comics and audiobooks',
+    urlPlaceholder: 'http://192.168.1.10:6060'
   },
   beszel: {
     label: 'Beszel',

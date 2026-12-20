@@ -208,6 +208,24 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, source_key)
   );
   CREATE INDEX notification_dedupe_created_idx ON notification_dedupe(created_at);
+  `,
+  `
+  CREATE TABLE services_new (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('sonarr', 'radarr', 'qbittorrent', 'sabnzbd', 'seerr', 'bazarr', 'prowlarr', 'jellyfin', 'beszel', 'uptime-kuma', 'audiobookshelf', 'grimmory')),
+    base_url TEXT NOT NULL,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  INSERT INTO services_new (id, name, type, base_url, config_json, enabled, created_at, updated_at)
+  SELECT id, name, type, base_url, config_json, enabled, created_at, updated_at FROM services;
+
+  DROP TABLE services;
+  ALTER TABLE services_new RENAME TO services;
   `
 ];
 

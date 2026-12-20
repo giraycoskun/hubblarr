@@ -6,6 +6,12 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- Read-only Audiobookshelf and Grimmory integrations, including add/edit
+  service forms with the right credential fields and native integration detail
+  screens for library metrics, recent activity and server health.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

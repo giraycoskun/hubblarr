@@ -83,6 +83,19 @@ if (context.store.listServices().length === 0) {
     apiKey: 'test-api-key'
   });
   context.store.createService({
+    name: 'Audiobookshelf',
+    type: 'audiobookshelf',
+    baseUrl: `${mock.url}/audiobookshelf`,
+    apiKey: 'test-api-key'
+  });
+  context.store.createService({
+    name: 'Grimmory',
+    type: 'grimmory',
+    baseUrl: `${mock.url}/grimmory`,
+    username: 'admin',
+    password: 'adminadmin'
+  });
+  context.store.createService({
     name: 'Beszel',
     type: 'beszel',
     baseUrl: `${mock.url}/beszel`,

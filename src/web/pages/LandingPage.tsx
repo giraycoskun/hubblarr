@@ -31,7 +31,7 @@ import { useToast } from '../components/Toast';
 import { Button, ServiceIcon } from '../components/ui';
 import { errorText } from '../lib';
 
-type LandingServiceGroupKey = 'media' | 'arr' | 'downloads' | 'integrations';
+type LandingServiceGroupKey = 'media' | 'arr' | 'downloads' | 'integrations' | 'monitoring';
 
 const LANDING_INTEGRATIONS: {
   type: ServiceType;
@@ -39,6 +39,8 @@ const LANDING_INTEGRATIONS: {
   description: string;
 }[] = [
   { type: 'jellyfin', group: 'media', description: 'Media server health' },
+  { type: 'audiobookshelf', group: 'media', description: 'Audiobook and podcast library' },
+  { type: 'grimmory', group: 'media', description: 'Ebooks, comics and audiobooks' },
   { type: 'sonarr', group: 'arr', description: 'TV libraries and automation' },
   { type: 'radarr', group: 'arr', description: 'Movie libraries and automation' },
   { type: 'bazarr', group: 'arr', description: 'Subtitle automation' },
@@ -46,8 +48,8 @@ const LANDING_INTEGRATIONS: {
   { type: 'qbittorrent', group: 'downloads', description: 'Torrent downloads' },
   { type: 'sabnzbd', group: 'downloads', description: 'Usenet downloads' },
   { type: 'seerr', group: 'integrations', description: 'Media requests and discovery' },
-  { type: 'beszel', group: 'integrations', description: 'Server monitoring' },
-  { type: 'uptime-kuma', group: 'integrations', description: 'Uptime monitoring' }
+  { type: 'beszel', group: 'monitoring', description: 'Server monitoring' },
+  { type: 'uptime-kuma', group: 'monitoring', description: 'Uptime monitoring' }
 ];
 
 const LANDING_SERVICE_GROUPS: {
@@ -59,7 +61,7 @@ const LANDING_SERVICE_GROUPS: {
   {
     key: 'media',
     title: 'Media',
-    description: 'Jellyfin media server health and playback status.',
+    description: 'Jellyfin, Audiobookshelf and Grimmory libraries and media server health.',
     icon: MonitorPlay
   },
   {
@@ -77,8 +79,14 @@ const LANDING_SERVICE_GROUPS: {
   {
     key: 'integrations',
     title: 'Integrations',
-    description: 'Requests, discovery and infrastructure monitoring.',
+    description: 'Media requests and discovery.',
     icon: Plug
+  },
+  {
+    key: 'monitoring',
+    title: 'Monitoring',
+    description: 'Server, container and uptime monitoring across your stack.',
+    icon: Activity
   }
 ];
 

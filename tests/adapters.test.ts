@@ -24,7 +24,7 @@ function setup(type: ServiceInput['type'], extra: Partial<ServiceInput> = {}) {
     name: `${type} test`,
     type,
     baseUrl: `${mock.url}/${type === 'qbittorrent' ? 'qbit' : type === 'sabnzbd' ? 'sab' : type}`,
-    ...(type === 'qbittorrent'
+    ...(type === 'qbittorrent' || type === 'grimmory'
       ? { username: 'admin', password: 'adminadmin' }
       : { apiKey: 'test-api-key' }),
     ...extra
@@ -516,6 +516,91 @@ describe('qBittorrent adapter', () => {
 
   it('reports a rejected login clearly', async () => {
     const { adapter } = setup('qbittorrent', { password: 'wrong-password' });
+    await expect(adapter.ping()).rejects.toThrow(/rejected the username or password/);
+  });
+});
+
+describe('Audiobookshelf adapter', () => {
+  it('reports library counts, audio stats and recent items', async () => {
+    const { adapter } = setup('audiobookshelf');
+    expect(await adapter.ping()).toEqual({ appName: 'Audiobookshelf', version: '2.39.0' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Libraries', value: '2' },
+      { label: 'Titles', value: '15' },
+      { label: 'Audio tracks', value: '86' },
+      { label: 'Total duration', value: '5d 0h' }
+    ]);
+
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+    const libraries = integration.sections.find((section) => section.title === 'Libraries')!;
+    expect(libraries.items).toEqual([
+      { title: 'Audiobooks', subtitle: 'Books · 7.5 GB', meta: '12 titles', tone: 'ok' },
+      { title: 'Podcasts', subtitle: 'Podcasts · 953.7 MB', meta: '3 titles', tone: 'ok' }
+    ]);
+
+    const recent = integration.sections.find((section) => section.title === 'Recently added')!;
+    expect(recent.items).toHaveLength(3);
+    expect(recent.items[0]).toMatchObject({
+      title: 'The Way of Kings',
+      subtitle: 'Brandon Sanderson · Audiobooks',
+      tone: 'info'
+    });
+    expect(recent.items[0]!.meta).toEqual(expect.any(String));
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Audiobookshelf server',
+      subtitle: 'Version 2.39.0',
+      tone: 'ok'
+    });
+  });
+
+  it('reports a rejected API token clearly', async () => {
+    const { adapter } = setup('audiobookshelf', { apiKey: 'wrong-token' });
+    await expect(adapter.ping()).rejects.toThrow(/authentication failed/i);
+  });
+});
+
+describe('Grimmory adapter', () => {
+  it('logs in, reports library metrics and reading activity', async () => {
+    const { adapter } = setup('grimmory');
+    expect(await adapter.ping()).toEqual({ appName: 'Grimmory', version: '3.6.0' });
+    expect(await adapter.overview()).toEqual([
+      { label: 'Libraries', value: '2' },
+      { label: 'Books', value: '14' },
+      { label: 'Audiobooks', value: '4' },
+      { label: 'Ebooks', value: '7' }
+    ]);
+
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toHaveLength(4);
+    const libraries = integration.sections.find((section) => section.title === 'Libraries')!;
+    expect(libraries.items).toEqual([
+      { title: 'Ebooks', subtitle: '/books/ebooks', meta: '11 books', tone: 'ok' },
+      { title: 'Comics', subtitle: '/books/comics', meta: '3 books', tone: 'ok' }
+    ]);
+
+    const inProgress = integration.sections.find((section) => section.title === 'In progress')!;
+    expect(inProgress.items).toEqual([
+      { title: 'The Name of the Wind', subtitle: 'Patrick Rothfuss · Reading', meta: '42%', tone: 'info' },
+      { title: 'The Way of Kings', subtitle: 'Brandon Sanderson · Listening', meta: '64%', tone: 'info' }
+    ]);
+
+    const recent = integration.sections.find((section) => section.title === 'Recently added')!;
+    expect(recent.items).toHaveLength(2);
+    expect(recent.items[0]).toMatchObject({
+      title: 'Project Hail Mary',
+      subtitle: 'Andy Weir',
+      tone: 'info'
+    });
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Grimmory library',
+      subtitle: 'Version 3.6.0',
+      tone: 'ok'
+    });
+  });
+
+  it('reports a rejected login clearly', async () => {
+    const { adapter } = setup('grimmory', { password: 'wrong-password' });
     await expect(adapter.ping()).rejects.toThrow(/rejected the username or password/);
   });
 });

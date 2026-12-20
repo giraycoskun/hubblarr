@@ -11,6 +11,8 @@ export const serviceTypeSchema = z.enum([
   'bazarr',
   'prowlarr',
   'jellyfin',
+  'audiobookshelf',
+  'grimmory',
   'beszel',
   'uptime-kuma'
 ]);

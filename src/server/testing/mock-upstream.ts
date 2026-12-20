@@ -59,6 +59,9 @@ export interface MockUpstream {
 const API_KEY = 'test-api-key';
 const QBIT_USER = 'admin';
 const QBIT_PASS = 'adminadmin';
+const GRIMMORY_USER = 'admin';
+const GRIMMORY_PASS = 'adminadmin';
+const GRIMMORY_TOKEN = 'mock-grimmory-token';
 const DAY = 24 * 60 * 60 * 1000;
 
 function isoDaysFromNow(days: number): string {
@@ -262,6 +265,14 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
 
   function hasJellyfinToken(headers: Record<string, unknown>): boolean {
     return headers['x-emby-token'] === API_KEY || String(headers.authorization ?? '').includes(API_KEY);
+  }
+
+  function hasAudiobookshelfToken(headers: Record<string, unknown>): boolean {
+    return String(headers.authorization ?? '') === `Bearer ${API_KEY}`;
+  }
+
+  function hasGrimmoryToken(headers: Record<string, unknown>): boolean {
+    return String(headers.authorization ?? '') === `Bearer ${GRIMMORY_TOKEN}`;
   }
 
   function hasBeszelToken(headers: Record<string, unknown>): boolean {
@@ -493,6 +504,196 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         '5_24': 1
       }
     };
+  });
+
+  // ---- Audiobookshelf ----
+  app.get('/audiobookshelf/status', async () => ({
+    app: 'audiobookshelf',
+    serverVersion: '2.39.0',
+    isInit: true,
+    language: 'en-us'
+  }));
+
+  const audiobookshelfLibraries = [
+    {
+      id: 'lib_books',
+      name: 'Audiobooks',
+      mediaType: 'book',
+      icon: 'audiobookshelf',
+      lastUpdate: Date.now(),
+      stats: { totalItems: 12, totalSize: 8_000_000_000, totalDuration: 360_000, numAudioFiles: 80 }
+    },
+    {
+      id: 'lib_podcasts',
+      name: 'Podcasts',
+      mediaType: 'podcast',
+      icon: 'podcast',
+      lastUpdate: Date.now() - DAY,
+      stats: { totalItems: 3, totalSize: 1_000_000_000, totalDuration: 72_000, numAudioFiles: 6 }
+    }
+  ];
+
+  app.get('/audiobookshelf/api/libraries', async (request, reply) => {
+    if (!hasAudiobookshelfToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const include = String((request.query as { include?: string }).include ?? '').split(',');
+    return {
+      libraries: audiobookshelfLibraries.map((library) =>
+        include.includes('stats') ? library : { ...library, stats: undefined }
+      )
+    };
+  });
+
+  app.get('/audiobookshelf/api/libraries/:id/items', async (request, reply) => {
+    if (!hasAudiobookshelfToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const { id } = request.params as { id: string };
+    const items =
+      id === 'lib_books'
+        ? [
+            {
+              id: 'li_way_of_kings',
+              addedAt: Date.now() - DAY,
+              isMissing: false,
+              mediaType: 'book',
+              media: {
+                metadata: { title: 'The Way of Kings', authorName: 'Brandon Sanderson' },
+                duration: 160_000
+              }
+            },
+            {
+              id: 'li_project_hail_mary',
+              addedAt: Date.now() - 3 * DAY,
+              isMissing: false,
+              mediaType: 'book',
+              media: {
+                metadata: { title: 'Project Hail Mary', authorName: 'Andy Weir' },
+                duration: 97_000
+              }
+            }
+          ]
+        : id === 'lib_podcasts'
+          ? [
+              {
+                id: 'li_hardcore_history',
+                addedAt: Date.now() - 2 * DAY,
+                isMissing: false,
+                mediaType: 'podcast',
+                media: {
+                  metadata: { title: 'Hardcore History', authorName: 'Dan Carlin' },
+                  duration: 72_000
+                }
+              }
+            ]
+          : null;
+    if (!items) return reply.code(404).send({ message: 'Library not found' });
+    const query = request.query as { limit?: string; page?: string };
+    const limit = Math.max(0, Number(query.limit ?? 0) || 0);
+    const results = limit > 0 ? items.slice(0, limit) : items;
+    return { results, total: items.length, limit, page: Number(query.page ?? 0) || 0 };
+  });
+
+  // ---- Grimmory ----
+  app.post('/grimmory/api/v1/auth/login', async (request, reply) => {
+    const body = (request.body ?? {}) as { username?: string; password?: string };
+    if (body.username !== GRIMMORY_USER || body.password !== GRIMMORY_PASS) {
+      return reply.code(401).send({ message: 'Invalid credentials' });
+    }
+    return {
+      accessToken: GRIMMORY_TOKEN,
+      refreshToken: 'mock-grimmory-refresh',
+      expires: 3600,
+      isDefaultPassword: false
+    };
+  });
+
+  app.get('/grimmory/api/v1/version', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return { current: '3.6.0', latest: '3.6.0' };
+  });
+
+  app.get('/grimmory/api/v1/libraries', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      {
+        id: 1,
+        name: 'Ebooks',
+        icon: 'book',
+        paths: [{ id: 1, path: '/books/ebooks' }],
+        allowedFormats: ['EPUB', 'PDF', 'AUDIOBOOK']
+      },
+      {
+        id: 2,
+        name: 'Comics',
+        icon: 'book',
+        paths: [{ id: 2, path: '/books/comics' }],
+        allowedFormats: ['CBX']
+      }
+    ];
+  });
+
+  app.get('/grimmory/api/v1/libraries/:id/format-counts', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const { id } = request.params as { id: string };
+    if (id === '1') return { EPUB: 6, PDF: 1, AUDIOBOOK: 4 };
+    if (id === '2') return { CBX: 3 };
+    return reply.code(404).send({ message: 'Library not found' });
+  });
+
+  app.get('/grimmory/api/v1/books/page', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return {
+      content: [],
+      page: { number: 0, size: 1, totalElements: 14, totalPages: 14 },
+      links: []
+    };
+  });
+
+  app.get('/grimmory/api/v1/app/books/continue-reading', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      {
+        id: 101,
+        title: 'The Name of the Wind',
+        authors: ['Patrick Rothfuss'],
+        readProgress: 0.42,
+        readStatus: 'READING',
+        primaryFileType: 'EPUB',
+        lastReadTime: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+      }
+    ];
+  });
+
+  app.get('/grimmory/api/v1/app/books/continue-listening', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      {
+        id: 102,
+        title: 'The Way of Kings',
+        authors: ['Brandon Sanderson'],
+        readProgress: 0.64,
+        primaryFileType: 'AUDIOBOOK',
+        lastReadTime: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
+      }
+    ];
+  });
+
+  app.get('/grimmory/api/v1/app/books/recently-added', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return [
+      {
+        id: 103,
+        title: 'Project Hail Mary',
+        authors: ['Andy Weir'],
+        addedOn: isoDaysFromNow(-1),
+        primaryFileType: 'EPUB'
+      },
+      {
+        id: 104,
+        title: 'The Sandman',
+        authors: ['Neil Gaiman'],
+        addedOn: isoDaysFromNow(-2),
+        primaryFileType: 'CBX'
+      }
+    ];
   });
 
   // ---- Jellyfin ----

@@ -9,11 +9,21 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Audiobookshelf integration with API-token authentication and read-only
+  library counts, audio-track and duration metrics, recently added items and
+  server health in the web and native iOS apps.
+- Grimmory integration with username/password API login and read-only library,
+  book, audiobook and ebook metrics, in-progress and recently added books, and
+  server health in the web and native iOS apps.
+
 ### Changed
 
-- The landing page now groups supported services into Media (Jellyfin),
-  *arr (Sonarr, Radarr, Bazarr, Prowlarr), Downloads and Integrations sections
-  with group headers and counts.
+- The landing page now groups supported services into Media (Jellyfin,
+  Audiobookshelf, Grimmory), *arr (Sonarr, Radarr, Bazarr, Prowlarr), Downloads,
+  Integrations (Seerr) and Monitoring (Beszel, Uptime Kuma) sections with group
+  headers and counts.
 - Web service tiles, including landing integration cards, now display each
   service's official logo instead of a generic icon.
 

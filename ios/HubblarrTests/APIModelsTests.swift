@@ -177,7 +177,7 @@ final class APIModelsTests: XCTestCase {
 
     func testServiceListCoversAllSupportedIntegrations() throws {
         let services = try Fixture.decode([ServiceSummary].self, "services")
-        XCTAssertEqual(services.count, 10)
+        XCTAssertEqual(services.count, 12)
         XCTAssertEqual(Set(services.map(\.type)), Set(ServiceType.selectable))
     }
 
