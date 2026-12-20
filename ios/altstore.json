@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.4.1/Hubblarr.ipa",
+          "size": 1241024,
+          "version": "0.4.1",
+          "date": "2026-12-20T18:29:57Z",
+          "localizedDescription": "The Library screen can now be sorted by name, release date, date added or\nruntime, with ascending/descending options for each.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.4.0/Hubblarr.ipa",
           "size": 1232633,
           "version": "0.4.0",
