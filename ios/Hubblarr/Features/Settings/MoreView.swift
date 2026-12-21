@@ -8,6 +8,8 @@ struct MoreView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var signOutPresented = false
+    @State private var checking: Set<String> = []
+    @State private var checkGeneration = 0
 
     var body: some View {
         ScrollView {
@@ -67,11 +69,19 @@ struct MoreView: View {
                                         ForEach(Array(groupServices.enumerated()), id: \.element.id) { index, service in
                                             if app.canManageHousehold {
                                                 NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
-                                                    ServiceRow(service: service, health: app.health(for: service.id))
+                                                    ServiceRow(
+                                                        service: service,
+                                                        health: app.health(for: service.id),
+                                                        checking: checking.contains(service.id)
+                                                    )
                                                 }
                                                 .buttonStyle(.plain)
                                             } else {
-                                                ServiceRow(service: service, health: app.health(for: service.id))
+                                                ServiceRow(
+                                                    service: service,
+                                                    health: app.health(for: service.id),
+                                                    checking: checking.contains(service.id)
+                                                )
                                             }
                                             if index < groupServices.count - 1 {
                                                 GlassDivider().padding(.leading, 54)
@@ -181,11 +191,6 @@ struct MoreView: View {
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await load() }
         .task(id: app.servicesRevision) { await load() }
-        .onAppear {
-            if app.latestDashboard == nil {
-                Task { await loadDashboardHealth() }
-            }
-        }
         .confirmationDialog("Sign out of Hubblarr?", isPresented: $signOutPresented, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task { await app.signOut() }
@@ -240,21 +245,41 @@ struct MoreView: View {
         error = nil
         do {
             services = try await app.client.services()
+            loading = false
+            await checkConnections()
         } catch {
             if !isCancelled(error) {
                 self.error = error.userMessage
                 app.handleAPIError(error)
             }
+            loading = false
         }
-        loading = false
     }
 
-    private func loadDashboardHealth() async {
-        do {
-            let data = try await app.client.dashboard()
-            app.updateDashboardSnapshot(data)
-        } catch {
-            // Health is a convenience here; the services list still works.
+    private func checkConnections() async {
+        checkGeneration += 1
+        let generation = checkGeneration
+        let enabled = services.filter(\.enabled)
+        checking = Set(enabled.map(\.id))
+        guard !enabled.isEmpty else { return }
+
+        let client = app.client
+        await withTaskGroup(of: (String, ServiceTestResult?).self) { group in
+            for service in enabled {
+                group.addTask {
+                    (service.id, try? await client.testService(id: service.id))
+                }
+            }
+            for await (serviceId, result) in group {
+                guard generation == checkGeneration else { continue }
+                if let result {
+                    app.updateServiceHealth(result, for: serviceId)
+                }
+                checking.remove(serviceId)
+            }
+        }
+        if generation == checkGeneration {
+            checking.removeAll()
         }
     }
 }
@@ -262,6 +287,7 @@ struct MoreView: View {
 private struct ServiceRow: View {
     let service: ServiceSummary
     let health: ServiceHealth?
+    let checking: Bool
 
     var body: some View {
         HStack(spacing: 11) {
@@ -275,16 +301,7 @@ private struct ServiceRow: View {
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textFaint)
                     .lineLimit(1)
-                if let health {
-                    StatusDot(
-                        status: health.status,
-                        label: health.status == .ok
-                            ? [health.appName, health.displayVersion].compactMap { $0 }.joined(separator: " ")
-                            : health.message ?? "Needs attention"
-                    )
-                } else {
-                    StatusDot(status: .unknown, label: service.enabled ? "Enabled" : "Disabled")
-                }
+                status
             }
             Spacer()
             if !service.enabled {
@@ -297,6 +314,32 @@ private struct ServiceRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if !service.enabled {
+            StatusDot(status: .unknown, label: "Disabled")
+        } else if let health {
+            StatusDot(
+                status: health.status,
+                label: health.status == .ok
+                    ? onlineLabel(health)
+                    : health.message ?? "Offline"
+            )
+        } else if checking {
+            StatusDot(status: .unknown, label: "Checking…")
+        } else {
+            StatusDot(status: .unknown, label: "Status unavailable")
+        }
+    }
+
+    private func onlineLabel(_ health: ServiceHealth) -> String {
+        var parts = [health.appName ?? service.name]
+        if let version = health.displayVersion {
+            parts.append(version)
+        }
+        return parts.joined(separator: " ")
     }
 }
 

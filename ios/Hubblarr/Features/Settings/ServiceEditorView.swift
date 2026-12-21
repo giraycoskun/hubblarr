@@ -463,6 +463,7 @@ struct ServiceEditorView: View {
                 return
             }
             let result = try await app.client.testService(id: savedId)
+            app.updateServiceHealth(result, for: savedId)
             testResult = result
             if result.ok {
                 let connected = [result.appName ?? serviceName, result.version]

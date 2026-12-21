@@ -40,6 +40,47 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNotNil(dashboard.services.first(where: { $0.service.type == .sonarr })?.health.appName)
     }
 
+    @MainActor
+    func testConnectionTestUpdatesHealthBeyondDashboardSnapshot() throws {
+        let dashboard = try Fixture.decode(DashboardData.self, "dashboard")
+        let existing = try XCTUnwrap(dashboard.services.first)
+        let addedServiceId = "svc-newly-added"
+        let app = AppState()
+
+        app.updateDashboardSnapshot(dashboard)
+        XCTAssertEqual(app.health(for: existing.id)?.status, .ok)
+        XCTAssertNil(app.health(for: addedServiceId))
+
+        app.updateServiceHealth(
+            ServiceTestResult(
+                ok: false,
+                appName: nil,
+                version: nil,
+                latencyMs: 34,
+                message: "Could not reach Grimmory"
+            ),
+            for: addedServiceId
+        )
+        XCTAssertEqual(app.health(for: addedServiceId)?.status, .error)
+        XCTAssertEqual(app.health(for: addedServiceId)?.message, "Could not reach Grimmory")
+
+        app.updateServiceHealth(
+            ServiceTestResult(
+                ok: true,
+                appName: "Grimmory",
+                version: "2.0.0",
+                latencyMs: 12,
+                message: nil
+            ),
+            for: addedServiceId
+        )
+        let health = try XCTUnwrap(app.health(for: addedServiceId))
+        XCTAssertEqual(health.status, .ok)
+        XCTAssertEqual(health.appName, "Grimmory")
+        XCTAssertEqual(health.version, "2.0.0")
+        XCTAssertFalse(health.checkedAt.isEmpty)
+    }
+
     func testLibraryPageFromGateway() throws {
         let page = try Fixture.decode(LibraryResponse.self, "library")
         XCTAssertEqual(page.page, 1)
