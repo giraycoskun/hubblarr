@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.0/Hubblarr.ipa",
+          "size": 1270396,
+          "version": "0.5.0",
+          "date": "2026-12-21T21:34:05Z",
+          "localizedDescription": "The Library now includes books and audiobooks from connected Grimmory and\nAudiobookshelf services, with Books and Audiobooks filters shown when those\nservices are enabled, author and format metadata, and read-only details.\nThe More screen now checks enabled services automatically and shows\nonline, offline or checking status instead of falling back to Enabled\nafter a service is added or changed.\nRelative gateway artwork URLs that include query parameters now load in the\nimage cache.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.4.2/Hubblarr.ipa",
           "size": 1255352,
           "version": "0.4.2",
