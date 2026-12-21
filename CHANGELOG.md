@@ -9,6 +9,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-21
+
 ### Added
 
 - Library pages in the web app and native iOS app now include an On disk

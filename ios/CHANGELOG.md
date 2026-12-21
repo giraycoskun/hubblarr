@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-21
+
 ### Added
 
 - The Library screen now has an On disk filter next to Missing.
