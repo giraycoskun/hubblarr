@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.4.2/Hubblarr.ipa",
+          "size": 1255352,
+          "version": "0.4.2",
+          "date": "2026-12-21T07:41:58Z",
+          "localizedDescription": "The Library screen now has an On disk filter next to Missing.\nLibrary titles without files show Unreleased while their Radarr\nminimum-availability release date is still ahead, and release-date sorting\nuses that date.\nDashboard, More, Add service and member access service lists now use the\nsame Media, *arr, Downloads, Integrations and Monitoring groups as the\nlanding page, with matching group icons.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.4.1/Hubblarr.ipa",
           "size": 1241024,
           "version": "0.4.1",
