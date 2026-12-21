@@ -35,6 +35,7 @@ final class AppState {
     private(set) var isOffline = false
     private(set) var unreadCount = 0
     private(set) var latestDashboard: DashboardData?
+    private(set) var serviceHealth: [String: ServiceHealth] = [:]
     private(set) var launchError: String?
     private(set) var servicesRevision = 0
     private(set) var libraryRevision = 0
@@ -209,6 +210,8 @@ final class AppState {
             await client.clearSession()
             await client.clearCachedResponses()
             await ImageLoader.shared.clear()
+            latestDashboard = nil
+            serviceHealth = [:]
         }
         serverURL = url
         await client.configure(baseURL: url)
@@ -231,6 +234,8 @@ final class AppState {
             await client.clearSession()
             await client.clearCachedResponses()
             await ImageLoader.shared.clear()
+            latestDashboard = nil
+            serviceHealth = [:]
         }
         serverURL = url
         await client.configure(baseURL: url)
@@ -260,6 +265,7 @@ final class AppState {
         user = nil
         unreadCount = 0
         latestDashboard = nil
+        serviceHealth = [:]
         isLocked = false
         sessionState = forgetServer ? .onboarding : .signedOut
         if forgetServer {
@@ -300,6 +306,7 @@ final class AppState {
         sessionState = .signedOut
         unreadCount = 0
         latestDashboard = nil
+        serviceHealth = [:]
         isLocked = false
         NotificationScheduler.shared.applyBadge(0)
         showToast("Your session expired. Sign in again.", tone: .error)
@@ -355,6 +362,17 @@ final class AppState {
         latestDashboard = data
     }
 
+    func updateServiceHealth(_ result: ServiceTestResult, for serviceId: String) {
+        serviceHealth[serviceId] = ServiceHealth(
+            status: result.ok ? .ok : .error,
+            appName: result.appName,
+            version: result.version,
+            latencyMs: result.latencyMs,
+            message: result.message,
+            checkedAt: Date().ISO8601Format()
+        )
+    }
+
     func updateUnreadCount(_ count: Int) {
         unreadCount = max(0, count)
         NotificationScheduler.shared.applyBadge(unreadCount)
@@ -369,7 +387,7 @@ final class AppState {
     }
 
     func health(for serviceId: String) -> ServiceHealth? {
-        latestDashboard?.services.first(where: { $0.id == serviceId })?.health
+        serviceHealth[serviceId] ?? latestDashboard?.services.first(where: { $0.id == serviceId })?.health
     }
 
     // MARK: Preferences

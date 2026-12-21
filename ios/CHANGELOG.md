@@ -6,6 +6,12 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Fixed
+
+- The More screen now checks enabled services automatically and shows
+  online, offline or checking status instead of falling back to Enabled
+  after a service is added or changed.
+
 ## [0.4.2] - 2026-12-21
 
 ### Added
