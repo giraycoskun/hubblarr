@@ -81,6 +81,91 @@ final class APIModelsTests: XCTestCase {
         XCTAssertFalse(health.checkedAt.isEmpty)
     }
 
+    func testBookFiltersFollowConnectedServices() {
+        func service(_ type: ServiceType, enabled: Bool = true) -> ServiceSummary {
+            ServiceSummary(
+                id: "svc-\(type.rawValue)",
+                name: type.meta.label,
+                type: type,
+                baseUrl: "https://example.test",
+                username: nil,
+                enabled: enabled,
+                webhookUrl: nil,
+                createdAt: nil,
+                updatedAt: nil
+            )
+        }
+
+        XCTAssertEqual(
+            MediaFilter.available(for: [service(.sonarr), service(.radarr)]),
+            [.all, .series, .movie]
+        )
+        XCTAssertEqual(
+            MediaFilter.available(for: [service(.sonarr), service(.radarr), service(.grimmory)]),
+            [.all, .series, .movie, .book, .audiobook]
+        )
+        XCTAssertEqual(
+            MediaFilter.available(for: [service(.audiobookshelf)]),
+            [.all, .audiobook]
+        )
+        XCTAssertEqual(
+            MediaFilter.available(for: [service(.grimmory, enabled: false)]),
+            [.all]
+        )
+    }
+
+    func testBookAndAudiobookLibraryItemsDecode() throws {
+        let payload = Data(#"""
+        {
+          "items": [
+            {
+              "key": "svc-grimmory:book:1",
+              "serviceId": "svc-grimmory",
+              "serviceName": "Grimmory",
+              "serviceType": "grimmory",
+              "upstreamId": 1,
+              "kind": "book",
+              "title": "The Name of the Wind",
+              "author": "Patrick Rothfuss",
+              "year": 2007,
+              "quality": "EPUB",
+              "monitored": true,
+              "hasFile": true,
+              "stats": { "total": 1, "have": 1, "missing": 0, "sizeBytes": 2400000 },
+              "trackedStats": { "total": 1, "have": 1, "missing": 0, "sizeBytes": 2400000 }
+            },
+            {
+              "key": "svc-audiobookshelf:audiobook:li_way_of_kings",
+              "serviceId": "svc-audiobookshelf",
+              "serviceName": "Audiobookshelf",
+              "serviceType": "audiobookshelf",
+              "upstreamId": 42,
+              "kind": "audiobook",
+              "title": "The Way of Kings",
+              "author": "Brandon Sanderson",
+              "runtime": 2667,
+              "quality": "Audiobook",
+              "monitored": true,
+              "hasFile": true,
+              "stats": { "total": 1, "have": 1, "missing": 0, "sizeBytes": 1500000000 },
+              "trackedStats": { "total": 1, "have": 1, "missing": 0, "sizeBytes": 1500000000 }
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "pageSize": 30,
+          "errors": []
+        }
+        """#.utf8)
+        let response = try JSONDecoder().decode(LibraryResponse.self, from: payload)
+        XCTAssertEqual(response.items.count, 2)
+        XCTAssertEqual(response.items[0].kind, .book)
+        XCTAssertEqual(response.items[0].author, "Patrick Rothfuss")
+        XCTAssertEqual(response.items[1].kind, .audiobook)
+        XCTAssertEqual(response.items[1].serviceType, .audiobookshelf)
+        XCTAssertEqual(response.items[1].runtime, 2667)
+    }
+
     func testLibraryPageFromGateway() throws {
         let page = try Fixture.decode(LibraryResponse.self, "library")
         XCTAssertEqual(page.page, 1)

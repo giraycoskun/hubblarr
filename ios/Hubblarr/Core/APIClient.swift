@@ -157,7 +157,8 @@ actor APIClient {
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
             return URL(string: raw)
         }
-        return try? makeURL(path: raw)
+        guard let relative = URLComponents(string: raw) else { return nil }
+        return try? makeURL(path: relative.path, query: relative.queryItems ?? [])
     }
 
     // MARK: Internals

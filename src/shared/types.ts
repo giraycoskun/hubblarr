@@ -11,7 +11,7 @@ export type ServiceType =
   | 'grimmory'
   | 'beszel'
   | 'uptime-kuma';
-export type MediaKind = 'series' | 'movie';
+export type MediaKind = 'series' | 'movie' | 'book' | 'audiobook';
 
 export const SERVICE_GROUPS = ['media', 'arr', 'downloads', 'integrations', 'monitoring'] as const;
 export type ServiceGroup = (typeof SERVICE_GROUPS)[number];
@@ -203,10 +203,11 @@ export interface LibraryItem {
   key: string;
   serviceId: string;
   serviceName: string;
-  serviceType: 'sonarr' | 'radarr';
+  serviceType: ServiceType;
   upstreamId: number;
   kind: MediaKind;
   title: string;
+  author?: string;
   year?: number;
   releaseDate?: string;
   overview?: string;

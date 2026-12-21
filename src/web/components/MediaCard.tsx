@@ -8,6 +8,7 @@ export function MediaCard({ item, missingCount }: { item: LibraryItem; missingCo
   const unreleased = item.releaseDate
     ? isUnreleased(item.releaseDate, Boolean(item.hasFile))
     : false;
+  const meta = metaFor(item);
   return (
     <Link to={`/library/${item.serviceId}/${item.upstreamId}`} className="media-card">
       <div className="media-poster-wrap">
@@ -24,14 +25,19 @@ export function MediaCard({ item, missingCount }: { item: LibraryItem; missingCo
         ) : null}
       </div>
       <h3>{item.title}</h3>
-      <p className="media-meta">
-        {item.year ?? '—'}
-        {item.kind === 'series'
-          ? ` · ${item.stats.have ?? 0}/${item.stats.total ?? 0} eps`
-          : item.quality
-            ? ` · ${item.quality}`
-            : ''}
-      </p>
+      <p className="media-meta">{meta}</p>
     </Link>
   );
+}
+
+function metaFor(item: LibraryItem): string {
+  if (item.kind === 'series') {
+    return [item.year, `${item.stats.have ?? 0}/${item.stats.total ?? 0} eps`]
+      .filter((value) => value !== undefined)
+      .join(' · ');
+  }
+  if (item.kind === 'movie') {
+    return [item.year, item.quality].filter(Boolean).join(' · ') || '—';
+  }
+  return [item.author, item.year, item.quality].filter(Boolean).join(' · ') || '—';
 }

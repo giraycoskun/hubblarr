@@ -82,6 +82,7 @@ environment variables (they are compiled out of Release):
 | `HUBBLARR_DEMO_SERVER`, `HUBBLARR_DEMO_USER`, `HUBBLARR_DEMO_PASSWORD` | Sign in automatically. |
 | `HUBBLARR_START_TAB` | Start on `home`, `library`, `calendar`, `downloads` or `more`. |
 | `HUBBLARR_START_URL` | Open a gateway or `hubblarr://` deep link after sign-in. |
+| `HUBBLARR_LIBRARY_FILTER` | Start the Library tab on `all`, `series`, `movie`, `book` or `audiobook`. |
 | `HUBBLARR_OPEN_ADD` | Open the Add media sheet on the Library tab. |
 
 ## Test

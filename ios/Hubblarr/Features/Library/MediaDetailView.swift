@@ -27,7 +27,9 @@ struct MediaDetailView: View {
                     LoadingCard(height: 100)
                 } else if let item {
                     hero(item)
-                    actions(item)
+                    if item.kind.isArr {
+                        actions(item)
+                    }
                     stats(item)
                     if let overview = item.overview, !overview.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
@@ -42,7 +44,9 @@ struct MediaDetailView: View {
                     if item.kind == .series, let seasons = item.seasons, !seasons.isEmpty {
                         seasonsSection(item, seasons: seasons)
                     }
-                    Text("Changes apply directly to \(item.serviceName). Search commands run in the background.")
+                    Text(item.kind.isArr
+                        ? "Changes apply directly to \(item.serviceName). Search commands run in the background."
+                        : "This library is read-only in Hubblarr and synced from \(item.serviceName).")
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textFaint)
                         .padding(.horizontal, 4)
@@ -105,7 +109,11 @@ struct MediaDetailView: View {
                         .foregroundStyle(AppTheme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 5) {
-                        Badge(text: item.monitored ? "Monitored" : "Unmonitored", tone: item.monitored ? .accent : .muted)
+                        if item.kind.isArr {
+                            Badge(text: item.monitored ? "Monitored" : "Unmonitored", tone: item.monitored ? .accent : .muted)
+                        } else {
+                            Badge(text: item.kind.label, tone: .accent)
+                        }
                         if isUnreleased(item) {
                             Badge(text: "Unreleased", tone: .accent)
                         } else if (item.stats.missing ?? 0) > 0 {
@@ -179,14 +187,38 @@ struct MediaDetailView: View {
 
     private func stats(_ item: LibraryItemDetail) -> some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            statTile(
-                label: item.kind == .series ? "Episodes" : "File",
-                value: item.kind == .series
-                    ? "\(item.stats.have ?? 0) / \(item.stats.total ?? 0)"
-                    : (item.hasFile == true ? (item.quality ?? "On disk") : isUnreleased(item) ? "Unreleased" : "Missing"),
-                symbol: "play.rectangle"
-            )
-            statTile(label: "Missing", value: "\(isUnreleased(item) ? 0 : (item.stats.missing ?? 0))", symbol: "questionmark.folder")
+            if item.kind == .series {
+                statTile(
+                    label: "Episodes",
+                    value: "\(item.stats.have ?? 0) / \(item.stats.total ?? 0)",
+                    symbol: "play.rectangle"
+                )
+            } else if item.kind == .movie {
+                statTile(
+                    label: "File",
+                    value: item.hasFile == true ? (item.quality ?? "On disk") : isUnreleased(item) ? "Unreleased" : "Missing",
+                    symbol: "play.rectangle"
+                )
+            } else {
+                statTile(
+                    label: "Format",
+                    value: item.quality ?? item.kind.label,
+                    symbol: "book.closed"
+                )
+            }
+            if item.kind.isArr {
+                statTile(
+                    label: "Missing",
+                    value: "\(isUnreleased(item) ? 0 : (item.stats.missing ?? 0))",
+                    symbol: "questionmark.folder"
+                )
+            } else {
+                statTile(
+                    label: "Duration",
+                    value: item.runtime.map { "\($0) min" } ?? "—",
+                    symbol: "clock"
+                )
+            }
             statTile(label: "On disk", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
             statTile(label: "Added", value: Format.date(item.addedAt), symbol: "calendar")
         }
@@ -261,6 +293,7 @@ struct MediaDetailView: View {
 
     private func metadata(_ item: LibraryItemDetail) -> String {
         [
+            item.author,
             item.year.map(String.init),
             item.network ?? item.studio,
             item.runtime.map { "\($0) min" },

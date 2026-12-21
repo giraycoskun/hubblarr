@@ -18,8 +18,9 @@ import {
   Skeleton
 } from '../components/ui';
 
-type Filter = 'all' | 'series' | 'movie';
+type Filter = 'all' | 'series' | 'movie' | 'book' | 'audiobook';
 type StatusFilter = 'all' | 'missing' | 'onDisk' | 'watched';
+const LIBRARY_TYPES = new Set(['sonarr', 'radarr', 'audiobookshelf', 'grimmory']);
 
 const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
   'title-asc': 'Name (A–Z)',
@@ -48,15 +49,48 @@ export function LibraryPage() {
   }, [serviceParam]);
 
   const services = useQuery({ queryKey: ['services'], queryFn: api.services });
-  const arrServices = useMemo(
+  const libraryServices = useMemo(
     () =>
       (services.data ?? []).filter(
-        (service): service is ServiceSummary & { type: 'sonarr' | 'radarr' } =>
-          service.type === 'sonarr' || service.type === 'radarr'
+        (service) => service.enabled && LIBRARY_TYPES.has(service.type)
       ),
     [services.data]
   );
-  const hasJellyfin = (services.data ?? []).some((service) => service.type === 'jellyfin');
+  const arrServices = useMemo(
+    () =>
+      libraryServices.filter(
+        (service): service is ServiceSummary & { type: 'sonarr' | 'radarr' } =>
+          service.type === 'sonarr' || service.type === 'radarr'
+      ),
+    [libraryServices]
+  );
+  const hasJellyfin = (services.data ?? []).some(
+    (service) => service.enabled && service.type === 'jellyfin'
+  );
+  const typeOptions = useMemo(() => {
+    const options: { value: Filter; label: string }[] = [{ value: 'all', label: 'All' }];
+    if (libraryServices.some((service) => service.type === 'sonarr')) {
+      options.push({ value: 'series', label: 'TV' });
+    }
+    if (libraryServices.some((service) => service.type === 'radarr')) {
+      options.push({ value: 'movie', label: 'Movies' });
+    }
+    if (libraryServices.some((service) => service.type === 'grimmory')) {
+      options.push({ value: 'book', label: 'Books' });
+    }
+    if (
+      libraryServices.some(
+        (service) => service.type === 'grimmory' || service.type === 'audiobookshelf'
+      )
+    ) {
+      options.push({ value: 'audiobook', label: 'Audiobooks' });
+    }
+    return options;
+  }, [libraryServices]);
+
+  useEffect(() => {
+    if (!typeOptions.some((option) => option.value === type)) setType('all');
+  }, [type, typeOptions]);
 
   const library = useInfiniteQuery({
     queryKey: ['library', debounced, type, status, serviceId, sort],
@@ -128,16 +162,7 @@ export function LibraryPage() {
         </label>
 
         <div className="library-toolbar">
-          <Segmented
-            label="Media type"
-            value={type}
-            onChange={setType}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'series', label: 'TV' },
-              { value: 'movie', label: 'Movies' }
-            ]}
-          />
+          <Segmented label="Media type" value={type} onChange={setType} options={typeOptions} />
 
           <label className="library-sort-field">
             <ArrowUpDown size={16} aria-hidden="true" />
@@ -182,7 +207,7 @@ export function LibraryPage() {
           </button>
         </div>
 
-        {arrServices.length > 1 ? (
+        {libraryServices.length > 1 ? (
           <div className="chip-row" aria-label="Filter by service">
             <button
               type="button"
@@ -191,7 +216,7 @@ export function LibraryPage() {
             >
               All services
             </button>
-            {arrServices.map((service) => (
+            {libraryServices.map((service) => (
               <button
                 key={service.id}
                 type="button"
@@ -246,26 +271,28 @@ export function LibraryPage() {
             q
               ? 'Try a different title or clear the filters.'
               : status === 'missing'
-                ? 'Titles Sonarr or Radarr tracks all have files on disk.'
+                ? 'Titles with missing files will appear here.'
                 : status === 'onDisk'
                   ? 'Titles with files on disk will appear here.'
                   : status === 'watched'
                     ? hasJellyfin
                       ? 'Titles marked played in Jellyfin will appear here.'
                       : 'Connect Jellyfin under Settings → Services to filter by watched titles.'
-                    : 'Add a Sonarr or Radarr service, then add media from here.'
+                    : libraryServices.length > 0
+                      ? 'Your connected services did not return any titles for this view.'
+                      : 'Connect Sonarr, Radarr, Audiobookshelf or Grimmory under Settings → Services to browse media here.'
           }
           action={
             arrServices.length > 0 ? (
               <Button variant="primary" icon={<Plus size={17} />} onClick={() => setAddOpen(true)}>
                 Add media
               </Button>
-            ) : (
+            ) : libraryServices.length === 0 ? (
               <Link to="/settings/services/new" className="btn btn-primary btn-md">
                 <Plus size={18} />
                 <span>Connect a service</span>
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (

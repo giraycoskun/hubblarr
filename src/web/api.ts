@@ -100,7 +100,7 @@ function query(params: Record<string, string | number | undefined>): string {
 
 export interface LibraryQuery {
   q?: string;
-  type?: 'all' | 'series' | 'movie';
+  type?: 'all' | 'series' | 'movie' | 'book' | 'audiobook';
   sort?: LibrarySort;
   serviceId?: string;
   missing?: boolean;
