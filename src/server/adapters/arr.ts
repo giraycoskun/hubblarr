@@ -78,6 +78,8 @@ interface RawMovie {
   digitalRelease?: string;
   physicalRelease?: string;
   inCinemas?: string;
+  releaseDate?: string;
+  minimumAvailability?: string;
   movieFile?: { id?: number; size?: number; quality?: { quality?: { name?: string } } };
   [key: string]: unknown;
 }
@@ -108,6 +110,14 @@ interface RawCalendarMovie {
   releaseDate?: string;
   minimumAvailability?: string;
   images?: ArrImage[];
+}
+
+interface RawReleaseDates {
+  releaseDate?: string;
+  minimumAvailability?: string;
+  inCinemas?: string;
+  digitalRelease?: string;
+  physicalRelease?: string;
 }
 
 interface RawRelease {
@@ -189,7 +199,7 @@ function addDays(value: string | undefined, days: number): string | undefined {
   return new Date(time + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-function movieReleaseDate(raw: RawCalendarMovie): string | undefined {
+function movieReleaseDate(raw: RawReleaseDates): string | undefined {
   const explicit = normalizeDate(raw.releaseDate);
   if (explicit) return explicit;
   const minimum = raw.minimumAvailability?.toLowerCase();
@@ -203,14 +213,16 @@ function movieReleaseDate(raw: RawCalendarMovie): string | undefined {
   return earliestDate(raw.digitalRelease, raw.physicalRelease) ?? addDays(raw.inCinemas, 90);
 }
 
-function isReleasedMovie(raw: RawMovie): boolean {
+function localDateKey(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function isReleasedMovie(raw: RawMovie, now = new Date()): boolean {
+  if (raw.hasFile) return true;
+  const releaseDate = movieReleaseDate(raw);
+  if (releaseDate) return releaseDate < localDateKey(now);
   const status = raw.status?.toLowerCase();
-  if (status === 'released') return true;
-  if (status) return false;
-  const dates = [raw.digitalRelease, raw.physicalRelease, raw.inCinemas]
-    .map((value) => (value ? Date.parse(value) : Number.NaN))
-    .filter((value) => Number.isFinite(value));
-  return dates.length > 0 && Math.min(...dates) <= Date.now();
+  return status === 'released';
 }
 
 function trackedMovieStats(raw: RawMovie): LibraryStats {
@@ -354,10 +366,7 @@ export class ArrAdapter implements ServiceAdapter {
       kind: 'movie',
       title: raw.title,
       year: numberOrUndefined(raw.year),
-      releaseDate:
-        normalizeDate(raw.digitalRelease) ??
-        normalizeDate(raw.physicalRelease) ??
-        normalizeDate(raw.inCinemas),
+      releaseDate: movieReleaseDate(raw),
       overview: raw.overview,
       poster: this.poster(raw.images),
       monitored: Boolean(raw.monitored),

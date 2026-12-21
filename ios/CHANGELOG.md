@@ -6,6 +6,19 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- The Library screen now has an On disk filter next to Missing.
+- Library titles without files show Unreleased while their Radarr
+  minimum-availability release date is still ahead, and release-date sorting
+  uses that date.
+
+### Changed
+
+- Dashboard, More, Add service and member access service lists now use the
+  same Media, *arr, Downloads, Integrations and Monitoring groups as the
+  landing page, with matching group icons.
+
 ## [0.4.1] - 2026-12-20
 
 ### Added

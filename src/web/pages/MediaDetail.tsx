@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, ListVideo, Loader2, Search, Trash2 } from 'lucide-react';
 import type { Release } from '../../shared/types';
-import { formatBytes, formatDate } from '../../shared/format';
+import { formatBytes, formatDate, isUnreleased } from '../../shared/format';
 import { api } from '../api';
 import { errorText } from '../lib';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -156,6 +156,7 @@ export function MediaDetail() {
 
   const data = item.data;
   const isSeries = data.kind === 'series';
+  const unreleased = data.releaseDate ? isUnreleased(data.releaseDate, Boolean(data.hasFile)) : false;
   const metadata = [
     data.year,
     data.network ?? data.studio,
@@ -186,7 +187,11 @@ export function MediaDetail() {
               <span className={`badge ${data.monitored ? 'badge-accent' : 'badge-muted'}`}>
                 {data.monitored ? 'Monitored' : 'Unmonitored'}
               </span>
-              {data.stats.missing ? <span className="badge badge-warn">{data.stats.missing} missing</span> : null}
+              {unreleased ? (
+                <span className="badge badge-accent">Unreleased</span>
+              ) : data.stats.missing ? (
+                <span className="badge badge-warn">{data.stats.missing} missing</span>
+              ) : null}
             </div>
             <h1>{data.title}</h1>
             <p className="detail-meta">{metadata || 'No metadata'}</p>
@@ -228,9 +233,12 @@ export function MediaDetail() {
           {isSeries ? (
             <KeyValue label="Episodes" value={`${data.stats.have ?? 0} / ${data.stats.total ?? 0}`} />
           ) : (
-            <KeyValue label="File" value={data.hasFile ? data.quality ?? 'On disk' : 'Missing'} />
+            <KeyValue
+              label="File"
+              value={data.hasFile ? data.quality ?? 'On disk' : unreleased ? 'Unreleased' : 'Missing'}
+            />
           )}
-          <KeyValue label="Missing" value={data.stats.missing ?? 0} />
+          <KeyValue label="Missing" value={unreleased ? 0 : data.stats.missing ?? 0} />
           <KeyValue label="On disk" value={formatBytes(data.stats.sizeBytes)} />
           <KeyValue label="Added" value={formatDate(data.addedAt)} />
         </div>

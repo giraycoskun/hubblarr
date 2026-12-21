@@ -104,6 +104,7 @@ export interface LibraryQuery {
   sort?: LibrarySort;
   serviceId?: string;
   missing?: boolean;
+  onDisk?: boolean;
   watched?: boolean;
   page?: number;
   pageSize?: number;
@@ -175,6 +176,7 @@ export const api = {
         sort: params.sort,
         serviceId: params.serviceId,
         missing: params.missing ? 'true' : undefined,
+        onDisk: params.onDisk ? 'true' : undefined,
         watched: params.watched ? 'true' : undefined,
         page: params.page,
         pageSize: params.pageSize

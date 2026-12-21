@@ -19,6 +19,7 @@ import { api } from '../api';
 import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { useAuth } from '../hooks';
 import { errorText } from '../lib';
+import { groupServices, ServiceGroupIcon } from '../serviceGroups';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
@@ -143,6 +144,8 @@ export function SettingsPage() {
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
   const serviceList = services.data ?? [];
+  const checksById = new Map(serviceList.map((service, index) => [service.id, checks[index]]));
+  const serviceGroups = groupServices(serviceList, (service) => service.type);
 
   if (services.isPending) {
     return (
@@ -186,51 +189,68 @@ export function SettingsPage() {
               }
             />
           ) : (
-            <div className="settings-list">
-              {serviceList.map((service, index) => {
-                const check = checks[index];
-                const online = check?.data?.ok === true;
-                return (
-                  <div key={service.id} className="settings-service">
-                    <ServiceIcon type={service.type} size={20} />
-                    <div className="settings-service-copy">
-                      <h3>{service.name}</h3>
-                      <p>{service.baseUrl || 'Connection details hidden'}</p>
-                      <div className="settings-service-status">
-                        {check?.isPending ? (
-                          <span className="muted-text">Checking…</span>
-                        ) : online ? (
-                          <StatusDot
-                            status="ok"
-                            label={check?.data?.version ? `Online · ${check.data.version}` : 'Online'}
-                          />
-                        ) : (
-                          <StatusDot status="error" label={check?.data?.message ?? 'Offline'} />
-                        )}
-                      </div>
-                    </div>
-                    <div className="settings-service-actions">
-                      <IconButton
-                        label={`Test ${service.name}`}
-                        onClick={() => {
-                          void check?.refetch();
-                        }}
-                      >
-                        <RefreshCw size={16} className={check?.isFetching ? 'spin' : ''} />
-                      </IconButton>
-                      <Link to={`/settings/services/${service.id}`} className="icon-btn" aria-label={`Edit ${service.name}`}>
-                        <Pencil size={17} />
-                      </Link>
-                      <IconButton
-                        label={`Delete ${service.name}`}
-                        onClick={() => setPendingDelete({ id: service.id, name: service.name })}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
-                    </div>
+            <div className="settings-service-groups">
+              {serviceGroups.map(({ group, title, services: groupedServices }) => (
+                <section
+                  key={group}
+                  className="settings-service-group"
+                  aria-label={`${title} services`}
+                >
+                  <div className="service-group-head settings-service-group-head">
+                    <ServiceGroupIcon group={group} />
+                    <h3>{title}</h3>
+                    <span className="service-group-count" aria-hidden="true">
+                      {groupedServices.length}
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="settings-list">
+                    {groupedServices.map((service) => {
+                      const check = checksById.get(service.id);
+                      const online = check?.data?.ok === true;
+                      return (
+                        <div key={service.id} className="settings-service">
+                          <ServiceIcon type={service.type} size={20} />
+                          <div className="settings-service-copy">
+                            <h3>{service.name}</h3>
+                            <p>{service.baseUrl || 'Connection details hidden'}</p>
+                            <div className="settings-service-status">
+                              {check?.isPending ? (
+                                <span className="muted-text">Checking…</span>
+                              ) : online ? (
+                                <StatusDot
+                                  status="ok"
+                                  label={check?.data?.version ? `Online · ${check.data.version}` : 'Online'}
+                                />
+                              ) : (
+                                <StatusDot status="error" label={check?.data?.message ?? 'Offline'} />
+                              )}
+                            </div>
+                          </div>
+                          <div className="settings-service-actions">
+                            <IconButton
+                              label={`Test ${service.name}`}
+                              onClick={() => {
+                                void check?.refetch();
+                              }}
+                            >
+                              <RefreshCw size={16} className={check?.isFetching ? 'spin' : ''} />
+                            </IconButton>
+                            <Link to={`/settings/services/${service.id}`} className="icon-btn" aria-label={`Edit ${service.name}`}>
+                              <Pencil size={17} />
+                            </Link>
+                            <IconButton
+                              label={`Delete ${service.name}`}
+                              onClick={() => setPendingDelete({ id: service.id, name: service.name })}
+                            >
+                              <Trash2 size={16} />
+                            </IconButton>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
 

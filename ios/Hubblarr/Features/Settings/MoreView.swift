@@ -48,22 +48,41 @@ struct MoreView: View {
                     )
                     .card()
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(services.enumerated()), id: \.element.id) { index, service in
-                            if app.canManageHousehold {
-                                NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
-                                    ServiceRow(service: service, health: app.health(for: service.id))
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(ServiceGroup.allCases, id: \.rawValue) { group in
+                            let groupServices = services.filter { $0.type.meta.group == group }
+                            if !groupServices.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 7) {
+                                        ServiceGroupIcon(group: group, size: 20)
+                                        Text(group.title)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(AppTheme.textMuted)
+                                        Spacer()
+                                        Text("\(groupServices.count)")
+                                            .font(.caption2.weight(.bold))
+                                            .foregroundStyle(AppTheme.textFaint)
+                                    }
+                                    VStack(spacing: 0) {
+                                        ForEach(Array(groupServices.enumerated()), id: \.element.id) { index, service in
+                                            if app.canManageHousehold {
+                                                NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
+                                                    ServiceRow(service: service, health: app.health(for: service.id))
+                                                }
+                                                .buttonStyle(.plain)
+                                            } else {
+                                                ServiceRow(service: service, health: app.health(for: service.id))
+                                            }
+                                            if index < groupServices.count - 1 {
+                                                GlassDivider().padding(.leading, 54)
+                                            }
+                                        }
+                                    }
+                                    .card(padding: 0)
                                 }
-                                .buttonStyle(.plain)
-                            } else {
-                                ServiceRow(service: service, health: app.health(for: service.id))
-                            }
-                            if index < services.count - 1 {
-                                GlassDivider().padding(.leading, 54)
                             }
                         }
                     }
-                    .card(padding: 0)
                 }
 
                 SectionHeader("Household")

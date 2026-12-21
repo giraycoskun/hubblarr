@@ -7,16 +7,13 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
   Download,
   Github,
   Linkedin,
   Mail,
   MessageSquarePlus,
-  MonitorPlay,
   Pause,
   Play,
-  Plug,
   Server,
   ShieldCheck,
   Smartphone,
@@ -30,65 +27,27 @@ import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toast';
 import { Button, ServiceIcon } from '../components/ui';
 import { errorText } from '../lib';
-
-type LandingServiceGroupKey = 'media' | 'arr' | 'downloads' | 'integrations' | 'monitoring';
+import { groupServices, ServiceGroupIcon } from '../serviceGroups';
 
 const LANDING_INTEGRATIONS: {
   type: ServiceType;
-  group: LandingServiceGroupKey;
   description: string;
 }[] = [
-  { type: 'jellyfin', group: 'media', description: 'Media server health' },
-  { type: 'audiobookshelf', group: 'media', description: 'Audiobook and podcast library' },
-  { type: 'grimmory', group: 'media', description: 'Ebooks, comics and audiobooks' },
-  { type: 'sonarr', group: 'arr', description: 'TV libraries and automation' },
-  { type: 'radarr', group: 'arr', description: 'Movie libraries and automation' },
-  { type: 'bazarr', group: 'arr', description: 'Subtitle automation' },
-  { type: 'prowlarr', group: 'arr', description: 'Indexer management' },
-  { type: 'qbittorrent', group: 'downloads', description: 'Torrent downloads' },
-  { type: 'sabnzbd', group: 'downloads', description: 'Usenet downloads' },
-  { type: 'seerr', group: 'integrations', description: 'Media requests and discovery' },
-  { type: 'beszel', group: 'monitoring', description: 'Server monitoring' },
-  { type: 'uptime-kuma', group: 'monitoring', description: 'Uptime monitoring' }
+  { type: 'jellyfin', description: 'Media server health' },
+  { type: 'audiobookshelf', description: 'Audiobook and podcast library' },
+  { type: 'grimmory', description: 'Ebooks, comics and audiobooks' },
+  { type: 'sonarr', description: 'TV libraries and automation' },
+  { type: 'radarr', description: 'Movie libraries and automation' },
+  { type: 'bazarr', description: 'Subtitle automation' },
+  { type: 'prowlarr', description: 'Indexer management' },
+  { type: 'qbittorrent', description: 'Torrent downloads' },
+  { type: 'sabnzbd', description: 'Usenet downloads' },
+  { type: 'seerr', description: 'Media requests and discovery' },
+  { type: 'beszel', description: 'Server monitoring' },
+  { type: 'uptime-kuma', description: 'Uptime monitoring' }
 ];
 
-const LANDING_SERVICE_GROUPS: {
-  key: LandingServiceGroupKey;
-  title: string;
-  description: string;
-  icon: typeof Clapperboard;
-}[] = [
-  {
-    key: 'media',
-    title: 'Media',
-    description: 'Jellyfin, Audiobookshelf and Grimmory libraries and media server health.',
-    icon: MonitorPlay
-  },
-  {
-    key: 'arr',
-    title: '*arr',
-    description: 'TV, movie, subtitle and indexer automation for your library.',
-    icon: Clapperboard
-  },
-  {
-    key: 'downloads',
-    title: 'Downloads',
-    description: 'Torrent and Usenet clients with live queues and controls.',
-    icon: Download
-  },
-  {
-    key: 'integrations',
-    title: 'Integrations',
-    description: 'Media requests and discovery.',
-    icon: Plug
-  },
-  {
-    key: 'monitoring',
-    title: 'Monitoring',
-    description: 'Server, container and uptime monitoring across your stack.',
-    icon: Activity
-  }
-];
+const LANDING_SERVICE_GROUPS = groupServices(LANDING_INTEGRATIONS, (entry) => entry.type);
 
 const GITHUB_URL = 'https://github.com/giraycoskun/hubblarr';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/giraycoskun/';
@@ -564,30 +523,21 @@ export function LandingPage({
           </div>
 
           <div className="landing-integration-groups">
-            {LANDING_SERVICE_GROUPS.map(({ key, title, description, icon: GroupIcon }) => {
-              const services = LANDING_INTEGRATIONS.filter(
-                ({ group }) => group === key
-              );
-              if (services.length === 0) return null;
-              const headingId = `landing-service-group-${key}`;
+            {LANDING_SERVICE_GROUPS.map(({ group, title, description, services }) => {
+              const headingId = `landing-service-group-${group}`;
               return (
                 <section
                   className="landing-integration-group"
-                  key={key}
+                  key={group}
                   aria-labelledby={headingId}
                 >
                   <div className="landing-integration-group-head">
-                    <span
-                      className={`landing-integration-group-icon landing-integration-group-icon-${key}`}
-                      aria-hidden="true"
-                    >
-                      <GroupIcon size={17} />
-                    </span>
+                    <ServiceGroupIcon group={group} large />
                     <div>
                       <h3 id={headingId}>{title}</h3>
                       <p>{description}</p>
                     </div>
-                    <span className="landing-integration-group-count" aria-hidden="true">
+                    <span className="service-group-count" aria-hidden="true">
                       {services.length}
                     </span>
                   </div>

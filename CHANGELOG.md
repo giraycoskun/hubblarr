@@ -9,6 +9,20 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Library pages in the web app and native iOS app now include an On disk
+  filter next to Missing.
+- Library titles without files now show Unreleased while their Radarr
+  minimum-availability release date is still ahead, and release-date sorting
+  uses that date.
+
+### Changed
+
+- Service lists, dashboards and service pickers in the PWA and native iOS app
+  now use the landing page groups: Media, *arr, Downloads, Integrations and
+  Monitoring, with matching group icons.
+
 ## [0.4.1] - 2026-12-20
 
 ### Added

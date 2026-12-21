@@ -39,10 +39,10 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
     var meta: ServiceMeta {
         switch self {
         case .sonarr:
-            ServiceMeta(label: "Sonarr", shortLabel: "TV", group: .library, credential: .apiKey,
+            ServiceMeta(label: "Sonarr", shortLabel: "TV", group: .arr, credential: .apiKey,
                         hint: "TV library automation", symbol: "tv.fill", tint: .init(hex: 0x4EA3FF))
         case .radarr:
-            ServiceMeta(label: "Radarr", shortLabel: "Movies", group: .library, credential: .apiKey,
+            ServiceMeta(label: "Radarr", shortLabel: "Movies", group: .arr, credential: .apiKey,
                         hint: "Movie library automation", symbol: "film.fill", tint: .init(hex: 0xF6C85F))
         case .qbittorrent:
             ServiceMeta(label: "qBittorrent", shortLabel: "qBittorrent", group: .downloads, credential: .login,
@@ -54,25 +54,25 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
             ServiceMeta(label: "Seerr", shortLabel: "Requests", group: .integrations, credential: .apiKey,
                         hint: "Requests and discovery", symbol: "text.bubble.fill", tint: .init(hex: 0xB08CFF))
         case .bazarr:
-            ServiceMeta(label: "Bazarr", shortLabel: "Subtitles", group: .integrations, credential: .apiKey,
+            ServiceMeta(label: "Bazarr", shortLabel: "Subtitles", group: .arr, credential: .apiKey,
                         hint: "Subtitle automation", symbol: "captions.bubble.fill", tint: .init(hex: 0x63A4FF))
         case .prowlarr:
-            ServiceMeta(label: "Prowlarr", shortLabel: "Indexers", group: .integrations, credential: .apiKey,
+            ServiceMeta(label: "Prowlarr", shortLabel: "Indexers", group: .arr, credential: .apiKey,
                         hint: "Indexer management", symbol: "magnifyingglass.circle.fill", tint: .init(hex: 0xF2994A))
         case .jellyfin:
-            ServiceMeta(label: "Jellyfin", shortLabel: "Jellyfin", group: .integrations, credential: .apiKey,
+            ServiceMeta(label: "Jellyfin", shortLabel: "Jellyfin", group: .media, credential: .apiKey,
                         hint: "Media server health", symbol: "play.tv.fill", tint: .init(hex: 0x9B8CFF))
         case .audiobookshelf:
-            ServiceMeta(label: "Audiobookshelf", shortLabel: "Audiobooks", group: .integrations, credential: .apiKey,
+            ServiceMeta(label: "Audiobookshelf", shortLabel: "Audiobooks", group: .media, credential: .apiKey,
                         hint: "Audiobook and podcast library", symbol: "headphones", tint: .init(hex: 0xD9A441))
         case .grimmory:
-            ServiceMeta(label: "Grimmory", shortLabel: "Books", group: .integrations, credential: .login,
+            ServiceMeta(label: "Grimmory", shortLabel: "Books", group: .media, credential: .login,
                         hint: "Ebooks, comics and audiobooks", symbol: "books.vertical.fill", tint: .init(hex: 0xF16422))
         case .beszel:
-            ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .integrations, credential: .apiKey,
+            ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .monitoring, credential: .apiKey,
                         hint: "Server monitoring", symbol: "waveform.path.ecg", tint: .init(hex: 0x4ED6A8))
         case .uptimeKuma:
-            ServiceMeta(label: "Uptime Kuma", shortLabel: "Uptime", group: .integrations, credential: .none,
+            ServiceMeta(label: "Uptime Kuma", shortLabel: "Uptime", group: .monitoring, credential: .none,
                         hint: "Uptime monitoring", symbol: "chart.line.uptrend.xyaxis", tint: .init(hex: 0x6EE7A0))
         case .unknown:
             ServiceMeta(label: "Service", shortLabel: "Service", group: .integrations, credential: .apiKey,
@@ -81,10 +81,42 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
     }
 }
 
-enum ServiceGroup: String, CaseIterable, Sendable {
-    case library
+enum ServiceGroup: String, CaseIterable, Hashable, Sendable {
+    case media
+    case arr
     case downloads
     case integrations
+    case monitoring
+
+    var title: String {
+        switch self {
+        case .media: "Media"
+        case .arr: "*arr"
+        case .downloads: "Downloads"
+        case .integrations: "Integrations"
+        case .monitoring: "Monitoring"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .media: "play.tv.fill"
+        case .arr: "movieclapper.fill"
+        case .downloads: "arrow.down.circle.fill"
+        case .integrations: "puzzlepiece.extension.fill"
+        case .monitoring: "waveform.path.ecg"
+        }
+    }
+
+    var tint: HexColor {
+        switch self {
+        case .media: HexColor(hex: 0x93C5FD)
+        case .arr: HexColor(hex: 0xFCD34D)
+        case .downloads: HexColor(hex: 0x6EE7B7)
+        case .integrations: HexColor(hex: 0xC4B5FD)
+        case .monitoring: HexColor(hex: 0xFDA4AF)
+        }
+    }
 }
 
 enum CredentialKind: Sendable {

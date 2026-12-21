@@ -13,6 +13,31 @@ export type ServiceType =
   | 'uptime-kuma';
 export type MediaKind = 'series' | 'movie';
 
+export const SERVICE_GROUPS = ['media', 'arr', 'downloads', 'integrations', 'monitoring'] as const;
+export type ServiceGroup = (typeof SERVICE_GROUPS)[number];
+export const SERVICE_GROUP_META: Record<ServiceGroup, { title: string; description: string }> = {
+  media: {
+    title: 'Media',
+    description: 'Jellyfin, Audiobookshelf and Grimmory libraries and media server health.'
+  },
+  arr: {
+    title: '*arr',
+    description: 'TV, movie, subtitle and indexer automation for your library.'
+  },
+  downloads: {
+    title: 'Downloads',
+    description: 'Torrent and Usenet clients with live queues and controls.'
+  },
+  integrations: {
+    title: 'Integrations',
+    description: 'Media requests and discovery.'
+  },
+  monitoring: {
+    title: 'Monitoring',
+    description: 'Server, container and uptime monitoring across your stack.'
+  }
+};
+
 export const LIBRARY_SORTS = [
   'title-asc',
   'title-desc',
@@ -397,7 +422,7 @@ export const SERVICE_META: Record<
   {
     label: string;
     shortLabel: string;
-    group: 'library' | 'downloads' | 'integrations';
+    group: ServiceGroup;
     credential: 'apiKey' | 'login' | 'none';
     hint: string;
     apiKeyPlaceholder?: string;
@@ -407,14 +432,14 @@ export const SERVICE_META: Record<
   sonarr: {
     label: 'Sonarr',
     shortLabel: 'TV',
-    group: 'library',
+    group: 'arr',
     credential: 'apiKey',
     hint: 'TV library automation'
   },
   radarr: {
     label: 'Radarr',
     shortLabel: 'Movies',
-    group: 'library',
+    group: 'arr',
     credential: 'apiKey',
     hint: 'Movie library automation'
   },
@@ -442,28 +467,28 @@ export const SERVICE_META: Record<
   bazarr: {
     label: 'Bazarr',
     shortLabel: 'Subtitles',
-    group: 'integrations',
+    group: 'arr',
     credential: 'apiKey',
     hint: 'Subtitle automation'
   },
   prowlarr: {
     label: 'Prowlarr',
     shortLabel: 'Indexers',
-    group: 'integrations',
+    group: 'arr',
     credential: 'apiKey',
     hint: 'Indexer management'
   },
   jellyfin: {
     label: 'Jellyfin',
     shortLabel: 'Jellyfin',
-    group: 'integrations',
+    group: 'media',
     credential: 'apiKey',
     hint: 'Media server health'
   },
   audiobookshelf: {
     label: 'Audiobookshelf',
     shortLabel: 'Audiobooks',
-    group: 'integrations',
+    group: 'media',
     credential: 'apiKey',
     hint: 'Audiobook and podcast library',
     apiKeyPlaceholder: 'Config → Users → your account → API token',
@@ -472,7 +497,7 @@ export const SERVICE_META: Record<
   grimmory: {
     label: 'Grimmory',
     shortLabel: 'Books',
-    group: 'integrations',
+    group: 'media',
     credential: 'login',
     hint: 'Ebooks, comics and audiobooks',
     urlPlaceholder: 'http://192.168.1.10:6060'
@@ -480,7 +505,7 @@ export const SERVICE_META: Record<
   beszel: {
     label: 'Beszel',
     shortLabel: 'Servers',
-    group: 'integrations',
+    group: 'monitoring',
     credential: 'apiKey',
     hint: 'Server monitoring',
     apiKeyPlaceholder: 'Settings → API keys → Create API key'
@@ -488,7 +513,7 @@ export const SERVICE_META: Record<
   'uptime-kuma': {
     label: 'Uptime Kuma',
     shortLabel: 'Uptime',
-    group: 'integrations',
+    group: 'monitoring',
     credential: 'none',
     hint: 'Uptime monitoring',
     urlPlaceholder: 'http://192.168.1.10:3001/status/default'

@@ -23,6 +23,7 @@ const libraryQuery = z.object({
   type: z.enum(['all', 'series', 'movie']).default('all'),
   sort: z.enum(LIBRARY_SORTS).default('title-asc'),
   missing: z.enum(['true', 'false']).optional(),
+  onDisk: z.enum(['true', 'false']).optional(),
   watched: z.enum(['true', 'false']).optional(),
   serviceId: z.string().optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -198,6 +199,9 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
     if (query.type !== 'all') items = items.filter((item) => item.kind === query.type);
     if (query.missing === 'true') {
       items = items.filter((item) => (item.trackedStats?.missing ?? 0) > 0);
+    }
+    if (query.onDisk === 'true') {
+      items = items.filter((item) => item.hasFile === true);
     }
     if (query.watched === 'true') {
       const watched = await loadWatched(context, request.user!, errors);

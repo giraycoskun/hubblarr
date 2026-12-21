@@ -239,6 +239,55 @@ describe('Radarr adapter', () => {
         dateKind: 'cinemas',
         releaseDate: cinemaPlus90
       });
+      const library = await adapter.library!();
+      expect(library.find((item) => item.title === 'Cinema Only')).toMatchObject({
+        releaseDate: explicitRelease
+      });
+      expect(library.find((item) => item.title === 'Cinema Without Release Date')).toMatchObject({
+        releaseDate: cinemaPlus90
+      });
+    } finally {
+      mock.state.movies.splice(-2, 2);
+    }
+  });
+
+  it('uses the minimum availability date for library release dates and tracked missing', async () => {
+    const { adapter } = setup('radarr');
+    const now = Date.now();
+    const pastCinema = new Date(now - 5 * 86_400_000).toISOString().slice(0, 10);
+    const futureDigital = new Date(now + 40 * 86_400_000).toISOString().slice(0, 10);
+    mock.state.movies.push(
+      {
+        id: 100,
+        title: 'In Cinemas Now',
+        monitored: true,
+        hasFile: false,
+        status: 'inCinemas',
+        minimumAvailability: 'inCinemas',
+        inCinemas: `${pastCinema}T00:00:00Z`,
+        digitalRelease: `${futureDigital}T00:00:00Z`,
+        images: []
+      },
+      {
+        id: 101,
+        title: 'Coming Later',
+        monitored: true,
+        hasFile: false,
+        status: 'released',
+        digitalRelease: `${futureDigital}T00:00:00Z`,
+        images: []
+      }
+    );
+    try {
+      const library = await adapter.library!();
+      expect(library.find((item) => item.title === 'In Cinemas Now')).toMatchObject({
+        releaseDate: pastCinema,
+        trackedStats: { total: 1, have: 0, missing: 1 }
+      });
+      expect(library.find((item) => item.title === 'Coming Later')).toMatchObject({
+        releaseDate: futureDigital,
+        trackedStats: { total: 0, have: 0, missing: 0 }
+      });
     } finally {
       mock.state.movies.splice(-2, 2);
     }

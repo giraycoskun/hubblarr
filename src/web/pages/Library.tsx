@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpDown, CheckCircle2, Eye, Plus, Search, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, Eye, HardDrive, Plus, Search, X } from 'lucide-react';
 import { LIBRARY_SORTS, type LibrarySort, type ServiceSummary } from '../../shared/types';
 import { formatBytes } from '../../shared/format';
 import { api } from '../api';
@@ -19,7 +19,7 @@ import {
 } from '../components/ui';
 
 type Filter = 'all' | 'series' | 'movie';
-type StatusFilter = 'all' | 'missing' | 'watched';
+type StatusFilter = 'all' | 'missing' | 'onDisk' | 'watched';
 
 const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
   'title-asc': 'Name (A–Z)',
@@ -67,6 +67,7 @@ export function LibraryPage() {
         sort,
         serviceId,
         missing: status === 'missing',
+        onDisk: status === 'onDisk',
         watched: status === 'watched',
         page: pageParam,
         pageSize: 30
@@ -85,11 +86,13 @@ export function LibraryPage() {
   const subtitle =
     total > 0 && status === 'missing'
       ? `${total.toLocaleString()} missing title${total === 1 ? '' : 's'} across your services`
-      : total > 0 && status === 'watched'
-        ? `${total.toLocaleString()} watched title${total === 1 ? '' : 's'} across your services`
-        : total > 0
-          ? `${total.toLocaleString()} titles across your services`
-          : 'Browse everything you manage';
+      : total > 0 && status === 'onDisk'
+        ? `${total.toLocaleString()} title${total === 1 ? '' : 's'} on disk across your services`
+        : total > 0 && status === 'watched'
+          ? `${total.toLocaleString()} watched title${total === 1 ? '' : 's'} across your services`
+          : total > 0
+            ? `${total.toLocaleString()} titles across your services`
+            : 'Browse everything you manage';
 
   return (
     <div className="page">
@@ -163,6 +166,14 @@ export function LibraryPage() {
           </button>
           <button
             type="button"
+            className={`chip ${status === 'onDisk' ? 'chip-active' : ''}`}
+            aria-pressed={status === 'onDisk'}
+            onClick={() => setStatus(status === 'onDisk' ? 'all' : 'onDisk')}
+          >
+            On disk
+          </button>
+          <button
+            type="button"
             className={`chip ${status === 'watched' ? 'chip-active' : ''}`}
             aria-pressed={status === 'watched'}
             onClick={() => setStatus(status === 'watched' ? 'all' : 'watched')}
@@ -212,6 +223,8 @@ export function LibraryPage() {
           icon={
             status === 'missing' ? (
               <CheckCircle2 size={30} />
+            ) : status === 'onDisk' ? (
+              <HardDrive size={30} />
             ) : status === 'watched' ? (
               <Eye size={30} />
             ) : (
@@ -223,20 +236,24 @@ export function LibraryPage() {
               ? 'No matches'
               : status === 'missing'
                 ? 'Nothing missing'
-                : status === 'watched'
-                  ? 'No watched titles'
-                  : 'Your library is empty'
+                : status === 'onDisk'
+                  ? 'Nothing on disk'
+                  : status === 'watched'
+                    ? 'No watched titles'
+                    : 'Your library is empty'
           }
           message={
             q
               ? 'Try a different title or clear the filters.'
               : status === 'missing'
                 ? 'Titles Sonarr or Radarr tracks all have files on disk.'
-                : status === 'watched'
-                  ? hasJellyfin
-                    ? 'Titles marked played in Jellyfin will appear here.'
-                    : 'Connect Jellyfin under Settings → Services to filter by watched titles.'
-                  : 'Add a Sonarr or Radarr service, then add media from here.'
+                : status === 'onDisk'
+                  ? 'Titles with files on disk will appear here.'
+                  : status === 'watched'
+                    ? hasJellyfin
+                      ? 'Titles marked played in Jellyfin will appear here.'
+                      : 'Connect Jellyfin under Settings → Services to filter by watched titles.'
+                    : 'Add a Sonarr or Radarr service, then add media from here.'
           }
           action={
             arrServices.length > 0 ? (

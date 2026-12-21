@@ -114,25 +114,29 @@ struct DashboardView: View {
                     }
                     return lhs.service.name.localizedCaseInsensitiveCompare(rhs.service.name) == .orderedAscending
                 }
-            SectionHeader(groupTitle(group)) {
+            HStack(spacing: 8) {
+                ServiceGroupIcon(group: group, size: 24)
+                Text(group.title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
+                Text("\(services.count)")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(AppTheme.textMuted)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(AppTheme.backgroundLift, in: Capsule())
+                Spacer()
                 Button("Manage") { app.open(.settings) }
                     .buttonStyle(GhostButtonStyle())
             }
+            .padding(.top, 8)
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 280 : 158), spacing: 12)],
                 spacing: 12
             ) {
                 ForEach(services) { entry in
                     ServiceTile(entry: entry) {
-                        switch entry.service.type.meta.group {
-                        case .library:
-                            app.open(.library(serviceId: entry.service.id))
-                        case .downloads:
-                            app.selectedTab = .downloads
-                        case .integrations:
-                            app.selectedTab = .home
-                            app.homePath.append(AppRoute.integration(serviceId: entry.service.id))
-                        }
+                        open(entry.service)
                     }
                 }
             }
@@ -336,11 +340,15 @@ struct DashboardView: View {
         }
     }
 
-    private func groupTitle(_ group: ServiceGroup) -> String {
-        switch group {
-        case .library: "Library services"
-        case .downloads: "Download clients"
-        case .integrations: "Integrations"
+    private func open(_ service: ServiceSummary) {
+        switch service.type {
+        case .sonarr, .radarr:
+            app.open(.library(serviceId: service.id))
+        case .qbittorrent, .sabnzbd:
+            app.selectedTab = .downloads
+        default:
+            app.selectedTab = .home
+            app.homePath.append(AppRoute.integration(serviceId: service.id))
         }
     }
 
@@ -416,7 +424,15 @@ private struct ServiceTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens \(entry.service.type.meta.group == .integrations ? "integration details" : entry.service.type.meta.group == .library ? "library" : "downloads")")
+        .accessibilityHint(destinationHint)
+    }
+
+    private var destinationHint: String {
+        switch entry.service.type {
+        case .sonarr, .radarr: "Opens library"
+        case .qbittorrent, .sabnzbd: "Opens downloads"
+        default: "Opens integration details"
+        }
     }
 
     private var subtitle: String {

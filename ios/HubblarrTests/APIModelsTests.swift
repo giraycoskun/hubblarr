@@ -53,7 +53,7 @@ final class APIModelsTests: XCTestCase {
     }
 
     func testLibraryQueryCarriesStatusFilters() {
-        let query = LibraryQuery(type: "series", missing: true, watched: true, page: 2, pageSize: 30, sort: .releaseDesc)
+        let query = LibraryQuery(type: "series", missing: true, onDisk: true, watched: true, page: 2, pageSize: 30, sort: .releaseDesc)
         let items = Dictionary(uniqueKeysWithValues: query.queryItems.compactMap { item -> (String, String)? in
             guard let value = item.value else { return nil }
             return (item.name, value)
@@ -61,8 +61,31 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(items["type"], "series")
         XCTAssertEqual(items["sort"], "release-desc")
         XCTAssertEqual(items["missing"], "true")
+        XCTAssertEqual(items["onDisk"], "true")
         XCTAssertEqual(items["watched"], "true")
         XCTAssertEqual(items["page"], "2")
+    }
+
+    func testServiceGroupingMatchesLandingPage() {
+        let grouped = Dictionary(grouping: ServiceType.selectable, by: { $0.meta.group })
+        XCTAssertEqual(grouped[.media]?.map(\.rawValue).sorted(), [
+            "audiobookshelf", "grimmory", "jellyfin"
+        ])
+        XCTAssertEqual(grouped[.arr]?.map(\.rawValue).sorted(), [
+            "bazarr", "prowlarr", "radarr", "sonarr"
+        ])
+        XCTAssertEqual(grouped[.downloads]?.map(\.rawValue).sorted(), [
+            "qbittorrent", "sabnzbd"
+        ])
+        XCTAssertEqual(grouped[.integrations]?.map(\.rawValue).sorted(), [
+            "seerr"
+        ])
+        XCTAssertEqual(grouped[.monitoring]?.map(\.rawValue).sorted(), [
+            "beszel", "uptime-kuma"
+        ])
+        XCTAssertEqual(ServiceGroup.allCases.map(\.title), [
+            "Media", "*arr", "Downloads", "Integrations", "Monitoring"
+        ])
     }
 
     func testAddMediaBodyEncodesSeriesMonitor() throws {

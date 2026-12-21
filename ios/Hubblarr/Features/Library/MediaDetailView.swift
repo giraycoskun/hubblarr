@@ -106,7 +106,9 @@ struct MediaDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 5) {
                         Badge(text: item.monitored ? "Monitored" : "Unmonitored", tone: item.monitored ? .accent : .muted)
-                        if (item.stats.missing ?? 0) > 0 {
+                        if isUnreleased(item) {
+                            Badge(text: "Unreleased", tone: .accent)
+                        } else if (item.stats.missing ?? 0) > 0 {
                             Badge(text: "\(item.stats.missing ?? 0) missing", tone: .warning)
                         }
                     }
@@ -181,13 +183,17 @@ struct MediaDetailView: View {
                 label: item.kind == .series ? "Episodes" : "File",
                 value: item.kind == .series
                     ? "\(item.stats.have ?? 0) / \(item.stats.total ?? 0)"
-                    : (item.hasFile == true ? (item.quality ?? "On disk") : "Missing"),
+                    : (item.hasFile == true ? (item.quality ?? "On disk") : isUnreleased(item) ? "Unreleased" : "Missing"),
                 symbol: "play.rectangle"
             )
-            statTile(label: "Missing", value: "\(item.stats.missing ?? 0)", symbol: "questionmark.folder")
+            statTile(label: "Missing", value: "\(isUnreleased(item) ? 0 : (item.stats.missing ?? 0))", symbol: "questionmark.folder")
             statTile(label: "On disk", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
             statTile(label: "Added", value: Format.date(item.addedAt), symbol: "calendar")
         }
+    }
+
+    private func isUnreleased(_ item: LibraryItemDetail) -> Bool {
+        Format.isUnreleased(item.releaseDate, hasFile: item.hasFile == true)
     }
 
     private func statTile(label: String, value: String, symbol: String) -> some View {

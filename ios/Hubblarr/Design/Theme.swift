@@ -362,6 +362,24 @@ struct ServiceIcon: View {
     }
 }
 
+struct ServiceGroupIcon: View {
+    let group: ServiceGroup
+    var size: CGFloat = 26
+
+    var body: some View {
+        Image(systemName: group.symbol)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(group.tint.color)
+            .frame(width: size, height: size)
+            .background(group.tint.color.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                    .strokeBorder(group.tint.color.opacity(0.18), lineWidth: 1)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Progress
 
 struct ProgressBar: View {

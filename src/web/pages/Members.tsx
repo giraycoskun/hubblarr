@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, UserRound, Users } from 'lucide-react';
 import type { ServiceSummary, UserWithGrants } from '../../shared/types';
 import { api } from '../api';
 import { errorText } from '../lib';
+import { groupServices, ServiceGroupIcon } from '../serviceGroups';
 import { useAuth } from '../hooks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Sheet } from '../components/Sheet';
@@ -57,6 +58,7 @@ function MemberCard({
   });
 
   const changed = selected.slice().sort().join(',') !== initial;
+  const serviceGroups = groupServices(services, (service) => service.type);
 
   return (
     <div className="member-card">
@@ -83,26 +85,34 @@ function MemberCard({
         <>
           <p className="member-label">Service access</p>
           <div className="grant-list">
-            {services.map((service) => {
-              const checked = selected.includes(service.id);
-              return (
-                <label key={service.id} className="grant-row">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(event) =>
-                      setSelected((current) =>
-                        event.target.checked
-                          ? [...current, service.id]
-                          : current.filter((id) => id !== service.id)
-                      )
-                    }
-                  />
-                  <ServiceIcon type={service.type} size={15} />
-                  <span>{service.name}</span>
-                </label>
-              );
-            })}
+            {serviceGroups.map(({ group, title, services: groupedServices }) => (
+              <div key={group} className="grant-group">
+                <div className="grant-group-head">
+                  <ServiceGroupIcon group={group} />
+                  <span>{title}</span>
+                </div>
+                {groupedServices.map((service) => {
+                  const checked = selected.includes(service.id);
+                  return (
+                    <label key={service.id} className="grant-row">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, service.id]
+                              : current.filter((id) => id !== service.id)
+                          )
+                        }
+                      />
+                      <ServiceIcon type={service.type} size={15} />
+                      <span>{service.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            ))}
           </div>
           <Button
             size="sm"

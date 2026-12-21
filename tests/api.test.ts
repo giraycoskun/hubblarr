@@ -1025,6 +1025,22 @@ describe('dashboard, library and calendar', () => {
       title: 'Severance',
       trackedStats: { total: 19, have: 16, missing: 3 }
     });
+
+    const onDisk = await authed(test.app, cookie, { method: 'GET', url: '/api/library?onDisk=true' });
+    expect(onDisk.statusCode).toBe(200);
+    expect(onDisk.json().total).toBe(3);
+    expect(onDisk.json().items.map((item: { title: string }) => item.title)).toEqual([
+      'Andor',
+      'Dune: Part Two',
+      'Severance'
+    ]);
+
+    const onDiskMovies = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?onDisk=true&type=movie'
+    });
+    expect(onDiskMovies.json().total).toBe(1);
+    expect(onDiskMovies.json().items[0].title).toBe('Dune: Part Two');
   });
 
   it('sorts the library by name, release date, added date and runtime', async () => {
@@ -1061,6 +1077,58 @@ describe('dashboard, library and calendar', () => {
     });
     expect(invalid.statusCode).toBe(400);
     expect(invalid.json().error.code).toBe('validation');
+  });
+
+  it('uses minimum availability dates for unreleased library items and release sorting', async () => {
+    const now = Date.now();
+    const pastCinema = new Date(now - 5 * 86_400_000).toISOString().slice(0, 10);
+    const futureDigital = new Date(now + 30 * 86_400_000).toISOString().slice(0, 10);
+    const sinners = mock.state.movies.find((movie) => movie.title === 'Sinners')!;
+    sinners.monitored = true;
+    mock.state.movies.push({
+      id: 50,
+      title: 'Cinema Window',
+      year: 2026,
+      monitored: true,
+      hasFile: false,
+      status: 'inCinemas',
+      minimumAvailability: 'inCinemas',
+      inCinemas: `${pastCinema}T00:00:00Z`,
+      digitalRelease: `${futureDigital}T00:00:00Z`,
+      runtime: 100,
+      added: new Date().toISOString(),
+      images: []
+    });
+    cache.clear();
+
+    const movies = async (sort: string) => {
+      const response = await authed(test.app, cookie, {
+        method: 'GET',
+        url: `/api/library?type=movie&sort=${sort}`
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().items as { title: string; releaseDate?: string }[];
+    };
+
+    const newest = await movies('release-desc');
+    expect(newest.map((item) => item.title)).toEqual([
+      'Sinners',
+      'Dune: Part Two',
+      'Cinema Window'
+    ]);
+    expect(newest.find((item) => item.title === 'Cinema Window')?.releaseDate).toBe(pastCinema);
+    expect((await movies('release-asc')).map((item) => item.title)).toEqual([
+      'Cinema Window',
+      'Dune: Part Two',
+      'Sinners'
+    ]);
+
+    const missingMovies = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?missing=true&type=movie'
+    });
+    expect(missingMovies.json().total).toBe(1);
+    expect(missingMovies.json().items[0].title).toBe('Cinema Window');
   });
 
   it('filters the library by titles watched in Jellyfin', async () => {

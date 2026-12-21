@@ -202,30 +202,48 @@ private struct MemberCard: View {
                     .font(.caption)
                     .foregroundStyle(AppTheme.textMuted)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(services.enumerated()), id: \.element.id) { index, service in
-                        HStack(spacing: 9) {
-                            ServiceIcon(type: service.type, size: 26)
-                            Text(service.name)
-                                .font(.subheadline)
-                                .foregroundStyle(AppTheme.text)
-                            Spacer()
-                            Toggle("", isOn: Binding(
-                                get: { selected.contains(service.id) },
-                                set: { value in
-                                    if value {
-                                        selected.append(service.id)
-                                    } else {
-                                        selected.removeAll { $0 == service.id }
+                VStack(alignment: .leading, spacing: 11) {
+                    ForEach(ServiceGroup.allCases, id: \.rawValue) { group in
+                        let groupServices = services.filter { $0.type.meta.group == group }
+                        if !groupServices.isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    ServiceGroupIcon(group: group, size: 20)
+                                    Text(group.title)
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(AppTheme.textMuted)
+                                }
+                                .padding(.top, 2)
+                                VStack(spacing: 0) {
+                                    ForEach(Array(groupServices.enumerated()), id: \.element.id) { index, service in
+                                        HStack(spacing: 9) {
+                                            ServiceIcon(type: service.type, size: 26)
+                                            Text(service.name)
+                                                .font(.subheadline)
+                                                .foregroundStyle(AppTheme.text)
+                                            Spacer()
+                                            Toggle("", isOn: Binding(
+                                                get: { selected.contains(service.id) },
+                                                set: { value in
+                                                    if value {
+                                                        selected.append(service.id)
+                                                    } else {
+                                                        selected.removeAll { $0 == service.id }
+                                                    }
+                                                }
+                                            ))
+                                            .labelsHidden()
+                                            .tint(AppTheme.accent)
+                                            .accessibilityLabel("Access to \(service.name)")
+                                        }
+                                        .padding(.vertical, 6)
+                                        if index < groupServices.count - 1 {
+                                            GlassDivider().padding(.leading, 35)
+                                        }
                                     }
                                 }
-                            ))
-                            .labelsHidden()
-                            .tint(AppTheme.accent)
-                            .accessibilityLabel("Access to \(service.name)")
+                            }
                         }
-                        .padding(.vertical, 6)
-                        if index < services.count - 1 { GlassDivider().padding(.leading, 35) }
                     }
                 }
                 if changed {

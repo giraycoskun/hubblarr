@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowDownToLine, ArrowRight, CalendarDays, Plus, RefreshCw, Server } from 'lucide-react';
 import type { DashboardService } from '../../shared/types';
-import { SERVICE_META } from '../../shared/types';
 import { formatBps } from '../../shared/format';
 import { api } from '../api';
 import { useAuth } from '../hooks';
 import { dayLabel, dayNumber, greeting, monthShort } from '../lib';
+import { groupServices, ServiceGroupIcon } from '../serviceGroups';
 import {
   EmptyState,
   ErrorBanner,
@@ -69,22 +69,16 @@ export function Dashboard() {
   const services = data.services;
   const totalDownloadBps = data.downloads.reduce((sum, client) => sum + client.downloadBps, 0);
   const haveRatio = data.library.total > 0 ? data.library.have / data.library.total : 0;
-  const serviceGroups = [
-    { key: 'library', title: 'Library', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'library') },
-    { key: 'downloads', title: 'Downloads', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'downloads') },
-    { key: 'integrations', title: 'Integrations', services: services.filter((entry) => SERVICE_META[entry.service.type].group === 'integrations') }
-  ]
-    .filter((group) => group.services.length > 0)
-    .map((group) => ({
-      ...group,
-      services: group.services
-        .slice()
-        .sort(
-          (a, b) =>
-            Number(b.health.status !== 'ok') - Number(a.health.status !== 'ok') ||
-            a.service.name.localeCompare(b.service.name)
-        )
-    }));
+  const serviceGroups = groupServices(services, (entry) => entry.service.type).map((group) => ({
+    ...group,
+    services: group.services
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(b.health.status !== 'ok') - Number(a.health.status !== 'ok') ||
+          a.service.name.localeCompare(b.service.name)
+      )
+  }));
 
   if (services.length === 0) {
     return (
@@ -184,8 +178,14 @@ export function Dashboard() {
       />
       <div className="dashboard-service-groups">
         {serviceGroups.map((group) => (
-          <section className="dashboard-service-group" key={group.key} aria-label={`${group.title} services`}>
-            <h3>{group.title}</h3>
+          <section className="dashboard-service-group" key={group.group} aria-label={`${group.title} services`}>
+            <div className="service-group-head dashboard-service-group-head">
+              <ServiceGroupIcon group={group.group} />
+              <h3>{group.title}</h3>
+              <span className="service-group-count" aria-hidden="true">
+                {group.services.length}
+              </span>
+            </div>
             <div className="service-grid">
               {group.services.map(({ service, health, stats, error }) => (
                 <Link key={service.id} to={serviceLink(service)} className="service-card">

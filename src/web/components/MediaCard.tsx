@@ -1,15 +1,21 @@
 import { Link } from 'react-router-dom';
 import type { LibraryItem } from '../../shared/types';
+import { isUnreleased } from '../../shared/format';
 import { Poster } from './ui';
 
 export function MediaCard({ item, missingCount }: { item: LibraryItem; missingCount?: number }) {
   const missing = missingCount ?? item.stats.missing ?? 0;
+  const unreleased = item.releaseDate
+    ? isUnreleased(item.releaseDate, Boolean(item.hasFile))
+    : false;
   return (
     <Link to={`/library/${item.serviceId}/${item.upstreamId}`} className="media-card">
       <div className="media-poster-wrap">
         <Poster src={item.poster} title={item.title} />
         <span className="media-service">{item.serviceName}</span>
-        {missing > 0 ? (
+        {unreleased ? (
+          <span className="media-badge badge badge-accent">Unreleased</span>
+        ) : missing > 0 ? (
           <span className="media-badge badge badge-warn">
             {item.kind === 'movie' ? 'Missing' : `${missing} missing`}
           </span>

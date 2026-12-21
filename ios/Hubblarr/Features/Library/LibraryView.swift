@@ -32,6 +32,7 @@ struct LibraryView: View {
     @State private var filter: MediaFilter = .all
     @State private var sort: LibrarySort = .titleAsc
     @State private var missingOnly = false
+    @State private var onDiskOnly = false
     @State private var watchedOnly = false
     @State private var serviceId: String?
     @State private var services: [ServiceSummary] = []
@@ -73,7 +74,21 @@ struct LibraryView: View {
                         symbol: missingOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
                     ) {
                         missingOnly.toggle()
-                        if missingOnly { watchedOnly = false }
+                        if missingOnly {
+                            onDiskOnly = false
+                            watchedOnly = false
+                        }
+                    }
+                    FilterChip(
+                        title: "On disk",
+                        selected: onDiskOnly,
+                        symbol: onDiskOnly ? "internaldrive.fill" : "internaldrive"
+                    ) {
+                        onDiskOnly.toggle()
+                        if onDiskOnly {
+                            missingOnly = false
+                            watchedOnly = false
+                        }
                     }
                     FilterChip(
                         title: "Watched",
@@ -81,7 +96,10 @@ struct LibraryView: View {
                         symbol: watchedOnly ? "eye.fill" : "eye"
                     ) {
                         watchedOnly.toggle()
-                        if watchedOnly { missingOnly = false }
+                        if watchedOnly {
+                            missingOnly = false
+                            onDiskOnly = false
+                        }
                     }
                     Spacer()
                 }
@@ -150,9 +168,11 @@ struct LibraryView: View {
                     skeletonGrid
                 } else if items.isEmpty {
                     EmptyStateView(
-                        symbol: search.isEmpty ? (missingOnly ? "checkmark.seal" : watchedOnly ? "eye" : "books.vertical") : "magnifyingglass",
+                        symbol: search.isEmpty
+                            ? (missingOnly ? "checkmark.seal" : onDiskOnly ? "internaldrive" : watchedOnly ? "eye" : "books.vertical")
+                            : "magnifyingglass",
                         title: search.isEmpty
-                            ? (missingOnly ? "Nothing missing" : watchedOnly ? "No watched titles" : "Your library is empty")
+                            ? (missingOnly ? "Nothing missing" : onDiskOnly ? "Nothing on disk" : watchedOnly ? "No watched titles" : "Your library is empty")
                             : "No matches",
                         message: emptyMessage,
                         actionTitle: arrServices.isEmpty ? "Connect a service" : "Add media",
@@ -211,7 +231,7 @@ struct LibraryView: View {
             guard !Task.isCancelled else { return }
             debouncedSearch = search
         }
-        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(watchedOnly)|\(serviceId ?? "")|\(sort.rawValue)|\(app.libraryRevision)") {
+        .task(id: "\(debouncedSearch)|\(filter.rawValue)|\(missingOnly)|\(onDiskOnly)|\(watchedOnly)|\(serviceId ?? "")|\(sort.rawValue)|\(app.libraryRevision)") {
             await reload()
         }
         .onChange(of: app.libraryServiceFilter) { _, value in
@@ -245,6 +265,7 @@ struct LibraryView: View {
     private var subtitle: String {
         if total > 0 {
             if missingOnly { return "\(total.formatted()) missing title\(total == 1 ? "" : "s") across your services" }
+            if onDiskOnly { return "\(total.formatted()) title\(total == 1 ? "" : "s") on disk across your services" }
             if watchedOnly { return "\(total.formatted()) watched title\(total == 1 ? "" : "s") across your services" }
             return "\(total.formatted()) titles across your services"
         }
@@ -254,6 +275,7 @@ struct LibraryView: View {
     private var emptyMessage: String {
         if !search.isEmpty { return "Try a different title or clear the filters." }
         if missingOnly { return "Everything tracked has a file, or nothing is monitored right now." }
+        if onDiskOnly { return "Titles with files on disk will appear here." }
         if watchedOnly {
             return services.contains(where: { $0.type == .jellyfin })
                 ? "Titles marked played in Jellyfin will appear here."
@@ -297,6 +319,7 @@ struct LibraryView: View {
                     type: filter.rawValue,
                     serviceId: serviceId,
                     missing: missingOnly,
+                    onDisk: onDiskOnly,
                     watched: watchedOnly,
                     page: requestPage,
                     pageSize: 30,
@@ -328,6 +351,7 @@ struct LibraryView: View {
                     type: filter.rawValue,
                     serviceId: serviceId,
                     missing: missingOnly,
+                    onDisk: onDiskOnly,
                     watched: watchedOnly,
                     page: page + 1,
                     pageSize: 30,
@@ -436,7 +460,9 @@ struct MediaCard: View {
                 VStack {
                     Spacer()
                     HStack {
-                        if (item.stats.missing ?? 0) > 0 {
+                        if isUnreleased {
+                            Badge(text: "Unreleased", tone: .accent)
+                        } else if (item.stats.missing ?? 0) > 0 {
                             Badge(
                                 text: item.kind == .movie ? "Missing" : "\((item.stats.missing ?? 0)) missing",
                                 tone: .warning
@@ -473,6 +499,10 @@ struct MediaCard: View {
             parts.append(quality)
         }
         return parts.joined(separator: " · ")
+    }
+
+    private var isUnreleased: Bool {
+        Format.isUnreleased(item.releaseDate, hasFile: item.hasFile == true)
     }
 }
 

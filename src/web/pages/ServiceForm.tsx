@@ -6,6 +6,7 @@ import type { ServiceInput, ServiceTestResult, ServiceType } from '../../shared/
 import { SERVICE_META } from '../../shared/types';
 import { api } from '../api';
 import { errorText } from '../lib';
+import { groupServices, ServiceGroupIcon } from '../serviceGroups';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useToast } from '../components/Toast';
 import {
@@ -228,6 +229,7 @@ export function ServiceForm() {
   }
 
   const meta = SERVICE_META[type];
+  const typeGroups = groupServices(TYPES, (option) => option);
 
   return (
     <div className="page">
@@ -240,28 +242,38 @@ export function ServiceForm() {
 
       <form className="form-stack" onSubmit={submit}>
         {!editing ? (
-          <div className="type-grid" role="radiogroup" aria-label="Service type">
-            {TYPES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={type === option}
-                className={`type-card ${type === option ? 'type-card-active' : ''}`}
-                onClick={() => {
-                  if (!name.trim() || name === SERVICE_META[type].label) setName(SERVICE_META[option].label);
-                  setType(option);
-                  setApiKey('');
-                  setUsername('');
-                  setPassword('');
-                  setTestResult(null);
-                }}
-              >
-                <ServiceIcon type={option} size={20} />
-                <strong>{SERVICE_META[option].label}</strong>
-                <small>{SERVICE_META[option].hint}</small>
-                {type === option ? <Check size={15} className="type-check" /> : null}
-              </button>
+          <div className="type-groups">
+            {typeGroups.map(({ group, title, services }) => (
+              <section key={group} className="type-group">
+                <div className="service-group-head type-group-head">
+                  <ServiceGroupIcon group={group} />
+                  <h3>{title}</h3>
+                </div>
+                <div className="type-grid" role="radiogroup" aria-label={`${title} service type`}>
+                  {services.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={type === option}
+                      className={`type-card ${type === option ? 'type-card-active' : ''}`}
+                      onClick={() => {
+                        if (!name.trim() || name === SERVICE_META[type].label) setName(SERVICE_META[option].label);
+                        setType(option);
+                        setApiKey('');
+                        setUsername('');
+                        setPassword('');
+                        setTestResult(null);
+                      }}
+                    >
+                      <ServiceIcon type={option} size={20} />
+                      <strong>{SERVICE_META[option].label}</strong>
+                      <small>{SERVICE_META[option].hint}</small>
+                      {type === option ? <Check size={15} className="type-check" /> : null}
+                    </button>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         ) : (

@@ -99,43 +99,58 @@ struct ServiceEditorView: View {
     }
 
     private var typeGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
-            ForEach(ServiceType.selectable, id: \.self) { option in
-                Button {
-                    let previousDefault = type.meta.label
-                    type = option
-                    apiKey = ""
-                    username = ""
-                    password = ""
-                    testResult = nil
-                    if name.trimmingCharacters(in: .whitespaces).isEmpty || name == previousDefault {
-                        name = option.meta.label
-                    }
-                } label: {
-                    VStack(spacing: 7) {
-                        ServiceIcon(type: option, size: 34)
-                        Text(option.meta.label)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(AppTheme.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(option.meta.hint)
-                            .font(.system(size: 8))
-                            .foregroundStyle(AppTheme.textFaint)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                            .frame(height: 20)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(type == option ? AppTheme.accent.opacity(0.09) : AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(type == option ? AppTheme.accent.opacity(0.5) : AppTheme.stroke, lineWidth: 1)
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(ServiceGroup.allCases, id: \.rawValue) { group in
+                let options = ServiceType.selectable.filter { $0.meta.group == group }
+                if !options.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 7) {
+                            ServiceGroupIcon(group: group, size: 22)
+                            Text(group.title)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.textMuted)
+                        }
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                            ForEach(options, id: \.self) { option in
+                                Button {
+                                    let previousDefault = type.meta.label
+                                    type = option
+                                    apiKey = ""
+                                    username = ""
+                                    password = ""
+                                    testResult = nil
+                                    if name.trimmingCharacters(in: .whitespaces).isEmpty || name == previousDefault {
+                                        name = option.meta.label
+                                    }
+                                } label: {
+                                    VStack(spacing: 7) {
+                                        ServiceIcon(type: option, size: 34)
+                                        Text(option.meta.label)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(AppTheme.text)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.7)
+                                        Text(option.meta.hint)
+                                            .font(.system(size: 8))
+                                            .foregroundStyle(AppTheme.textFaint)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.center)
+                                            .frame(height: 20)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(type == option ? AppTheme.accent.opacity(0.09) : AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                            .strokeBorder(type == option ? AppTheme.accent.opacity(0.5) : AppTheme.stroke, lineWidth: 1)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(type == option ? .isSelected : [])
+                            }
+                        }
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(type == option ? .isSelected : [])
             }
         }
     }
