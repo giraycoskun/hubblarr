@@ -6,6 +6,17 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Added
+
+- The Library now includes books and audiobooks from connected Grimmory and
+  Audiobookshelf services, with Books and Audiobooks filters shown when those
+  services are enabled, author and format metadata, and read-only details.
+
+### Fixed
+
+- Relative gateway artwork URLs that include query parameters now load in the
+  image cache.
+
 ## [0.4.2] - 2026-12-21
 
 ### Added

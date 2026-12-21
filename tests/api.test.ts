@@ -1161,6 +1161,120 @@ describe('dashboard, library and calendar', () => {
     expect(byTitle.json().total).toBe(2);
   });
 
+  it('loads books and audiobooks alongside video libraries', async () => {
+    const audiobookshelf = await createService(test.app, cookie, {
+      name: 'Audiobookshelf',
+      type: 'audiobookshelf',
+      baseUrl: `${mock.url}/audiobookshelf`,
+      apiKey: 'test-api-key'
+    });
+    const grimmory = await createService(test.app, cookie, {
+      name: 'Grimmory',
+      type: 'grimmory',
+      baseUrl: `${mock.url}/grimmory`,
+      username: 'admin',
+      password: 'adminadmin'
+    });
+
+    const books = await authed(test.app, cookie, { method: 'GET', url: '/api/library?type=book' });
+    expect(books.statusCode).toBe(200);
+    expect(books.json().total).toBe(10);
+    expect(
+      books.json().items.every(
+        (item: { kind: string; serviceType: string }) =>
+          item.kind === 'book' && item.serviceType === 'grimmory'
+      )
+    ).toBe(true);
+
+    const audiobooks = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?type=audiobook'
+    });
+    expect(audiobooks.statusCode).toBe(200);
+    expect(audiobooks.json().total).toBe(7);
+    expect(
+      audiobooks.json().items.filter(
+        (item: { serviceType: string }) => item.serviceType === 'audiobookshelf'
+      )
+    ).toHaveLength(3);
+    expect(
+      audiobooks.json().items.filter(
+        (item: { serviceType: string }) => item.serviceType === 'grimmory'
+      )
+    ).toHaveLength(4);
+
+    const search = await authed(test.app, cookie, {
+      method: 'GET',
+      url: '/api/library?q=brandon%20sanderson'
+    });
+    expect(search.json().total).toBe(2);
+    expect(
+      search.json().items.every((item: { author: string }) => item.author === 'Brandon Sanderson')
+    ).toBe(true);
+
+    const combined = await authed(test.app, cookie, { method: 'GET', url: '/api/library' });
+    expect(combined.json().total).toBe(21);
+
+    const byService = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/library?serviceId=${audiobookshelf.id}`
+    });
+    expect(byService.json().total).toBe(3);
+    const wayOfKings = byService
+      .json()
+      .items.find((item: { title: string }) => item.title === 'The Way of Kings');
+    expect(wayOfKings).toMatchObject({
+      serviceType: 'audiobookshelf',
+      kind: 'audiobook',
+      author: 'Brandon Sanderson'
+    });
+
+    const detail = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${audiobookshelf.id}/library/${wayOfKings.upstreamId}`
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json()).toMatchObject({
+      title: 'The Way of Kings',
+      author: 'Brandon Sanderson',
+      kind: 'audiobook'
+    });
+
+    const grimmoryBooks = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/library?serviceId=${grimmory.id}&type=book`
+    });
+    const wind = grimmoryBooks
+      .json()
+      .items.find((item: { title: string }) => item.title === 'The Name of the Wind');
+    const grimmoryDetail = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${grimmory.id}/library/${wind.upstreamId}`
+    });
+    expect(grimmoryDetail.statusCode).toBe(200);
+    expect(grimmoryDetail.json()).toMatchObject({
+      title: 'The Name of the Wind',
+      author: 'Patrick Rothfuss',
+      kind: 'book'
+    });
+
+    const cover = await authed(test.app, cookie, {
+      method: 'GET',
+      url: wayOfKings.poster
+    });
+    expect(cover.statusCode).toBe(200);
+    expect(cover.headers['content-type']).toContain('image/png');
+
+    const dashboard = await authed(test.app, cookie, { method: 'GET', url: '/api/dashboard' });
+    expect(dashboard.json().library).toEqual({
+      total: 20,
+      have: 17,
+      missing: 3,
+      movies: { total: 1, have: 1, missing: 0 },
+      episodes: { total: 19, have: 16, missing: 3 }
+    });
+  });
+
   it('returns item details and a sorted combined calendar', async () => {
     const detail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${sonarr.id}/library/1` });
     expect(detail.statusCode).toBe(200);

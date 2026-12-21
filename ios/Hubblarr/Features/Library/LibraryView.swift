@@ -4,13 +4,29 @@ enum MediaFilter: String, CaseIterable, Hashable {
     case all
     case series
     case movie
+    case book
+    case audiobook
 
     var label: String {
         switch self {
         case .all: "All"
         case .series: "TV"
         case .movie: "Movies"
+        case .book: "Books"
+        case .audiobook: "Audiobooks"
         }
+    }
+
+    static func available(for services: [ServiceSummary]) -> [MediaFilter] {
+        let enabled = services.filter(\.enabled)
+        var filters: [MediaFilter] = [.all]
+        if enabled.contains(where: { $0.type == .sonarr }) { filters.append(.series) }
+        if enabled.contains(where: { $0.type == .radarr }) { filters.append(.movie) }
+        if enabled.contains(where: { $0.type == .grimmory }) { filters.append(.book) }
+        if enabled.contains(where: { $0.type == .grimmory || $0.type == .audiobookshelf }) {
+            filters.append(.audiobook)
+        }
+        return filters
     }
 }
 
@@ -58,14 +74,16 @@ struct LibraryView: View {
 
                 SearchField(text: $search, placeholder: "Search titles")
 
-                HStack(spacing: 8) {
-                    ForEach(MediaFilter.allCases, id: \.self) { option in
-                        FilterChip(title: option.label, selected: filter == option) {
-                            filter = option
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(availableFilters, id: \.self) { option in
+                            FilterChip(title: option.label, selected: filter == option) {
+                                filter = option
+                            }
                         }
                     }
-                    Spacer()
                 }
+                .scrollIndicators(.hidden)
 
                 HStack(spacing: 8) {
                     FilterChip(
@@ -141,13 +159,13 @@ struct LibraryView: View {
                     Spacer()
                 }
 
-                if arrServices.count > 1 {
+                if libraryServices.count > 1 {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             FilterChip(title: "All services", selected: serviceId == nil) {
                                 serviceId = nil
                             }
-                            ForEach(arrServices) { service in
+                            ForEach(libraryServices) { service in
                                 FilterChip(title: service.name, selected: serviceId == service.id) {
                                     serviceId = service.id
                                 }
@@ -175,14 +193,8 @@ struct LibraryView: View {
                             ? (missingOnly ? "Nothing missing" : onDiskOnly ? "Nothing on disk" : watchedOnly ? "No watched titles" : "Your library is empty")
                             : "No matches",
                         message: emptyMessage,
-                        actionTitle: arrServices.isEmpty ? "Connect a service" : "Add media",
-                        action: {
-                            if arrServices.isEmpty {
-                                app.open(.serviceEditor(id: nil))
-                            } else {
-                                addPresented = true
-                            }
-                        }
+                        actionTitle: emptyActionTitle,
+                        action: emptyAction
                     )
                     .card()
                 } else {
@@ -237,9 +249,16 @@ struct LibraryView: View {
         .onChange(of: app.libraryServiceFilter) { _, value in
             serviceId = value
         }
+        .onChange(of: services) { _, _ in
+            if !availableFilters.contains(filter) { filter = .all }
+        }
         .onAppear {
             if serviceId == nil { serviceId = app.libraryServiceFilter }
 #if DEBUG
+            if let raw = ProcessInfo.processInfo.environment["HUBBLARR_LIBRARY_FILTER"],
+               let value = MediaFilter(rawValue: raw) {
+                filter = value
+            }
             if ProcessInfo.processInfo.environment["HUBBLARR_OPEN_ADD"] == "1" {
                 addPresented = true
             }
@@ -258,8 +277,33 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 13), count: count)
     }
 
+    private var availableFilters: [MediaFilter] {
+        MediaFilter.available(for: services)
+    }
+
+    private var libraryServices: [ServiceSummary] {
+        services.filter { service in
+            service.enabled &&
+                (service.type == .sonarr ||
+                    service.type == .radarr ||
+                    service.type == .audiobookshelf ||
+                    service.type == .grimmory)
+        }
+    }
+
     private var arrServices: [ServiceSummary] {
-        services.filter { $0.type == .sonarr || $0.type == .radarr }
+        libraryServices.filter { $0.type == .sonarr || $0.type == .radarr }
+    }
+
+    private var emptyActionTitle: String? {
+        if !arrServices.isEmpty { return "Add media" }
+        return libraryServices.isEmpty ? "Connect a service" : nil
+    }
+
+    private var emptyAction: (() -> Void)? {
+        if !arrServices.isEmpty { return { addPresented = true } }
+        if libraryServices.isEmpty { return { app.open(.serviceEditor(id: nil)) } }
+        return nil
     }
 
     private var subtitle: String {
@@ -277,11 +321,16 @@ struct LibraryView: View {
         if missingOnly { return "Everything tracked has a file, or nothing is monitored right now." }
         if onDiskOnly { return "Titles with files on disk will appear here." }
         if watchedOnly {
-            return services.contains(where: { $0.type == .jellyfin })
+            return services.contains(where: { $0.enabled && $0.type == .jellyfin })
                 ? "Titles marked played in Jellyfin will appear here."
                 : "Connect Jellyfin in Settings to filter by watched titles."
         }
-        if arrServices.isEmpty { return "Connect Sonarr or Radarr first, then add media from here." }
+        if libraryServices.isEmpty {
+            return "Connect Sonarr, Radarr, Audiobookshelf or Grimmory first to browse your media here."
+        }
+        if arrServices.isEmpty {
+            return "Your connected book services did not return any titles for this view."
+        }
         return "Add a title or adjust the filters."
     }
 
@@ -448,7 +497,7 @@ struct MediaCard: View {
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)
                         .background(.ultraThinMaterial, in: Capsule())
-                    if !item.monitored {
+                    if item.kind.isArr && !item.monitored {
                         Image(systemName: "eye.slash.fill")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(AppTheme.textMuted)
@@ -491,14 +540,20 @@ struct MediaCard: View {
     }
 
     private var meta: String {
-        var parts: [String] = []
-        if let year = item.year { parts.append(String(year)) }
-        if item.kind == .series {
-            parts.append("\(item.stats.have ?? 0)/\(item.stats.total ?? 0) eps")
-        } else if let quality = item.quality {
-            parts.append(quality)
+        switch item.kind {
+        case .series:
+            return [item.year.map(String.init), "\(item.stats.have ?? 0)/\(item.stats.total ?? 0) eps"]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+        case .movie:
+            return [item.year.map(String.init), item.quality]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+        case .book, .audiobook:
+            return [item.author, item.year.map(String.init), item.quality]
+                .compactMap { $0 }
+                .joined(separator: " · ")
         }
-        return parts.joined(separator: " · ")
     }
 
     private var isUnreleased: Bool {

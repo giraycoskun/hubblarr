@@ -153,6 +153,21 @@ enum ServiceStatus: String, Codable, Sendable {
 enum MediaKind: String, Codable, Sendable {
     case series
     case movie
+    case book
+    case audiobook
+
+    var label: String {
+        switch self {
+        case .series: "TV"
+        case .movie: "Movie"
+        case .book: "Book"
+        case .audiobook: "Audiobook"
+        }
+    }
+
+    var isArr: Bool {
+        self == .series || self == .movie
+    }
 }
 
 enum SeriesMonitor: String, Codable, CaseIterable, Hashable, Sendable {
@@ -444,6 +459,7 @@ struct LibraryItem: Codable, Identifiable, Sendable {
     let upstreamId: Int
     let kind: MediaKind
     let title: String
+    let author: String?
     let year: Int?
     let releaseDate: String?
     let overview: String?
@@ -471,6 +487,7 @@ struct LibraryItemDetail: Codable, Sendable {
     let upstreamId: Int
     let kind: MediaKind
     let title: String
+    let author: String?
     let year: Int?
     let releaseDate: String?
     let overview: String?
@@ -883,7 +900,7 @@ enum SampleData {
 
     static let libraryItem = LibraryItem(
         key: "svc-sonarr:12", serviceId: "svc-sonarr", serviceName: "Sonarr", serviceType: .sonarr,
-        upstreamId: 12, kind: .series, title: "Severance", year: 2022, releaseDate: "2022-02-18",
+        upstreamId: 12, kind: .series, title: "Severance", author: nil, year: 2022, releaseDate: "2022-02-18",
         overview: "Mark leads a team of office workers whose memories have been surgically divided.",
         poster: nil, monitored: true, hasFile: true, status: "continuing", quality: "WEB-DL 2160p",
         addedAt: "2026-01-04T12:00:00Z", genres: ["Drama", "Mystery"], runtime: 50,
@@ -893,7 +910,7 @@ enum SampleData {
 
     static let movie = LibraryItem(
         key: "svc-radarr:98", serviceId: "svc-radarr", serviceName: "Radarr", serviceType: .radarr,
-        upstreamId: 98, kind: .movie, title: "Dune: Part Two", year: 2024, releaseDate: "2024-02-27",
+        upstreamId: 98, kind: .movie, title: "Dune: Part Two", author: nil, year: 2024, releaseDate: "2024-02-27",
         overview: "Paul Atreides unites with the Fremen while on a warpath of revenge.",
         poster: nil, monitored: true, hasFile: true, status: "released", quality: "Bluray-2160p",
         addedAt: "2026-02-18T12:00:00Z", genres: ["Science Fiction", "Adventure"], runtime: 167,

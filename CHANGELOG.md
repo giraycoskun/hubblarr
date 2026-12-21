@@ -9,6 +9,18 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- The Library in the PWA and native iOS app now includes books and
+  audiobooks from connected Grimmory and Audiobookshelf services, with
+  Books and Audiobooks views shown when those services are enabled, author
+  and format metadata, author search and read-only book details.
+
+### Fixed
+
+- Relative gateway artwork URLs that include query parameters now load in
+  the native iOS image cache.
+
 ## [0.4.2] - 2026-12-21
 
 ### Added

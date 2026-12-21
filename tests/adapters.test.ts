@@ -605,6 +605,42 @@ describe('Audiobookshelf adapter', () => {
     });
   });
 
+  it('normalizes library items, details and artwork paths', async () => {
+    const { adapter } = setup('audiobookshelf');
+    const items = await adapter.library!();
+    expect(items).toHaveLength(3);
+    expect(items.map((item) => item.title)).toEqual([
+      'Hardcore History',
+      'Project Hail Mary',
+      'The Way of Kings'
+    ]);
+    expect(items.every((item) => item.kind === 'audiobook' && item.serviceType === 'audiobookshelf')).toBe(true);
+
+    const wayOfKings = items.find((item) => item.title === 'The Way of Kings')!;
+    expect(wayOfKings).toMatchObject({
+      author: 'Brandon Sanderson',
+      year: 2010,
+      quality: 'Audiobook',
+      hasFile: true,
+      monitored: true,
+      runtime: 2667,
+      stats: { total: 1, have: 1, missing: 0, sizeBytes: 1_500_000_000 }
+    });
+    expect(wayOfKings.upstreamId).toBeGreaterThan(0);
+    expect(await adapter.item!(wayOfKings.upstreamId)).toMatchObject({
+      title: 'The Way of Kings',
+      author: 'Brandon Sanderson'
+    });
+    expect(items.find((item) => item.title === 'Hardcore History')).toMatchObject({
+      author: 'Dan Carlin',
+      quality: 'Podcast'
+    });
+    expect(await adapter.imagePath!('/api/items/li_way_of_kings/cover')).toMatchObject({
+      url: `${mock.url}/audiobookshelf/api/items/li_way_of_kings/cover`,
+      headers: { Authorization: 'Bearer test-api-key' }
+    });
+  });
+
   it('reports a rejected API token clearly', async () => {
     const { adapter } = setup('audiobookshelf', { apiKey: 'wrong-token' });
     await expect(adapter.ping()).rejects.toThrow(/authentication failed/i);
@@ -647,6 +683,35 @@ describe('Grimmory adapter', () => {
       title: 'Grimmory library',
       subtitle: 'Version 3.6.0',
       tone: 'ok'
+    });
+  });
+
+  it('normalizes books and audiobooks into library items and details', async () => {
+    const { adapter } = setup('grimmory');
+    const items = await adapter.library!();
+    expect(items).toHaveLength(14);
+    expect(items.filter((item) => item.kind === 'book')).toHaveLength(10);
+    expect(items.filter((item) => item.kind === 'audiobook')).toHaveLength(4);
+
+    const wind = items.find((item) => item.title === 'The Name of the Wind' && item.kind === 'book')!;
+    expect(wind).toMatchObject({
+      serviceType: 'grimmory',
+      author: 'Patrick Rothfuss',
+      year: 2007,
+      quality: 'EPUB',
+      hasFile: true,
+      monitored: true,
+      stats: { total: 1, have: 1, missing: 0, sizeBytes: 2_400_000 }
+    });
+    expect(await adapter.item!(wind.upstreamId)).toMatchObject({
+      title: 'The Name of the Wind',
+      author: 'Patrick Rothfuss',
+      kind: 'book'
+    });
+    expect(items.find((item) => item.title === 'Dune')).toMatchObject({
+      kind: 'audiobook',
+      author: 'Frank Herbert',
+      quality: 'Audiobook'
     });
   });
 

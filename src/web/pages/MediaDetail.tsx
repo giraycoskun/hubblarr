@@ -73,7 +73,10 @@ export function MediaDetail() {
     queryKey: ['releases', serviceId, numericId],
     queryFn: () =>
       api.releases(serviceId, item.data?.kind === 'series' ? { seriesId: numericId } : { movieId: numericId }),
-    enabled: releaseOpen && Boolean(item.data)
+    enabled:
+      releaseOpen &&
+      Boolean(item.data) &&
+      (item.data?.kind === 'series' || item.data?.kind === 'movie')
   });
 
   const invalidate = () => {
@@ -156,8 +159,12 @@ export function MediaDetail() {
 
   const data = item.data;
   const isSeries = data.kind === 'series';
-  const unreleased = data.releaseDate ? isUnreleased(data.releaseDate, Boolean(data.hasFile)) : false;
+  const isArr = isSeries || data.kind === 'movie';
+  const kindLabel = data.kind === 'audiobook' ? 'Audiobook' : 'Book';
+  const unreleased =
+    isArr && data.releaseDate ? isUnreleased(data.releaseDate, Boolean(data.hasFile)) : false;
   const metadata = [
+    data.author,
     data.year,
     data.network ?? data.studio,
     data.runtime ? `${data.runtime} min` : undefined,
@@ -184,9 +191,13 @@ export function MediaDetail() {
           <div className="detail-heading">
             <div className="badge-row">
               <span className="badge badge-service">{data.serviceName}</span>
-              <span className={`badge ${data.monitored ? 'badge-accent' : 'badge-muted'}`}>
-                {data.monitored ? 'Monitored' : 'Unmonitored'}
-              </span>
+              {isArr ? (
+                <span className={`badge ${data.monitored ? 'badge-accent' : 'badge-muted'}`}>
+                  {data.monitored ? 'Monitored' : 'Unmonitored'}
+                </span>
+              ) : (
+                <span className="badge badge-accent">{kindLabel}</span>
+              )}
               {unreleased ? (
                 <span className="badge badge-accent">Unreleased</span>
               ) : data.stats.missing ? (
@@ -199,46 +210,54 @@ export function MediaDetail() {
           </div>
         </div>
 
-        <div className="detail-actions">
-          <Button
-            variant={data.monitored ? 'secondary' : 'primary'}
-            icon={data.monitored ? <EyeOff size={17} /> : <Eye size={17} />}
-            loading={monitor.isPending}
-            onClick={() => monitor.mutate(!data.monitored)}
-          >
-            {data.monitored ? 'Unmonitor' : 'Monitor'}
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<Search size={17} />}
-            loading={search.isPending}
-            onClick={() => search.mutate()}
-          >
-            Search
-          </Button>
-          <Button variant="secondary" icon={<ListVideo size={17} />} onClick={() => setReleaseOpen(true)}>
-            Releases
-          </Button>
-          <Button
-            variant="ghost"
-            className="danger-text"
-            icon={<Trash2 size={17} />}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Remove
-          </Button>
-        </div>
+        {isArr ? (
+          <div className="detail-actions">
+            <Button
+              variant={data.monitored ? 'secondary' : 'primary'}
+              icon={data.monitored ? <EyeOff size={17} /> : <Eye size={17} />}
+              loading={monitor.isPending}
+              onClick={() => monitor.mutate(!data.monitored)}
+            >
+              {data.monitored ? 'Unmonitor' : 'Monitor'}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Search size={17} />}
+              loading={search.isPending}
+              onClick={() => search.mutate()}
+            >
+              Search
+            </Button>
+            <Button variant="secondary" icon={<ListVideo size={17} />} onClick={() => setReleaseOpen(true)}>
+              Releases
+            </Button>
+            <Button
+              variant="ghost"
+              className="danger-text"
+              icon={<Trash2 size={17} />}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Remove
+            </Button>
+          </div>
+        ) : null}
 
         <div className="detail-stats">
           {isSeries ? (
             <KeyValue label="Episodes" value={`${data.stats.have ?? 0} / ${data.stats.total ?? 0}`} />
-          ) : (
+          ) : isArr ? (
             <KeyValue
               label="File"
               value={data.hasFile ? data.quality ?? 'On disk' : unreleased ? 'Unreleased' : 'Missing'}
             />
+          ) : (
+            <KeyValue label="Format" value={data.quality ?? kindLabel} />
           )}
-          <KeyValue label="Missing" value={unreleased ? 0 : data.stats.missing ?? 0} />
+          {isArr ? (
+            <KeyValue label="Missing" value={unreleased ? 0 : data.stats.missing ?? 0} />
+          ) : (
+            <KeyValue label="Duration" value={data.runtime ? `${data.runtime} min` : '—'} />
+          )}
           <KeyValue label="On disk" value={formatBytes(data.stats.sizeBytes)} />
           <KeyValue label="Added" value={formatDate(data.addedAt)} />
         </div>
@@ -283,7 +302,9 @@ export function MediaDetail() {
         ) : null}
 
         <p className="detail-footnote">
-          Changes apply directly to {data.serviceName}. Search commands run in the background.
+          {isArr
+            ? `Changes apply directly to ${data.serviceName}. Search commands run in the background.`
+            : `This library is read-only in Hubblarr and synced from ${data.serviceName}.`}
         </p>
       </div>
 

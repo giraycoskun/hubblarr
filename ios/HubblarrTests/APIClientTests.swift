@@ -247,9 +247,11 @@ final class APIClientTests: XCTestCase {
         SessionVault.save(token: "secret-gateway-token")
         await client.restoreSessionCookie()
         let sentCookie = Locked(false)
+        let requestedURL = Locked<URL?>(nil)
         MockURLProtocol.handler = { request in
             if request.url?.host == "hub.example.com" {
                 sentCookie.update { $0 = request.value(forHTTPHeaderField: "Cookie") == "hubblarr_session=secret-gateway-token" }
+                requestedURL.update { $0 = request.url }
             }
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return (response, Data([0x01, 0x02, 0x03]))
@@ -257,6 +259,10 @@ final class APIClientTests: XCTestCase {
 
         _ = try await client.imageData("/api/services/svc/image?path=%2FMediaCover%2F1.jpg")
         XCTAssertTrue(sentCookie.read(), "Gateway artwork must authenticate with the session")
+        let url = try XCTUnwrap(requestedURL.read())
+        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(components.path, "/api/services/svc/image")
+        XCTAssertEqual(components.queryItems?.first(where: { $0.name == "path" })?.value, "/MediaCover/1.jpg")
     }
 
     func testRedirectGuardStaysOnTheGatewayHost() {

@@ -2,9 +2,12 @@ import type {
   IntegrationItem,
   IntegrationSection,
   IntegrationSnapshot,
+  LibraryItem,
+  LibraryItemDetail,
   OverviewStat
 } from '../../shared/types';
 import { formatDate } from '../../shared/format';
+import { cache, serviceCacheKey } from '../cache';
 import { UpstreamError } from '../errors';
 import { upstreamHttpError, upstreamRequest } from './http';
 import type { ServiceRecord, ServiceSecrets } from '../store';
@@ -40,7 +43,7 @@ interface GrimmoryLibrary {
 }
 
 interface GrimmoryBrowsePage {
-  content?: unknown[];
+  content?: GrimmoryBookSummary[];
   page?: {
     number?: number;
     size?: number;
@@ -52,17 +55,53 @@ interface GrimmoryBrowsePage {
 interface GrimmoryBookSummary {
   id?: number;
   title?: string;
+  subtitle?: string;
   authors?: string[];
+  narrators?: string[];
+  seriesName?: string;
   readProgress?: number;
   readStatus?: string;
   primaryFileType?: string;
   addedOn?: string;
   lastReadTime?: string;
   libraryId?: number;
+  fileSize?: number;
+  sizeBytes?: number;
+  publishedDate?: string;
+  publishedYear?: number;
+  genres?: string[];
+  description?: string;
 }
 
 const IN_PROGRESS_LIMIT = 6;
 const RECENT_LIMIT = 6;
+const LIBRARY_TTL_MS = 20_000;
+const LIBRARY_PAGE_SIZE = 100;
+const LIBRARY_PAGE_LIMIT = 100;
+
+function numberOrUndefined(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function textOrUndefined(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function isoDate(value: unknown): string | undefined {
+  const text = textOrUndefined(value);
+  if (!text) return undefined;
+  const parsed = Date.parse(text);
+  return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+}
+
+function yearFrom(value: unknown): number | undefined {
+  const match = textOrUndefined(value)?.match(/^(\d{4})/);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  return Number.isFinite(year) ? year : undefined;
+}
 
 const sessions = new Map<string, GrimmorySession>();
 const pendingLogins = new Map<string, Promise<GrimmorySession>>();
@@ -265,6 +304,92 @@ export class GrimmoryAdapter implements ServiceAdapter {
   async overview(): Promise<OverviewStat[]> {
     const [data, totalBooks] = await Promise.all([this.libraryData(), this.bookTotal()]);
     return this.metrics(data, totalBooks);
+  }
+
+  private async allBooks(): Promise<GrimmoryBookSummary[]> {
+    const books: GrimmoryBookSummary[] = [];
+    const seen = new Set<number>();
+    for (let page = 0; page < LIBRARY_PAGE_LIMIT; page += 1) {
+      const response = await this.request<GrimmoryBrowsePage>(
+        `/api/v1/books/page?page=${page}&size=${LIBRARY_PAGE_SIZE}`
+      );
+      const content = Array.isArray(response.content) ? response.content : [];
+      if (content.length === 0) break;
+      for (const book of content) {
+        if (!book || typeof book !== 'object') continue;
+        const id = numberOrUndefined(book.id);
+        if (id === undefined || seen.has(id)) continue;
+        seen.add(id);
+        books.push(book);
+      }
+      const totalPages = response.page?.totalPages;
+      const totalElements = response.page?.totalElements;
+      if (typeof totalPages === 'number') {
+        if (page + 1 >= totalPages) break;
+      } else if (typeof totalElements === 'number') {
+        if (books.length >= totalElements) break;
+        if (content.length < LIBRARY_PAGE_SIZE) break;
+      } else if (content.length < LIBRARY_PAGE_SIZE) {
+        break;
+      }
+    }
+    return books;
+  }
+
+  private normalizeBook(raw: GrimmoryBookSummary): LibraryItem | undefined {
+    const id = numberOrUndefined(raw.id);
+    if (id === undefined) return undefined;
+    const format = textOrUndefined(raw.primaryFileType)?.toUpperCase();
+    const kind = format === 'AUDIOBOOK' ? 'audiobook' : 'book';
+    const stats = {
+      total: 1,
+      have: 1,
+      missing: 0,
+      sizeBytes: numberOrUndefined(raw.fileSize ?? raw.sizeBytes)
+    };
+    const genres = Array.isArray(raw.genres)
+      ? raw.genres
+          .map((genre) => textOrUndefined(genre))
+          .filter((genre): genre is string => Boolean(genre))
+      : undefined;
+    return {
+      key: `${this.service.id}:${kind}:${id}`,
+      serviceId: this.service.id,
+      serviceName: this.service.name,
+      serviceType: 'grimmory',
+      upstreamId: id,
+      kind,
+      title: textOrUndefined(raw.title) ?? 'Untitled',
+      author: authorLine(raw.authors),
+      year: numberOrUndefined(raw.publishedYear) ?? yearFrom(raw.publishedDate),
+      overview: textOrUndefined(raw.description) ?? textOrUndefined(raw.subtitle),
+      monitored: true,
+      hasFile: true,
+      status: textOrUndefined(raw.readStatus),
+      quality: kind === 'audiobook' ? 'Audiobook' : format,
+      addedAt: isoDate(raw.addedOn),
+      ...(genres && genres.length > 0 ? { genres } : {}),
+      stats,
+      trackedStats: stats
+    };
+  }
+
+  async library(options: { fresh?: boolean } = {}): Promise<LibraryItem[]> {
+    const load = async () => {
+      const books = await this.allBooks();
+      return books
+        .map((book) => this.normalizeBook(book))
+        .filter((item): item is LibraryItem => Boolean(item))
+        .sort((left, right) => left.title.localeCompare(right.title));
+    };
+    if (options.fresh) return load();
+    return cache.getOrSet(serviceCacheKey(this.service.id, 'library'), LIBRARY_TTL_MS, load);
+  }
+
+  async item(id: number): Promise<LibraryItemDetail> {
+    const match = (await this.library()).find((item) => item.upstreamId === id);
+    if (!match) throw new UpstreamError(this.service.name, 404, 'Library item not found', 'http');
+    return { ...match };
   }
 
   async integration(): Promise<IntegrationSnapshot> {

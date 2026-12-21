@@ -7,7 +7,7 @@ import {
   releaseQuerySchema,
   searchLibrarySchema
 } from '../../shared/schemas';
-import type { CalendarEntry, LibraryItem, LibrarySort, PublicUser } from '../../shared/types';
+import type { CalendarEntry, LibraryItem, LibrarySort, PublicUser, ServiceType } from '../../shared/types';
 import { LIBRARY_SORTS } from '../../shared/types';
 import type { AppContext } from '../context';
 import { HttpError, UpstreamError } from '../errors';
@@ -20,7 +20,7 @@ import type { ServiceError } from '../../shared/types';
 
 const libraryQuery = z.object({
   q: z.string().trim().max(200).optional(),
-  type: z.enum(['all', 'series', 'movie']).default('all'),
+  type: z.enum(['all', 'series', 'movie', 'book', 'audiobook']).default('all'),
   sort: z.enum(LIBRARY_SORTS).default('title-asc'),
   missing: z.enum(['true', 'false']).optional(),
   onDisk: z.enum(['true', 'false']).optional(),
@@ -39,6 +39,21 @@ function arrServices(context: AppContext, user: PublicUser): ServiceRecord[] {
   return context.store
     .listServicesForUser(user)
     .filter((service) => service.enabled && (service.type === 'sonarr' || service.type === 'radarr'));
+}
+
+const LIBRARY_SERVICE_TYPES = new Set<ServiceType>(['sonarr', 'radarr', 'audiobookshelf', 'grimmory']);
+
+function libraryServices(context: AppContext, user: PublicUser): ServiceRecord[] {
+  return context.store
+    .listServicesForUser(user)
+    .filter((service) => service.enabled && LIBRARY_SERVICE_TYPES.has(service.type));
+}
+
+function ensureLibraryService(service: ServiceRecord): ServiceRecord {
+  if (!LIBRARY_SERVICE_TYPES.has(service.type)) {
+    throw new HttpError(400, 'not_library_service', `${service.name} is not a library service`);
+  }
+  return service;
 }
 
 function ensureArr(service: ServiceRecord): ServiceRecord {
@@ -161,9 +176,9 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
 
   app.get('/api/library', auth, async (request) => {
     const query = parse(libraryQuery, queryOf(request));
-    let services = arrServices(context, request.user!);
+    let services = libraryServices(context, request.user!);
     if (query.serviceId) {
-      const service = ensureArr(accessibleService(context, request.user, query.serviceId));
+      const service = ensureLibraryService(accessibleService(context, request.user, query.serviceId));
       services = [service];
     }
     const errors: ServiceError[] = [];
@@ -192,6 +207,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
       items = items.filter(
         (item) =>
           item.title.toLowerCase().includes(term) ||
+          (item.author ?? '').toLowerCase().includes(term) ||
           String(item.year ?? '').includes(term) ||
           item.serviceName.toLowerCase().includes(term)
       );
@@ -259,7 +275,7 @@ export function registerMediaRoutes(app: FastifyInstance, context: AppContext): 
 
   app.get('/api/services/:id/library/:itemId', auth, async (request) => {
     const { id, itemId } = request.params as { id: string; itemId: string };
-    const service = ensureArr(accessibleService(context, request.user, id));
+    const service = ensureLibraryService(accessibleService(context, request.user, id));
     const numericId = Number(itemId);
     if (!Number.isInteger(numericId) || numericId <= 0) throw new HttpError(400, 'invalid_id', 'Invalid item ID');
     const adapter = adapterFor(context, service);

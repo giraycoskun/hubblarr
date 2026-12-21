@@ -37,7 +37,12 @@ export function registerDashboardRoutes(app: FastifyInstance, context: AppContex
               const summary = await adapter.downloadSummary();
               return { stats: summary.stats, download: summary };
             }
-            const library = adapter.library ? await adapter.library() : undefined;
+            const library =
+              service.type === 'sonarr' || service.type === 'radarr'
+                ? adapter.library
+                  ? await adapter.library()
+                  : undefined
+                : undefined;
             const stats = await adapter.overview();
             return { stats, library };
           })()

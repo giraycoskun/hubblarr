@@ -73,6 +73,185 @@ function dateDaysFromNow(days: number): string {
 }
 
 const poster = 'https://image.tmdb.org/t/p/w500/8Y43POKjjKDGI9MH89NW0NAzzp8.jpg';
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+const grimmoryBooks = [
+  {
+    id: 1,
+    title: 'The Name of the Wind',
+    authors: ['Patrick Rothfuss'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 2007,
+    genres: ['Fantasy'],
+    description: 'A young arcanist recounts how he became a legend.',
+    readStatus: 'READING',
+    readProgress: 0.42,
+    addedOn: isoDaysFromNow(-20),
+    fileSize: 2_400_000
+  },
+  {
+    id: 2,
+    title: "The Wise Man's Fear",
+    authors: ['Patrick Rothfuss'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 2011,
+    genres: ['Fantasy'],
+    description: 'Kvothe continues his studies and travels beyond the University.',
+    addedOn: isoDaysFromNow(-18),
+    fileSize: 3_100_000
+  },
+  {
+    id: 3,
+    title: 'Project Hail Mary',
+    authors: ['Andy Weir'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 2021,
+    genres: ['Science Fiction'],
+    description: 'A lone astronaut wakes with no memory of his mission.',
+    addedOn: isoDaysFromNow(-10),
+    fileSize: 2_800_000
+  },
+  {
+    id: 4,
+    title: 'Circe',
+    authors: ['Madeline Miller'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 2018,
+    genres: ['Fantasy', 'Historical Fiction'],
+    description: 'The banished daughter of Helios discovers her own power.',
+    addedOn: isoDaysFromNow(-15),
+    fileSize: 2_200_000
+  },
+  {
+    id: 5,
+    title: 'Piranesi',
+    authors: ['Susanna Clarke'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 2020,
+    genres: ['Fantasy', 'Mystery'],
+    description: 'A man lives in an endless house filled with statues and tides.',
+    addedOn: isoDaysFromNow(-8),
+    fileSize: 1_900_000
+  },
+  {
+    id: 6,
+    title: 'The Hobbit',
+    authors: ['J.R.R. Tolkien'],
+    primaryFileType: 'EPUB',
+    libraryId: 1,
+    publishedYear: 1937,
+    genres: ['Fantasy'],
+    description: 'Bilbo Baggins joins a company of dwarves on a quest.',
+    addedOn: isoDaysFromNow(-30),
+    fileSize: 1_500_000
+  },
+  {
+    id: 7,
+    title: 'A Short History of Nearly Everything',
+    authors: ['Bill Bryson'],
+    primaryFileType: 'PDF',
+    libraryId: 1,
+    publishedYear: 2003,
+    genres: ['Science'],
+    description: 'A tour through the discoveries that shaped modern science.',
+    addedOn: isoDaysFromNow(-25),
+    fileSize: 12_000_000
+  },
+  {
+    id: 8,
+    title: 'The Way of Kings',
+    authors: ['Brandon Sanderson'],
+    primaryFileType: 'AUDIOBOOK',
+    libraryId: 1,
+    publishedYear: 2010,
+    genres: ['Fantasy'],
+    description: 'Warriors, scholars and assassins shape the fate of Roshar.',
+    readStatus: 'READING',
+    readProgress: 0.64,
+    addedOn: isoDaysFromNow(-5),
+    fileSize: 1_800_000_000
+  },
+  {
+    id: 9,
+    title: 'Project Hail Mary',
+    authors: ['Andy Weir'],
+    primaryFileType: 'AUDIOBOOK',
+    libraryId: 1,
+    publishedYear: 2021,
+    genres: ['Science Fiction'],
+    description: 'A lone astronaut wakes with no memory of his mission.',
+    addedOn: isoDaysFromNow(-4),
+    fileSize: 1_400_000_000
+  },
+  {
+    id: 10,
+    title: 'The Name of the Wind',
+    authors: ['Patrick Rothfuss'],
+    primaryFileType: 'AUDIOBOOK',
+    libraryId: 1,
+    publishedYear: 2007,
+    genres: ['Fantasy'],
+    description: 'A young arcanist recounts how he became a legend.',
+    addedOn: isoDaysFromNow(-3),
+    fileSize: 1_600_000_000
+  },
+  {
+    id: 11,
+    title: 'Dune',
+    authors: ['Frank Herbert'],
+    primaryFileType: 'AUDIOBOOK',
+    libraryId: 1,
+    publishedYear: 1965,
+    genres: ['Science Fiction'],
+    description: 'Paul Atreides enters the struggle for control of Arrakis.',
+    addedOn: isoDaysFromNow(-2),
+    fileSize: 1_700_000_000
+  },
+  {
+    id: 12,
+    title: 'The Sandman Vol. 1',
+    authors: ['Neil Gaiman'],
+    primaryFileType: 'CBX',
+    libraryId: 2,
+    publishedYear: 1989,
+    genres: ['Fantasy', 'Horror'],
+    description: 'Dream escapes captivity and rebuilds his realm.',
+    addedOn: isoDaysFromNow(-2),
+    fileSize: 250_000_000
+  },
+  {
+    id: 13,
+    title: 'Saga Vol. 1',
+    authors: ['Brian K. Vaughan'],
+    primaryFileType: 'CBX',
+    libraryId: 2,
+    publishedYear: 2012,
+    genres: ['Science Fiction'],
+    description: 'Two star-crossed lovers flee with their newborn daughter.',
+    addedOn: isoDaysFromNow(-6),
+    fileSize: 180_000_000
+  },
+  {
+    id: 14,
+    title: 'Monstress Vol. 1',
+    authors: ['Marjorie Liu'],
+    primaryFileType: 'CBX',
+    libraryId: 2,
+    publishedYear: 2015,
+    genres: ['Fantasy', 'Horror'],
+    description: 'A young woman shares a mysterious link with a powerful beast.',
+    addedOn: isoDaysFromNow(-7),
+    fileSize: 210_000_000
+  }
+];
 
 export async function startMockUpstream(port = 0): Promise<MockUpstream> {
   const app = Fastify({ logger: false });
@@ -557,8 +736,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
               isMissing: false,
               mediaType: 'book',
               media: {
-                metadata: { title: 'The Way of Kings', authorName: 'Brandon Sanderson' },
-                duration: 160_000
+                metadata: {
+                  title: 'The Way of Kings',
+                  authorName: 'Brandon Sanderson',
+                  publishedYear: 2010,
+                  genres: ['Fantasy'],
+                  description: 'Warriors, scholars and assassins shape the fate of Roshar.'
+                },
+                duration: 160_000,
+                size: 1_500_000_000
               }
             },
             {
@@ -567,8 +753,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
               isMissing: false,
               mediaType: 'book',
               media: {
-                metadata: { title: 'Project Hail Mary', authorName: 'Andy Weir' },
-                duration: 97_000
+                metadata: {
+                  title: 'Project Hail Mary',
+                  authorName: 'Andy Weir',
+                  publishedYear: 2021,
+                  genres: ['Science Fiction'],
+                  description: 'A lone astronaut wakes with no memory of his mission.'
+                },
+                duration: 97_000,
+                size: 1_200_000_000
               }
             }
           ]
@@ -580,8 +773,14 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
                 isMissing: false,
                 mediaType: 'podcast',
                 media: {
-                  metadata: { title: 'Hardcore History', authorName: 'Dan Carlin' },
-                  duration: 72_000
+                  metadata: {
+                    title: 'Hardcore History',
+                    authorName: 'Dan Carlin',
+                    genres: ['History'],
+                    description: 'Long-form explorations of historical events.'
+                  },
+                  duration: 72_000,
+                  size: 400_000_000
                 }
               }
             ]
@@ -589,8 +788,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     if (!items) return reply.code(404).send({ message: 'Library not found' });
     const query = request.query as { limit?: string; page?: string };
     const limit = Math.max(0, Number(query.limit ?? 0) || 0);
-    const results = limit > 0 ? items.slice(0, limit) : items;
-    return { results, total: items.length, limit, page: Number(query.page ?? 0) || 0 };
+    const page = Math.max(0, Number(query.page ?? 0) || 0);
+    const offset = limit > 0 ? page * limit : 0;
+    const results = limit > 0 ? items.slice(offset, offset + limit) : items.slice(offset);
+    return { results, total: items.length, limit, page };
+  });
+
+  app.get('/audiobookshelf/api/items/:id/cover', async (request, reply) => {
+    if (!hasAudiobookshelfToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    return reply.header('content-type', 'image/png').send(TINY_PNG);
   });
 
   // ---- Grimmory ----
@@ -642,9 +848,20 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
 
   app.get('/grimmory/api/v1/books/page', async (request, reply) => {
     if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const query = request.query as { page?: string; size?: string };
+    const rawSize = Number(query.size ?? 20);
+    const size = Number.isFinite(rawSize) && rawSize > 0 ? Math.floor(rawSize) : 20;
+    const rawPage = Number(query.page ?? 0);
+    const page = Number.isFinite(rawPage) && rawPage >= 0 ? Math.floor(rawPage) : 0;
+    const content = grimmoryBooks.slice(page * size, page * size + size);
     return {
-      content: [],
-      page: { number: 0, size: 1, totalElements: 14, totalPages: 14 },
+      content,
+      page: {
+        number: page,
+        size,
+        totalElements: grimmoryBooks.length,
+        totalPages: Math.ceil(grimmoryBooks.length / size)
+      },
       links: []
     };
   });
@@ -1244,11 +1461,7 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
 
   // Tiny image for the authenticated image proxy.
   app.get('/:app/MediaCover/:id/:file', async (request, reply) => {
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-      'base64'
-    );
-    return reply.header('content-type', 'image/png').send(png);
+    return reply.header('content-type', 'image/png').send(TINY_PNG);
   });
 
   await app.listen({ port, host: '127.0.0.1' });
