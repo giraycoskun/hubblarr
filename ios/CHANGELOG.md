@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - The Library now includes books and audiobooks from connected Grimmory and

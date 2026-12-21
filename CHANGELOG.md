@@ -9,6 +9,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - The Library in the PWA and native iOS app now includes books and
@@ -18,6 +20,9 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ### Fixed
 
+- The More screen in the native iOS app now checks enabled services
+  automatically and shows online, offline or checking status instead of
+  falling back to Enabled after a service is added or changed.
 - Relative gateway artwork URLs that include query parameters now load in
   the native iOS image cache.
 
