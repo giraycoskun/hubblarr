@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
 ### Fixed
 
 - The Calendar screen again shows only the TV and Movies filters instead of

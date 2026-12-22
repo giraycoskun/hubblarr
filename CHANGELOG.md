@@ -9,6 +9,13 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+### Changed
+
+- The landing page screenshot gallery now shows the 0.5 interfaces, and the
+  hero headline reads "A clear view of your media universe. And more..."
+
 ### Fixed
 
 - The native iOS Calendar screen again shows only the TV and Movies filters
