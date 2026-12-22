@@ -6,6 +6,11 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Fixed
+
+- The Calendar screen again shows only the TV and Movies filters instead of
+  including truncated Books and Audiobooks options.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

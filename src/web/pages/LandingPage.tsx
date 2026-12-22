@@ -67,16 +67,16 @@ const GALLERY_SHOTS = [
     description:
       'Library health, live download speed, service status and upcoming releases on one dashboard.',
     image: '/screenshots/pwa-dashboard.webp',
-    alt: 'Hubblarr PWA dashboard showing library health, download speed and service cards'
+    alt: 'Hubblarr PWA dashboard showing library health, download speed and service overview'
   },
   {
     id: 'library',
     kicker: 'Native iOS',
     title: 'A library you can manage anywhere',
     description:
-      'Search, filter and manage Sonarr and Radarr titles, seasons and missing episodes from your phone.',
+      'Search, filter and browse shows, movies, books and audiobooks from your connected services on the go.',
     image: '/screenshots/ios-library.webp',
-    alt: 'Hubblarr iOS Library tab showing poster cards, TV and movie filters and search'
+    alt: 'Hubblarr iOS Library tab showing All, TV, Movies, Books and Audiobooks filters with book and TV cards'
   },
   {
     id: 'downloads',

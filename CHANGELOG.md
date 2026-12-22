@@ -9,6 +9,11 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Fixed
+
+- The native iOS Calendar screen again shows only the TV and Movies filters
+  instead of including truncated Books and Audiobooks options.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

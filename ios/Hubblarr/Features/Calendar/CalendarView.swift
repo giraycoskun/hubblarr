@@ -37,6 +37,8 @@ struct CalendarView: View {
     @State private var loading = true
     @State private var error: String?
 
+    private let filters: [MediaFilter] = [.all, .series, .movie]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
@@ -63,7 +65,7 @@ struct CalendarView: View {
                 if app.isOffline { OfflineBanner() }
 
                 HStack(spacing: 8) {
-                    ForEach(MediaFilter.allCases, id: \.self) { option in
+                    ForEach(filters, id: \.self) { option in
                         FilterChip(title: option.label, selected: filter == option) {
                             filter = option
                         }
