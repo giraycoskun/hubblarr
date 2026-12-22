@@ -323,7 +323,7 @@ export function LandingPage({
               Demo
             </a>
           </div>
-          <h1>A clear view of your media universe.</h1>
+          <h1>A clear view of your media universe. And more...</h1>
           <p className="landing-lede">
             Named after the Hubble telescope and the <em>*arr</em> apps it brings together,
             Hubblarr is one self-hosted gateway and installable web app (PWA) for Sonarr, Radarr,
