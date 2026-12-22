@@ -102,6 +102,6 @@ production release flow and resource links.
 ## Related
 
 - [Getting started](getting-started.md) — run the demo, configure the gateway and deploy with Docker.
-- [Deployment](deployment.md) — GitHub Actions, Komodo and production tags.
+- [Deployment](deployment.md) covers the Komodo webhook and iOS releases.
 - [Native iOS](native-ios.md) — AltStore/SideStore self-signing, architecture and release flow.
 - [Security](security.md) — session, credentials and network boundaries.

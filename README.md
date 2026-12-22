@@ -113,7 +113,7 @@ The compose file defaults to `HUBBLARR_SECURE_COOKIES=false` so a local HTTP tri
 
 The image builds the Material docs in a separate stage and serves them from the same gateway at `/docs`.
 
-For the Komodo-managed development and production pipeline, including the GitHub secrets, Tailscale access and release-tag flow, see [Deployment](docs/deployment.md).
+For main-branch webhook setup, see [Deployment](docs/deployment.md).
 
 ## Using it on your phone
 
@@ -153,7 +153,7 @@ xcodebuild test -project Hubblarr.xcodeproj -scheme Hubblarr \
 
 The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, background service/library monitoring, notification read state, category preferences, Seerr request actions and the Seerr/Bazarr/Prowlarr/Jellyfin/Audiobookshelf/Grimmory/Beszel/Uptime Kuma integration showcases.
 
-GitHub Actions runs the same test, typecheck, build and production-dependency audit on pushes and pull requests targeting `main` and `dev`. A separate docs job builds the Material site with `--strict`. A successful `dev` CI run builds and auto-deploys development and writes the running dev version badge in Komodo; `vX.Y.Z` tags on `main` publish the production image, deploy the `hubblarr` Stack and write the release tag as its Komodo version badge. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
+GitHub Actions checks pushes and pull requests targeting `main` and `dev`. Komodo builds and deploys the gateway on signed pushes to `main`. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
 
 ## Documentation
 

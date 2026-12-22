@@ -1,14 +1,14 @@
 services:
   hubblarr:
     mem_limit: 4g
-    image: ${IMAGE_REF:?Set IMAGE_REF to the published release image}
+    build: .
     restart: unless-stopped
     env_file:
       - /opt/stacks/hubblarr/.env
     environment:
       HUBBLARR_DEPLOYMENT_ENV: production
-      HUBBLARR_ADMIN_TOKEN: ${HUBBLARR_ADMIN_TOKEN}
-      HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN}
+      HUBBLARR_ADMIN_TOKEN: ${HUBBLARR_ADMIN_TOKEN:-}
+      HUBBLARR_SETUP_TOKEN: ${HUBBLARR_SETUP_TOKEN:-}
       HUBBLARR_APP_ORIGIN: https://hubblarr.vps.giraycoskun.dev
       HUBBLARR_SECURE_COOKIES: "true"
     volumes:

@@ -89,7 +89,7 @@ The MVP and native iOS client are implemented and tested against a local mock st
 
 Remaining Helmarr integrations and the native/PWA parity exceptions are tracked in [Feature user stories](features-user-stories.md) and the [technical plan](technical-plan.md). The native client design, build and release flow are in [Native iOS](native-ios.md).
 
-For your own server, start with [Self-hosting](self-hosting.md). Deployment is described in [Deployment](deployment.md): GitHub Actions tests and notifies Komodo, development builds run in Komodo, and production images are published from version tags to GHCR.
+For your own server, start with [Self-hosting](self-hosting.md). See [Deployment](deployment.md) for the main-branch webhook.
 
 ## Install the docs locally
 
