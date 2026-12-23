@@ -38,6 +38,9 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(dashboard.downloads.count, 2)
         XCTAssertFalse(dashboard.upcoming.isEmpty)
         XCTAssertNotNil(dashboard.services.first(where: { $0.service.type == .sonarr })?.health.appName)
+        let jellyfin = try XCTUnwrap(dashboard.services.first(where: { $0.service.type == .jellyfin }))
+        XCTAssertEqual(jellyfin.stats.prefix(2).map(\.label), ["Active streams", "Movies"])
+        XCTAssertEqual(jellyfin.stats.first?.value, "1")
     }
 
     @MainActor
@@ -263,6 +266,20 @@ final class APIModelsTests: XCTestCase {
         let item = try XCTUnwrap(integration.sections.flatMap(\.items).first(where: { $0.actions?.isEmpty == false }))
         XCTAssertEqual(item.actions?.first?.action, .approve)
         XCTAssertNotNil(item.id)
+    }
+
+    func testJellyfinIntegrationSeparatesPlayingPausedAndIdleSessions() throws {
+        let integration = try Fixture.decode(IntegrationData.self, "integration-jellyfin")
+        XCTAssertEqual(integration.service.type, .jellyfin)
+        XCTAssertEqual(integration.metrics.first?.label, "Active streams")
+        XCTAssertEqual(integration.metrics.first?.value, "1")
+        let sessions = try XCTUnwrap(integration.sections.first(where: { $0.title == "Active sessions" }))
+        XCTAssertEqual(sessions.variant, .cards)
+        XCTAssertEqual(sessions.total, 2)
+        XCTAssertEqual(sessions.items.compactMap(\.id), ["session-1", "session-2"])
+        XCTAssertEqual(sessions.items.compactMap(\.status), ["Playing", "Paused"])
+        XCTAssertEqual(sessions.items.first?.tone, .info)
+        XCTAssertEqual(sessions.items.last?.tone, .warn)
     }
 
     func testNotificationPreferencesAndUnread() throws {

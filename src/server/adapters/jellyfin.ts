@@ -27,8 +27,8 @@ interface JellyfinSession {
   Client?: string;
   DeviceName?: string;
   IsActive?: boolean;
-  NowPlayingItem?: { Name?: string; Type?: string };
-  PlayState?: { IsPaused?: boolean; PositionTicks?: number };
+  NowPlayingItem?: { Name?: string; Type?: string } | null;
+  PlayState?: { IsPaused?: boolean; PositionTicks?: number } | null;
 }
 
 interface JellyfinUser {
@@ -104,8 +104,21 @@ export class JellyfinAdapter implements ServiceAdapter {
     return { appName: 'Jellyfin', version: info.Version ?? 'unknown' };
   }
 
-  private activeSessions(sessions: JellyfinSession[]): JellyfinSession[] {
+  private playbackSessions(sessions: JellyfinSession[]): JellyfinSession[] {
     return sessions.filter((session) => session.IsActive !== false && Boolean(session.NowPlayingItem));
+  }
+
+  private playingSessions(sessions: JellyfinSession[]): JellyfinSession[] {
+    return this.playbackSessions(sessions).filter((session) => !session.PlayState?.IsPaused);
+  }
+
+  private metrics(counts: JellyfinCounts, sessions: JellyfinSession[]): OverviewStat[] {
+    return [
+      metric('Active streams', this.playingSessions(sessions).length),
+      metric('Movies', counts.MovieCount ?? 0),
+      metric('Series', counts.SeriesCount ?? 0),
+      metric('Episodes', counts.EpisodeCount ?? 0)
+    ];
   }
 
   private async loadOverview(): Promise<{ counts: JellyfinCounts; sessions: JellyfinSession[] }> {
@@ -118,12 +131,7 @@ export class JellyfinAdapter implements ServiceAdapter {
 
   async overview(): Promise<OverviewStat[]> {
     const data = await this.loadOverview();
-    return [
-      metric('Movies', data.counts.MovieCount ?? 0),
-      metric('Series', data.counts.SeriesCount ?? 0),
-      metric('Episodes', data.counts.EpisodeCount ?? 0),
-      metric('Active streams', this.activeSessions(data.sessions).length)
-    ];
+    return this.metrics(data.counts, data.sessions);
   }
 
   async watched(): Promise<WatchedItem[]> {
@@ -185,10 +193,11 @@ export class JellyfinAdapter implements ServiceAdapter {
       this.get<JellyfinSession[]>('/Sessions'),
       this.get<JellyfinSystemInfo>('/System/Info')
     ]);
-    const active = this.activeSessions(sessions);
+    const active = this.playbackSessions(sessions);
     const sessionItems = active.map((session) => {
       const paused = Boolean(session.PlayState?.IsPaused);
       return {
+        ...(session.Id ? { id: session.Id } : {}),
         title: session.NowPlayingItem?.Name ?? 'Unknown media',
         subtitle: [
           session.UserName,
@@ -213,12 +222,7 @@ export class JellyfinAdapter implements ServiceAdapter {
       (value): value is string => Boolean(value)
     );
     return {
-      metrics: [
-        metric('Movies', counts.MovieCount ?? 0),
-        metric('Series', counts.SeriesCount ?? 0),
-        metric('Episodes', counts.EpisodeCount ?? 0),
-        metric('Active streams', active.length)
-      ],
+      metrics: this.metrics(counts, sessions),
       sections,
       ...(details.length ? { details } : {})
     };

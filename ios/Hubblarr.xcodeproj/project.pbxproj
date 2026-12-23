@@ -47,6 +47,7 @@
 		AA2A77A38822F7F9324E4731 /* auth-status.json in Resources */ = {isa = PBXBuildFile; fileRef = 7C473F843E16A6E677877950 /* auth-status.json */; };
 		ABB2DA69531D301A35B061A7 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF35A7A336D3A2BB1BFCBFCC /* RootView.swift */; };
 		B0B7233FCFC154DEC60F33BA /* AddMediaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46F62F35D8828AD250EBC93D /* AddMediaView.swift */; };
+		B7A30EF15EE92904EDC4CB7B /* integration-jellyfin.json in Resources */ = {isa = PBXBuildFile; fileRef = 6BD7185CE5D8E9430C408E59 /* integration-jellyfin.json */; };
 		BA20D290F0B4326AC210F28C /* Routing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2048B74F212E94801D2408A /* Routing.swift */; };
 		BC029F65A3A527E2A58018DD /* ImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76DD7D2BF80B96ACABFD508A /* ImageLoader.swift */; };
 		C85D570EB0B9A369C70A473E /* downloads.json in Resources */ = {isa = PBXBuildFile; fileRef = DEAFC3A8165FEC293F605CB0 /* downloads.json */; };
@@ -89,6 +90,7 @@
 		616D9A7CA4D2510E1FA8B757 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
 		640AE4F0E8668E12998CD861 /* IntegrationDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationDetailView.swift; sourceTree = "<group>"; };
 		68F2F35D6094CA3186DCF240 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
+		6BD7185CE5D8E9430C408E59 /* integration-jellyfin.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "integration-jellyfin.json"; sourceTree = "<group>"; };
 		6DCC4F2F58BF32004301785D /* dashboard.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = dashboard.json; sourceTree = "<group>"; };
 		76DD7D2BF80B96ACABFD508A /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
 		7C473F843E16A6E677877950 /* auth-status.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "auth-status.json"; sourceTree = "<group>"; };
@@ -232,6 +234,7 @@
 				6DCC4F2F58BF32004301785D /* dashboard.json */,
 				DEAFC3A8165FEC293F605CB0 /* downloads.json */,
 				B4F4F0E60802C0B35373D004 /* health.json */,
+				6BD7185CE5D8E9430C408E59 /* integration-jellyfin.json */,
 				D58A8B020753B3CBBF90ACA9 /* integration.json */,
 				34F2BC11972FCABB5101892C /* library-detail.json */,
 				146F8D73DD5A779D69E37278 /* library.json */,
@@ -407,6 +410,7 @@
 				49D18ECFE6C5AA9E64ACE132 /* dashboard.json in Resources */,
 				C85D570EB0B9A369C70A473E /* downloads.json in Resources */,
 				0ED804F4C2D23ADE6A3E45A4 /* health.json in Resources */,
+				B7A30EF15EE92904EDC4CB7B /* integration-jellyfin.json in Resources */,
 				3A1ECAB79EB2BE3B6EF1BDF9 /* integration.json in Resources */,
 				3CD8FE437A8BAF1D1ADCDFB9 /* library-detail.json in Resources */,
 				C99F76B104B5DD2C18DE9B9E /* library.json in Resources */,

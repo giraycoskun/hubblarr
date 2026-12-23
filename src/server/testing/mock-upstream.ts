@@ -995,6 +995,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         IsActive: true,
         NowPlayingItem: { Name: 'Severance', Type: 'Episode' },
         PlayState: { IsPaused: true }
+      },
+      {
+        Id: 'session-3',
+        UserName: 'demo',
+        Client: 'Jellyfin Web',
+        DeviceName: 'iPad',
+        IsActive: true,
+        NowViewingItem: { Name: 'Severance', Type: 'Episode' },
+        PlayState: { IsPaused: false }
       }
     ];
   });

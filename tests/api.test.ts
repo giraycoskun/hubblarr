@@ -295,12 +295,19 @@ describe('integration showcases', () => {
     });
     expect(jellyfinView.statusCode).toBe(200);
     expect(jellyfinView.json().metrics).toEqual([
+      { label: 'Active streams', value: '1' },
       { label: 'Movies', value: '24' },
       { label: 'Series', value: '8' },
-      { label: 'Episodes', value: '312' },
-      { label: 'Active streams', value: '2' }
+      { label: 'Episodes', value: '312' }
     ]);
-    expect(jellyfinView.json().sections.find((section: { title: string }) => section.title === 'Active sessions').items).toHaveLength(2);
+    const jellyfinSessions = jellyfinView
+      .json()
+      .sections.find((section: { title: string }) => section.title === 'Active sessions').items;
+    expect(jellyfinSessions).toHaveLength(2);
+    expect(jellyfinSessions.map((item: { title: string; status: string }) => [item.title, item.status])).toEqual([
+      ['Dune: Part Two', 'Playing'],
+      ['Severance', 'Paused']
+    ]);
 
     const beszelView = await authed(test.app, cookie, {
       method: 'GET',

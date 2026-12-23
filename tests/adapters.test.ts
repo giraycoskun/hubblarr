@@ -419,10 +419,10 @@ describe('Jellyfin adapter', () => {
     const { adapter } = setup('jellyfin');
     expect(await adapter.ping()).toEqual({ appName: 'Jellyfin', version: '10.10.7' });
     expect(await adapter.overview()).toEqual([
+      { label: 'Active streams', value: '1' },
       { label: 'Movies', value: '24' },
       { label: 'Series', value: '8' },
-      { label: 'Episodes', value: '312' },
-      { label: 'Active streams', value: '2' }
+      { label: 'Episodes', value: '312' }
     ]);
     expect(await adapter.watched!()).toEqual(
       expect.arrayContaining([
@@ -431,14 +431,22 @@ describe('Jellyfin adapter', () => {
       ])
     );
     const integration = await adapter.integration!();
+    expect(integration.metrics).toEqual([
+      { label: 'Active streams', value: '1' },
+      { label: 'Movies', value: '24' },
+      { label: 'Series', value: '8' },
+      { label: 'Episodes', value: '312' }
+    ]);
     const sessions = integration.sections.find((section) => section.title === 'Active sessions')!;
     expect(sessions.items).toHaveLength(2);
     expect(sessions.items[0]).toMatchObject({
+      id: 'session-1',
       title: 'Dune: Part Two',
       status: 'Playing',
       tone: 'info'
     });
     expect(sessions.items[1]).toMatchObject({
+      id: 'session-2',
       title: 'Severance',
       status: 'Paused',
       tone: 'warn'
