@@ -9,16 +9,28 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-23
+
 ### Added
 
 - Sonarr and Radarr now have dedicated read-only integration pages in the web
   and native iOS apps, showing health issues, download queue, missing episodes
   or movies, recently added titles, root-folder storage and server version.
+- Integration overviews now use status-rich sections with item status,
+  progress, section totals, header details and friendly outage states, and the
+  gateway keeps each service's last successful snapshot when a health check
+  fails.
 
 ### Changed
 
 - Sonarr and Radarr service tiles on the dashboard now open their integration
   pages instead of jumping to the filtered Library.
+- Service setup is picker-first with persistent credential guidance, custom
+  headers collapsed under optional settings and webhook controls limited to
+  Sonarr and Radarr.
+- Library filters are grouped into a Filters sheet with muted Unreleased
+  badges, media details show media-specific stats, and Downloads has compact
+  queue summaries with status filtering.
 
 ### Fixed
 

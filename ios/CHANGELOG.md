@@ -6,11 +6,26 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-23
+
+### Added
+
+- Sonarr and Radarr now have native integration overviews showing health
+  issues, download queue, missing episodes or movies, recently added titles,
+  root-folder storage and server version.
+- Integration overviews now render status-rich sections with item status,
+  progress, section totals, header details and friendly stale or outage states.
+- Service setup is picker-first with persistent credential guidance, custom
+  headers collapsed under optional settings and webhook controls limited to
+  Sonarr and Radarr.
+
 ### Changed
 
-- Sonarr and Radarr tiles on the Dashboard now open native integration detail
-  screens showing health, download queue, missing titles, recently added items,
-  root-folder storage and server version instead of switching to Library.
+- Sonarr and Radarr tiles on the Dashboard now open their native integration
+  detail screens instead of switching to Library.
+- Library filters are grouped into a Filters sheet with muted Unreleased
+  badges, media details use media-specific stats, and Downloads shows compact
+  queue summaries with status filtering.
 
 ### Fixed
 
