@@ -434,20 +434,14 @@ export class GrimmoryAdapter implements ServiceAdapter {
     ]);
 
     const libraryItems: IntegrationItem[] = data.map(({ library, counts }) => {
-      const paths = (library.paths ?? [])
-        .map((entry) => entry.path)
-        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
-      const pathLabel =
-        paths.length > 0
-          ? `${paths.slice(0, 2).join(', ')}${paths.length > 2 ? ` +${paths.length - 2} more` : ''}`
-          : library.allowedFormats?.length
-            ? library.allowedFormats.join(' · ')
-            : undefined;
+      const formats = (library.allowedFormats ?? [])
+        .map((format) => textOrUndefined(format))
+        .filter((format): format is string => Boolean(format));
+      const subtitle = formats.length > 0 ? formats.join(' · ') : undefined;
       return {
         title: library.name ?? 'Library',
-        ...(pathLabel ? { subtitle: pathLabel } : {}),
-        meta: pluralize(libraryCount(counts), 'book'),
-        tone: 'ok'
+        ...(subtitle ? { subtitle } : {}),
+        meta: pluralize(libraryCount(counts), 'book')
       };
     });
 
@@ -456,25 +450,28 @@ export class GrimmoryAdapter implements ServiceAdapter {
       ...(Array.isArray(listening) ? listening : []).map((book) => ({ book, mode: 'Listening' }))
     ];
     const seen = new Set<string>();
-    const inProgressItems: IntegrationItem[] = inProgressEntries
-      .filter(({ book }) => {
-        const key = String(book.id ?? book.title ?? '');
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
+    const uniqueProgress = inProgressEntries.filter(({ book }) => {
+      const key = String(book.id ?? book.title ?? '');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const inProgressItems: IntegrationItem[] = uniqueProgress
       .sort((left, right) => timestamp(right.book.lastReadTime) - timestamp(left.book.lastReadTime))
       .slice(0, IN_PROGRESS_LIMIT)
       .map(({ book, mode }) => {
-        const progress = progressText(book.readProgress);
-        const subtitle = [authorLine(book.authors), mode]
-          .filter((value): value is string => Boolean(value))
-          .join(' · ');
+        const progress =
+          typeof book.readProgress === 'number' && Number.isFinite(book.readProgress)
+            ? Math.min(1, Math.max(0, book.readProgress > 1 ? book.readProgress / 100 : book.readProgress))
+            : undefined;
+        const progressLabel = progressText(book.readProgress);
         return {
           title: book.title?.trim() || 'Untitled',
-          ...(subtitle ? { subtitle } : {}),
-          ...(progress ? { meta: progress } : {}),
-          tone: 'info'
+          subtitle: authorLine(book.authors),
+          status: mode,
+          ...(progress !== undefined ? { progress } : {}),
+          ...(progressLabel ? { meta: progressLabel } : {}),
+          tone: 'info' as const
         };
       });
 
@@ -489,12 +486,10 @@ export class GrimmoryAdapter implements ServiceAdapter {
         return {
           title: book.title?.trim() || 'Untitled',
           ...(authors ? { subtitle: authors } : {}),
-          ...(added && added !== '—' ? { meta: added } : {}),
-          tone: 'info'
+          ...(added && added !== '—' ? { meta: added } : {})
         };
       });
 
-    const current = version.current ?? 'unknown';
     const updateAvailable =
       typeof version.latest === 'string' &&
       version.latest.length > 0 &&
@@ -506,32 +501,29 @@ export class GrimmoryAdapter implements ServiceAdapter {
       {
         title: 'Libraries',
         empty: 'No libraries are shared with this Grimmory account.',
-        items: libraryItems
+        items: libraryItems,
+        total: libraryItems.length,
+        variant: 'cards'
       },
       {
         title: 'In progress',
         empty: 'No books are currently in progress.',
-        items: inProgressItems
+        items: inProgressItems,
+        total: uniqueProgress.length,
+        variant: 'progress'
       },
       {
         title: 'Recently added',
         empty: 'No recently added books were returned.',
-        items: recentItems
-      },
-      {
-        title: 'Server',
-        items: [
-          {
-            title: 'Grimmory library',
-            subtitle: `Version ${current}`,
-            ...(updateAvailable
-              ? { meta: 'Update available', tone: 'warn' as const }
-              : { tone: 'ok' as const })
-          }
-        ]
+        items: recentItems,
+        total: recentItems.length
       }
     ];
 
-    return { metrics: this.metrics(data, totalBooks), sections };
+    return {
+      metrics: this.metrics(data, totalBooks),
+      sections,
+      ...(updateAvailable ? { details: ['Update available'] } : {})
+    };
   }
 }

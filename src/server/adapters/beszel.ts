@@ -168,20 +168,35 @@ export class BeszelAdapter implements ServiceAdapter {
     const running = containers.filter((container) => isRunning(container.status)).length;
     return [
       { label: 'Systems up', value: `${online.length}/${systems.length}` },
-      { label: 'Avg CPU', value: cpuValues.length ? formatPercent(average(cpuValues)) : '—' },
-      { label: 'Avg memory', value: memoryValues.length ? formatPercent(average(memoryValues)) : '—' },
+      { label: 'Avg system CPU', value: cpuValues.length ? formatPercent(average(cpuValues)) : '—' },
+      { label: 'Avg system memory', value: memoryValues.length ? formatPercent(average(memoryValues)) : '—' },
       { label: 'Containers', value: `${running}/${containers.length}` }
     ];
   }
 
   private systemItem(system: BeszelSystem): IntegrationItem {
     const info = system.info ?? {};
+    const name = system.name ?? system.host ?? 'System';
     const host = info.h || system.host || 'Unknown host';
-    const subtitle = [host, info.o, system.status && system.status !== 'up' ? system.status : undefined].filter(
-      (value): value is string => Boolean(value)
-    );
+    const tone = systemTone(system);
+    const status =
+      system.status === 'down'
+        ? 'Down'
+        : system.status === 'paused'
+          ? 'Paused'
+          : system.status === 'pending'
+            ? 'Pending'
+            : tone === 'warn'
+              ? 'Under load'
+              : 'Online';
     const uptime = system.status === 'up' ? formatUptime(info.u) : undefined;
-    if (uptime) subtitle.push(`up ${uptime}`);
+    const subtitle = [
+      host !== name ? host : undefined,
+      info.o,
+      uptime ? `up ${uptime}` : undefined
+    ]
+      .filter((value): value is string => Boolean(value))
+      .join(' · ');
 
     const meta =
       system.status === 'up'
@@ -198,10 +213,11 @@ export class BeszelAdapter implements ServiceAdapter {
         : undefined;
 
     return {
-      title: system.name ?? host,
-      subtitle: subtitle.join(' · '),
+      title: name,
+      ...(subtitle ? { subtitle } : {}),
+      status,
       ...(meta ? { meta } : {}),
-      tone: systemTone(system)
+      tone
     };
   }
 
@@ -212,12 +228,23 @@ export class BeszelAdapter implements ServiceAdapter {
     for (const system of systems) {
       const name = system.name ?? system.host ?? 'System';
       const host = system.info?.h || system.host || 'Unknown host';
+      const hostContext = host !== name ? `${host} · ` : '';
       if (system.status === 'down') {
-        items.push({ title: `${name} is down`, subtitle: `${host} · Not reporting`, tone: 'error' });
+        items.push({
+          title: name,
+          subtitle: `${hostContext}Not reporting`,
+          status: 'Down',
+          tone: 'error'
+        });
         continue;
       }
       if (system.status === 'paused' || system.status === 'pending') {
-        items.push({ title: `${name} is ${system.status}`, subtitle: host, tone: 'warn' });
+        items.push({
+          title: name,
+          ...(host !== name ? { subtitle: host } : {}),
+          status: system.status === 'paused' ? 'Paused' : 'Pending',
+          tone: 'warn'
+        });
         continue;
       }
       const info = system.info ?? {};
@@ -228,8 +255,9 @@ export class BeszelAdapter implements ServiceAdapter {
       ].filter((value): value is string => Boolean(value));
       if (pressure.length > 0) {
         items.push({
-          title: `${name} is under load`,
-          subtitle: `${host} · ${pressure.join(' · ')}`,
+          title: name,
+          subtitle: `${hostContext}${pressure.join(' · ')}`,
+          status: 'Under load',
           tone: 'warn'
         });
       }
@@ -238,10 +266,13 @@ export class BeszelAdapter implements ServiceAdapter {
     for (const container of containers) {
       if (container.health !== 1 && container.health !== 3) continue;
       const systemName = systemNames.get(container.system ?? '') ?? 'Unknown system';
+      const name = container.name ?? 'Unnamed container';
+      const unhealthy = container.health === 3;
       items.push({
-        title: `${container.name ?? 'Container'} is ${container.health === 3 ? 'unhealthy' : 'starting'}`,
+        title: name,
         subtitle: [systemName, container.status].filter(Boolean).join(' · '),
-        tone: container.health === 3 ? 'error' : 'warn'
+        status: unhealthy ? 'Unhealthy' : 'Starting',
+        tone: unhealthy ? 'error' : 'warn'
       });
     }
 
@@ -270,12 +301,16 @@ export class BeszelAdapter implements ServiceAdapter {
           .join(' · ');
         return {
           title: container.name ?? 'Unnamed container',
-          subtitle: [systemNames.get(container.system ?? ''), container.status].filter(Boolean).join(' · '),
+          subtitle: [systemNames.get(container.system ?? ''), container.status]
+            .filter((value): value is string => Boolean(value))
+            .join(' · '),
+          status: container.health === 3 ? 'Unhealthy' : container.health === 1 ? 'Starting' : undefined,
           meta,
           tone: containerTone(container)
         };
       });
 
+    const attention = this.attentionItems(systems, containers);
     const sections: IntegrationSection[] = [
       {
         title: 'Attention',
@@ -283,17 +318,23 @@ export class BeszelAdapter implements ServiceAdapter {
           systems.length === 0 && containers.length === 0
             ? 'No systems or containers are available.'
             : 'All monitored systems and containers are healthy.',
-        items: this.attentionItems(systems, containers)
+        items: attention,
+        total: attention.length,
+        variant: 'alerts'
       },
       {
         title: 'Systems',
         empty: 'No systems are shared with this Beszel user.',
-        items: systems.map((system) => this.systemItem(system))
+        items: systems.map((system) => this.systemItem(system)),
+        total: systems.length,
+        variant: 'cards'
       },
       {
         title: 'Busiest containers',
         empty: 'No container stats are available.',
-        items: containerItems
+        items: containerItems,
+        total: containers.length,
+        variant: 'cards'
       }
     ];
 

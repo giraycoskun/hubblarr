@@ -1,7 +1,6 @@
 import type {
   IntegrationSection,
   IntegrationSnapshot,
-  IntegrationTone,
   LibraryItem,
   LibraryItemDetail,
   OverviewStat
@@ -307,10 +306,7 @@ export class AudiobookshelfAdapter implements ServiceAdapter {
   }
 
   async integration(): Promise<IntegrationSnapshot> {
-    const [status, libraries] = await Promise.all([
-      this.status().catch(() => ({}) as AudiobookshelfStatus),
-      this.libraries()
-    ]);
+    const libraries = await this.libraries();
 
     const recentEntries = await Promise.all(
       libraries.map(async (library) => {
@@ -337,8 +333,7 @@ export class AudiobookshelfAdapter implements ServiceAdapter {
       return {
         title: library.name ?? 'Library',
         subtitle,
-        meta: pluralize(totalItems, 'title'),
-        tone: 'ok' as const
+        meta: pluralize(totalItems, 'title')
       };
     });
 
@@ -351,7 +346,7 @@ export class AudiobookshelfAdapter implements ServiceAdapter {
           .filter((value): value is string => Boolean(value))
           .join(' · '),
         ...(date ? { meta: date } : {}),
-        tone: (item.isMissing ? 'warn' : 'info') as IntegrationTone
+        ...(item.isMissing ? { status: 'Missing', tone: 'warn' as const } : {})
       };
     });
 
@@ -359,22 +354,15 @@ export class AudiobookshelfAdapter implements ServiceAdapter {
       {
         title: 'Libraries',
         empty: 'No libraries are shared with this Audiobookshelf account.',
-        items: libraryItems
+        items: libraryItems,
+        total: libraryItems.length,
+        variant: 'cards'
       },
       {
         title: 'Recently added',
         empty: 'No recent items were returned.',
-        items: recentItems
-      },
-      {
-        title: 'Server',
-        items: [
-          {
-            title: 'Audiobookshelf server',
-            subtitle: `Version ${status.serverVersion ?? 'unknown'}`,
-            tone: 'ok'
-          }
-        ]
+        items: recentItems,
+        total: recentItems.length
       }
     ];
 

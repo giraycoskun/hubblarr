@@ -284,8 +284,8 @@ describe('integration showcases', () => {
     expect(prowlarrView.json().metrics).toEqual([
       { label: 'Indexers', value: '3' },
       { label: 'Enabled', value: '2' },
-      { label: 'Queries', value: '1,270' },
-      { label: 'Grabs', value: '36' }
+      { label: 'Total queries', value: '1,270' },
+      { label: 'Total grabs', value: '36' }
     ]);
     expect(prowlarrView.json().sections.find((section: { title: string }) => section.title === 'Health').items).toHaveLength(2);
 
@@ -310,8 +310,8 @@ describe('integration showcases', () => {
     expect(beszelView.json().health).toMatchObject({ status: 'ok', appName: 'Beszel', version: '0.21.2' });
     expect(beszelView.json().metrics).toEqual([
       { label: 'Systems up', value: '2/3' },
-      { label: 'Avg CPU', value: '59%' },
-      { label: 'Avg memory', value: '66%' },
+      { label: 'Avg system CPU', value: '59%' },
+      { label: 'Avg system memory', value: '66%' },
       { label: 'Containers', value: '4/5' }
     ]);
     expect(
@@ -331,12 +331,12 @@ describe('integration showcases', () => {
     expect(uptimeKumaView.json().metrics).toEqual([
       { label: 'Monitors up', value: '2/5' },
       { label: 'Down', value: '1' },
-      { label: 'Avg response', value: '114 ms' },
-      { label: 'Avg uptime', value: '95.8%' }
+      { label: 'Avg ping', value: '114 ms' },
+      { label: '24h uptime', value: '95.8%' }
     ]);
     expect(
       uptimeKumaView.json().sections.find((section: { title: string }) => section.title === 'Attention').items
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(
       uptimeKumaView.json().sections.find((section: { title: string }) => section.title === 'Monitors').items
     ).toHaveLength(5);
@@ -405,9 +405,13 @@ describe('integration showcases', () => {
       sonarrView.json().sections.find((section: { title: string }) => section.title === 'Queue').items[0]
     ).toMatchObject({
       title: 'Severance',
-      subtitle: 'S02E01 · Downloading · qBittorrent',
+      subtitle: 'S02E01 · qBittorrent',
+      status: 'Downloading',
+      progress: 0.42,
       meta: '42% · 2.4 GB left'
     });
+    expect(sonarrView.json().details).toEqual(['linux']);
+    expect(sonarrView.json().sections.some((section: { title: string }) => section.title === 'Server')).toBe(false);
     expect(
       sonarrView.json().sections.find((section: { title: string }) => section.title === 'Missing episodes').items[0]
     ).toMatchObject({ title: 'Severance', meta: '3 missing', tone: 'warn' });
@@ -433,7 +437,12 @@ describe('integration showcases', () => {
     ).toEqual([]);
     expect(
       radarrView.json().sections.find((section: { title: string }) => section.title === 'Queue').items[0]
-    ).toMatchObject({ title: 'Sinners', subtitle: 'Queued · SABnzbd' });
+    ).toMatchObject({
+      title: 'Sinners',
+      subtitle: 'SABnzbd',
+      status: 'Queued',
+      progress: 0
+    });
 
     const unsupported = await authed(test.app, cookie, {
       method: 'GET',
@@ -441,6 +450,42 @@ describe('integration showcases', () => {
     });
     expect(unsupported.statusCode).toBe(400);
     expect(unsupported.json().error.code).toBe('not_integration_service');
+  });
+
+  it('returns the last successful snapshot when an integration becomes unhealthy', async () => {
+    const service = await createService(test.app, cookie, {
+      name: 'Seerr stale check',
+      type: 'seerr',
+      baseUrl: `${mock.url}/seerr`,
+      apiKey: 'test-api-key'
+    });
+    const first = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${service.id}/integration`
+    });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().stale).toBeUndefined();
+    expect(first.json().sections[0].items).toHaveLength(3);
+
+    const move = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${service.id}`,
+      payload: { baseUrl: `${mock.url}/offline` }
+    });
+    expect(move.statusCode).toBe(200);
+
+    const second = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${service.id}/integration`
+    });
+    expect(second.statusCode).toBe(200);
+    expect(second.json()).toMatchObject({
+      stale: true,
+      generatedAt: first.json().generatedAt,
+      health: { status: 'error' }
+    });
+    expect(second.json().metrics).toHaveLength(4);
+    expect(second.json().sections[0].items).toHaveLength(3);
   });
 });
 

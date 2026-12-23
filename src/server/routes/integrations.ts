@@ -1,12 +1,18 @@
 import type { FastifyInstance } from 'fastify';
-import type { IntegrationData } from '../../shared/types';
+import type { IntegrationData, IntegrationSnapshot } from '../../shared/types';
 import type { AppContext } from '../context';
 import { HttpError } from '../errors';
 import { accessibleService, adapterFor, healthFor, requireAuth, requireOwner } from '../http';
 import { toServiceSummary } from '../store';
 
+interface StoredSnapshot {
+  snapshot: IntegrationSnapshot;
+  generatedAt: string;
+}
+
 export function registerIntegrationRoutes(app: FastifyInstance, context: AppContext): void {
   const owner = { preHandler: [requireAuth(context), requireOwner(context)] };
+  const lastSnapshots = new Map<string, StoredSnapshot>();
 
   app.get('/api/services/:id/integration', { preHandler: [requireAuth(context)] }, async (request) => {
     const { id } = request.params as { id: string };
@@ -23,17 +29,29 @@ export function registerIntegrationRoutes(app: FastifyInstance, context: AppCont
       summary.username = undefined;
     }
 
-    const snapshot =
-      health.status === 'ok'
-        ? await adapter.integration()
-        : { metrics: [], sections: [] };
+    let snapshot: IntegrationSnapshot = { metrics: [], sections: [] };
+    let generatedAt = new Date().toISOString();
+    let stale = false;
+    if (health.status === 'ok') {
+      snapshot = await adapter.integration();
+      lastSnapshots.set(service.id, { snapshot, generatedAt });
+    } else {
+      const cached = lastSnapshots.get(service.id);
+      if (cached) {
+        snapshot = cached.snapshot;
+        generatedAt = cached.generatedAt;
+        stale = true;
+      }
+    }
 
     const data: IntegrationData = {
       service: summary,
       health,
       metrics: snapshot.metrics,
       sections: snapshot.sections,
-      generatedAt: new Date().toISOString()
+      ...(snapshot.details?.length ? { details: snapshot.details } : {}),
+      ...(stale ? { stale: true } : {}),
+      generatedAt
     };
     return data;
   });

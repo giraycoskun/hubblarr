@@ -280,6 +280,13 @@ function healthTone(type: string | undefined): IntegrationTone {
   return 'info';
 }
 
+function healthStatus(type: string | undefined): string {
+  if (type === 'error') return 'Error';
+  if (type === 'warning') return 'Warning';
+  if (type === 'ok') return 'Healthy';
+  return 'Notice';
+}
+
 function queueStatusLabel(status: string | undefined): string {
   if (!status) return 'Queued';
   const labels: Record<string, string> = {
@@ -422,6 +429,7 @@ export class ArrAdapter implements ServiceAdapter {
     const healthItems: IntegrationItem[] = (Array.isArray(health) ? health : []).map((issue) => ({
       title: issue.source?.trim() || `${label} health issue`,
       subtitle: issue.message?.trim() || 'Needs attention',
+      status: healthStatus(issue.type),
       tone: healthTone(issue.type)
     }));
 
@@ -434,11 +442,7 @@ export class ArrAdapter implements ServiceAdapter {
           episode?.seasonNumber !== undefined && episode?.episodeNumber !== undefined
             ? `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
             : episode?.title?.trim() || undefined;
-        const subtitle = [
-          episodeTag,
-          queueStatusLabel(record.status),
-          record.downloadClient?.trim() || undefined
-        ]
+        const subtitle = [episodeTag, record.downloadClient?.trim() || undefined]
           .filter((value): value is string => Boolean(value))
           .join(' · ');
         const progress = queueProgress(record);
@@ -455,27 +459,28 @@ export class ArrAdapter implements ServiceAdapter {
         return {
           title: mediaTitle || record.title?.trim() || 'Queue item',
           ...(subtitle ? { subtitle } : {}),
+          status: queueStatusLabel(record.status),
+          ...(progress !== undefined ? { progress } : {}),
           ...(meta ? { meta } : {}),
           tone: queueTone(record.status)
         };
       });
 
-    const missingItems: IntegrationItem[] = items
+    const missingCandidates = items
       .filter((item) => (item.stats.missing ?? 0) > 0)
       .sort(
         (left, right) =>
           (right.stats.missing ?? 0) - (left.stats.missing ?? 0) ||
           left.title.localeCompare(right.title)
-      )
+      );
+    const missingItems: IntegrationItem[] = missingCandidates
       .slice(0, SHOWCASE_LIMIT)
       .map((item) => {
         const detail = mediaSubtitle(item);
-        const subtitle = [detail, item.monitored ? undefined : 'Unmonitored']
-          .filter((value): value is string => Boolean(value))
-          .join(' · ');
         return {
           title: item.title,
-          ...(subtitle ? { subtitle } : {}),
+          ...(detail ? { subtitle: detail } : {}),
+          ...(item.monitored ? {} : { status: 'Unmonitored' }),
           meta: item.kind === 'movie' ? 'Missing' : `${item.stats.missing ?? 0} missing`,
           tone: 'warn' as const
         };
@@ -495,8 +500,7 @@ export class ArrAdapter implements ServiceAdapter {
         return {
           title: item.title,
           ...(subtitle ? { subtitle } : {}),
-          ...(added !== '—' ? { meta: added } : {}),
-          tone: 'info' as const
+          ...(added !== '—' ? { meta: added } : {})
         };
       });
 
@@ -507,7 +511,9 @@ export class ArrAdapter implements ServiceAdapter {
       return {
         title: folder.path?.trim() || 'Root folder',
         ...(freeSpace !== undefined ? { subtitle: `${formatBytes(freeSpace)} free` } : {}),
-        tone: freeSpace !== undefined && freeSpace <= 0 ? ('warn' as const) : ('ok' as const)
+        ...(freeSpace !== undefined && freeSpace <= 0
+          ? { status: 'No free space', tone: 'warn' as const }
+          : {})
       };
     });
 
@@ -515,43 +521,45 @@ export class ArrAdapter implements ServiceAdapter {
       {
         title: 'Health',
         empty: `No ${label} health issues.`,
-        items: healthItems
+        items: healthItems,
+        total: healthItems.length,
+        variant: 'alerts'
       },
       {
         title: 'Queue',
         empty: `Nothing is queued in ${label}.`,
-        items: queueItems
+        items: queueItems,
+        total: Math.max(queue.totalRecords ?? queueItems.length, queueItems.length),
+        variant: 'progress'
       },
       {
         title: this.type === 'sonarr' ? 'Missing episodes' : 'Missing movies',
         empty: this.type === 'sonarr' ? 'No missing episodes.' : 'No missing movies.',
-        items: missingItems
+        items: missingItems,
+        total: missingCandidates.length
       },
       {
         title: 'Recently added',
         empty: 'No titles in the library yet.',
-        items: recentItems
+        items: recentItems,
+        total: items.length
       },
       {
         title: 'Root folders',
         empty: 'No root folders configured.',
-        items: rootFolderItems
-      },
-      {
-        title: 'Server',
-        items: [
-          {
-            title: `${label} server`,
-            subtitle: [`Version ${status.version ?? 'unknown'}`, status.osName]
-              .filter((value): value is string => Boolean(value))
-              .join(' · '),
-            tone: 'ok'
-          }
-        ]
+        items: rootFolderItems,
+        total: rootFolderItems.length
       }
     ];
 
-    return { metrics: this.metrics(items), sections };
+    const details = [status.osName?.trim() || undefined].filter(
+      (value): value is string => Boolean(value)
+    );
+    return {
+      metrics: this.metrics(items),
+      sections,
+      ...(details.length ? { details } : {})
+    };
   }
 
   private poster(images: ArrImage[] | undefined): string | undefined {

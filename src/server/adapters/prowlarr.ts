@@ -41,6 +41,12 @@ function healthTone(type: string | undefined): 'ok' | 'warn' | 'error' | 'info' 
   return 'info';
 }
 
+function healthStatus(type: string | undefined): string {
+  if (type === 'error') return 'Error';
+  if (type === 'warning') return 'Warning';
+  return 'Notice';
+}
+
 export class ProwlarrAdapter implements ServiceAdapter {
   readonly type = 'prowlarr' as const;
   private readonly apiBase: string;
@@ -85,8 +91,8 @@ export class ProwlarrAdapter implements ServiceAdapter {
     return [
       metric('Indexers', data.indexers.length),
       metric('Enabled', data.indexers.filter((indexer) => indexer.enable).length),
-      metric('Queries', queries),
-      metric('Grabs', grabs)
+      metric('Total queries', queries),
+      metric('Total grabs', grabs)
     ];
   }
 
@@ -98,18 +104,32 @@ export class ProwlarrAdapter implements ServiceAdapter {
     const data = await this.loadIndexerData();
     const indexerItems = data.indexers.map((indexer) => ({
       title: indexer.name ?? 'Unnamed indexer',
-      subtitle: `${indexer.protocol ?? 'Unknown protocol'} · ${indexer.enable ? 'Enabled' : 'Disabled'}`,
+      subtitle: indexer.protocol ?? 'Unknown protocol',
+      status: indexer.enable ? 'Enabled' : 'Disabled',
       ...(indexer.implementationName ? { meta: indexer.implementationName } : {}),
       tone: indexer.enable ? 'ok' as const : 'warn' as const
     }));
     const healthItems = data.health.map((issue) => ({
       title: issue.source ?? 'Prowlarr health issue',
       subtitle: issue.message ?? 'Needs attention',
+      status: healthStatus(issue.type),
       tone: healthTone(issue.type)
     }));
     const sections: IntegrationSection[] = [
-      { title: 'Indexers', empty: 'No indexers configured.', items: indexerItems },
-      { title: 'Health', empty: 'No Prowlarr health issues.', items: healthItems }
+      {
+        title: 'Indexers',
+        empty: 'No indexers configured.',
+        items: indexerItems,
+        total: indexerItems.length,
+        variant: 'cards'
+      },
+      {
+        title: 'Health',
+        empty: 'No Prowlarr health issues.',
+        items: healthItems,
+        total: healthItems.length,
+        variant: 'alerts'
+      }
     ];
     return { metrics: this.metrics(data), sections };
   }

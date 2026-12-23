@@ -318,11 +318,15 @@ export interface IntegrationItemAction {
   action: IntegrationActionKind;
 }
 
+export type IntegrationSectionVariant = 'list' | 'alerts' | 'requests' | 'cards' | 'progress';
+
 export interface IntegrationItem {
   id?: string;
   title: string;
   subtitle?: string;
   meta?: string;
+  status?: string;
+  progress?: number;
   tone?: IntegrationTone;
   actions?: IntegrationItemAction[];
 }
@@ -331,16 +335,20 @@ export interface IntegrationSection {
   title: string;
   empty?: string;
   items: IntegrationItem[];
+  total?: number;
+  variant?: IntegrationSectionVariant;
 }
 
 export interface IntegrationSnapshot {
   metrics: OverviewStat[];
   sections: IntegrationSection[];
+  details?: string[];
 }
 
 export interface IntegrationData extends IntegrationSnapshot {
   service: ServiceSummary;
   health: ServiceHealth;
+  stale?: boolean;
   generatedAt: string;
 }
 
@@ -435,56 +443,65 @@ export const SERVICE_META: Record<
     shortLabel: 'TV',
     group: 'arr',
     credential: 'apiKey',
-    hint: 'TV library automation'
+    hint: 'TV library automation',
+    urlPlaceholder: 'http://192.168.1.10:8989'
   },
   radarr: {
     label: 'Radarr',
     shortLabel: 'Movies',
     group: 'arr',
     credential: 'apiKey',
-    hint: 'Movie library automation'
+    hint: 'Movie library automation',
+    urlPlaceholder: 'http://192.168.1.10:7878'
   },
   qbittorrent: {
     label: 'qBittorrent',
     shortLabel: 'qBittorrent',
     group: 'downloads',
     credential: 'login',
-    hint: 'Torrent client'
+    hint: 'Torrent client',
+    urlPlaceholder: 'http://192.168.1.10:8080'
   },
   sabnzbd: {
     label: 'SABnzbd',
     shortLabel: 'SABnzbd',
     group: 'downloads',
     credential: 'apiKey',
-    hint: 'Usenet client'
+    hint: 'Usenet client',
+    urlPlaceholder: 'http://192.168.1.10:8080'
   },
   seerr: {
     label: 'Seerr',
     shortLabel: 'Requests',
     group: 'integrations',
     credential: 'apiKey',
-    hint: 'Requests and discovery'
+    hint: 'Requests and discovery',
+    urlPlaceholder: 'http://192.168.1.10:5055'
   },
   bazarr: {
     label: 'Bazarr',
     shortLabel: 'Subtitles',
     group: 'arr',
     credential: 'apiKey',
-    hint: 'Subtitle automation'
+    hint: 'Subtitle automation',
+    urlPlaceholder: 'http://192.168.1.10:6767'
   },
   prowlarr: {
     label: 'Prowlarr',
     shortLabel: 'Indexers',
     group: 'arr',
     credential: 'apiKey',
-    hint: 'Indexer management'
+    hint: 'Indexer management',
+    urlPlaceholder: 'http://192.168.1.10:9696'
   },
   jellyfin: {
     label: 'Jellyfin',
     shortLabel: 'Jellyfin',
     group: 'media',
     credential: 'apiKey',
-    hint: 'Media server health'
+    hint: 'Media server health',
+    apiKeyPlaceholder: 'Dashboard → API Keys',
+    urlPlaceholder: 'http://192.168.1.10:8096'
   },
   audiobookshelf: {
     label: 'Audiobookshelf',
@@ -509,7 +526,8 @@ export const SERVICE_META: Record<
     group: 'monitoring',
     credential: 'apiKey',
     hint: 'Server monitoring',
-    apiKeyPlaceholder: 'Settings → API keys → Create API key'
+    apiKeyPlaceholder: 'Settings → API keys → Create API key',
+    urlPlaceholder: 'http://192.168.1.10:8090'
   },
   'uptime-kuma': {
     label: 'Uptime Kuma',

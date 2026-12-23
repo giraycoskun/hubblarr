@@ -129,29 +129,57 @@ export class BazarrAdapter implements ServiceAdapter {
     const movieItems = (movies.data ?? []).map((movie) => ({
       title: movie.title ?? 'Unknown movie',
       subtitle: languageSummary(movie.missing_subtitles),
+      status: 'Missing',
       tone: 'warn' as const
     }));
     const episodeItems = (episodes.data ?? []).map((episode) => ({
       title: `${episode.seriesTitle ?? 'Unknown series'}${episode.episode_number ? ` · ${episode.episode_number}` : ''}`,
       subtitle: [episode.episodeTitle, languageSummary(episode.missing_subtitles)].filter(Boolean).join(' · '),
+      status: 'Missing',
       tone: 'warn' as const
     }));
-    const providerItems = (providers.data ?? []).map((provider) => ({
-      title: provider.name ?? 'Unknown provider',
-      subtitle: provider.status ?? 'Good',
-      ...(provider.retry && provider.retry !== '-' ? { meta: `Retry ${provider.retry}`, tone: 'warn' as const } : { tone: 'ok' as const })
-    }));
+    const providerItems = (providers.data ?? []).map((provider) => {
+      const retry = provider.retry && provider.retry !== '-';
+      return {
+        title: provider.name ?? 'Unknown provider',
+        status: provider.status ?? 'Good',
+        ...(retry ? { meta: `Retry ${provider.retry}`, tone: 'warn' as const } : { tone: 'ok' as const })
+      };
+    });
     const healthItems = (health.data ?? []).map((issue) => ({
       title: issue.object ?? 'Bazarr health issue',
       subtitle: issue.issue ?? 'Needs attention',
+      status: 'Error',
       tone: 'error' as const
     }));
 
     const sections: IntegrationSection[] = [
-      { title: 'Wanted movies', empty: 'No missing movie subtitles.', items: movieItems },
-      { title: 'Wanted episodes', empty: 'No missing episode subtitles.', items: episodeItems },
-      { title: 'Providers', empty: 'No subtitle providers configured.', items: providerItems },
-      { title: 'Health', empty: 'No Bazarr health issues.', items: healthItems }
+      {
+        title: 'Wanted movies',
+        empty: 'No missing movie subtitles.',
+        items: movieItems,
+        total: Math.max(movies.total ?? movieItems.length, movieItems.length)
+      },
+      {
+        title: 'Wanted episodes',
+        empty: 'No missing episode subtitles.',
+        items: episodeItems,
+        total: Math.max(episodes.total ?? episodeItems.length, episodeItems.length)
+      },
+      {
+        title: 'Providers',
+        empty: 'No subtitle providers configured.',
+        items: providerItems,
+        total: providerItems.length,
+        variant: 'cards'
+      },
+      {
+        title: 'Health',
+        empty: 'No Bazarr health issues.',
+        items: healthItems,
+        total: healthItems.length,
+        variant: 'alerts'
+      }
     ];
 
     return {

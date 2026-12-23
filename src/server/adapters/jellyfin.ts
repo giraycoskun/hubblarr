@@ -186,28 +186,32 @@ export class JellyfinAdapter implements ServiceAdapter {
       this.get<JellyfinSystemInfo>('/System/Info')
     ]);
     const active = this.activeSessions(sessions);
-    const sessionItems = active.map((session) => ({
-      title: session.NowPlayingItem?.Name ?? 'Unknown media',
-      subtitle: [session.UserName, [session.Client, session.DeviceName].filter(Boolean).join(' on ')].filter(Boolean).join(' · '),
-      tone: session.PlayState?.IsPaused ? 'warn' as const : 'info' as const
-    }));
+    const sessionItems = active.map((session) => {
+      const paused = Boolean(session.PlayState?.IsPaused);
+      return {
+        title: session.NowPlayingItem?.Name ?? 'Unknown media',
+        subtitle: [
+          session.UserName,
+          [session.Client, session.DeviceName].filter(Boolean).join(' on ')
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        status: paused ? 'Paused' : 'Playing',
+        tone: paused ? ('warn' as const) : ('info' as const)
+      };
+    });
     const sections: IntegrationSection[] = [
       {
         title: 'Active sessions',
         empty: 'No active playback sessions.',
-        items: sessionItems
-      },
-      {
-        title: 'Server',
-        items: [
-          {
-            title: info.ServerName ?? 'Jellyfin',
-            subtitle: [info.Version, info.OperatingSystem].filter(Boolean).join(' · ') || 'Jellyfin media server',
-            tone: 'ok'
-          }
-        ]
+        items: sessionItems,
+        total: sessionItems.length,
+        variant: 'cards'
       }
     ];
+    const details = [info.OperatingSystem?.trim() || undefined].filter(
+      (value): value is string => Boolean(value)
+    );
     return {
       metrics: [
         metric('Movies', counts.MovieCount ?? 0),
@@ -215,7 +219,8 @@ export class JellyfinAdapter implements ServiceAdapter {
         metric('Episodes', counts.EpisodeCount ?? 0),
         metric('Active streams', active.length)
       ],
-      sections
+      sections,
+      ...(details.length ? { details } : {})
     };
   }
 }

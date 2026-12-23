@@ -132,7 +132,8 @@ export class SeerrAdapter implements ServiceAdapter {
       return {
         ...(request.id ? { id: String(request.id) } : {}),
         title,
-        subtitle: [requester, statusLabel(request.status)].filter(Boolean).join(' · '),
+        subtitle: requester,
+        status: statusLabel(request.status),
         ...(request.createdAt ? { meta: formatDate(request.createdAt, { month: 'short', day: 'numeric' }) } : {}),
         tone: statusTone(request.status),
         ...(pending
@@ -150,17 +151,9 @@ export class SeerrAdapter implements ServiceAdapter {
       {
         title: 'Recent requests',
         empty: 'No requests have been made yet.',
-        items: requestItems
-      },
-      {
-        title: 'Server',
-        items: [
-          {
-            title: 'Seerr request service',
-            subtitle: `Version ${status.version ?? 'unknown'}`,
-            ...(status.updateAvailable ? { meta: 'Update available', tone: 'warn' as const } : { tone: 'ok' as const })
-          }
-        ]
+        items: requestItems,
+        total: Math.max(counts.total ?? requestItems.length, requestItems.length),
+        variant: 'requests'
       }
     ];
 
@@ -171,7 +164,8 @@ export class SeerrAdapter implements ServiceAdapter {
         metric('Available', counts.available ?? 0),
         metric('Requests', counts.total ?? 0)
       ],
-      sections
+      sections,
+      ...(status.updateAvailable ? { details: ['Update available'] } : {})
     };
   }
 }

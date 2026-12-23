@@ -275,24 +275,21 @@ export class UptimeKumaAdapter implements ServiceAdapter {
     return [
       { label: 'Monitors up', value: `${up}/${monitors.length}` },
       { label: 'Down', value: String(down) },
-      { label: 'Avg response', value: formatResponseTime(average(pings)) ?? '—' },
-      { label: 'Avg uptime', value: formatUptime(average(uptimes)) ?? '—' }
+      { label: 'Avg ping', value: formatResponseTime(average(pings)) ?? '—' },
+      { label: '24h uptime', value: formatUptime(average(uptimes)) ?? '—' }
     ];
   }
 
   private monitorAlert(monitor: MonitorView): IntegrationItem | undefined {
     const subtitle = `${monitor.group} · ${typeLabel(monitor.type)}`;
     if (monitor.status === 0) {
-      return { title: `${monitor.name} is down`, subtitle, tone: 'error' };
+      return { title: monitor.name, subtitle, status: 'Down', tone: 'error' };
     }
     if (monitor.status === 2) {
-      return { title: `${monitor.name} is pending`, subtitle, tone: 'warn' };
-    }
-    if (monitor.status === 3) {
-      return { title: `${monitor.name} is under maintenance`, subtitle, tone: 'info' };
+      return { title: monitor.name, subtitle, status: 'Pending', tone: 'warn' };
     }
     if (monitor.status === undefined) {
-      return { title: `${monitor.name} has no heartbeat yet`, subtitle, tone: 'warn' };
+      return { title: monitor.name, subtitle, status: 'No heartbeat', tone: 'warn' };
     }
     return undefined;
   }
@@ -304,10 +301,11 @@ export class UptimeKumaAdapter implements ServiceAdapter {
       .map((incident) => {
         const title = incident.title?.trim() || 'Active incident';
         const subtitle = summarize(incident.content);
+        const style = incident.style?.toLowerCase();
         return {
           title,
           ...(subtitle ? { subtitle } : {}),
-          ...(incident.style ? { meta: incident.style.toUpperCase() } : {}),
+          status: style === 'danger' ? 'Danger' : style === 'warning' ? 'Warning' : 'Notice',
           tone: incidentTone(incident.style)
         };
       });
@@ -315,13 +313,13 @@ export class UptimeKumaAdapter implements ServiceAdapter {
 
   private sections(page: UptimeKumaStatusPage, monitors: MonitorView[]): IntegrationSection[] {
     const incidents = this.incidentItems(page);
-    const attention = [
-      ...monitors.map((monitor) => this.monitorAlert(monitor)).filter((item): item is IntegrationItem => Boolean(item)),
-      ...incidents
-    ].sort((left, right) => ATTENTION_RANK[left.tone ?? 'info'] - ATTENTION_RANK[right.tone ?? 'info']);
+    const attention = monitors
+      .map((monitor) => this.monitorAlert(monitor))
+      .filter((item): item is IntegrationItem => Boolean(item))
+      .sort((left, right) => ATTENTION_RANK[left.tone ?? 'info'] - ATTENTION_RANK[right.tone ?? 'info']);
 
     const monitorItems: IntegrationItem[] = monitors.map((monitor) => {
-      const meta = [statusLabel(monitor.status)];
+      const meta: string[] = [];
       const ping = formatResponseTime(monitor.ping);
       if (ping) meta.push(ping);
       const uptime = formatUptime(monitor.uptime);
@@ -329,7 +327,8 @@ export class UptimeKumaAdapter implements ServiceAdapter {
       return {
         title: monitor.name,
         subtitle: `${monitor.group} · ${typeLabel(monitor.type)}`,
-        meta: meta.join(' · '),
+        status: statusLabel(monitor.status),
+        ...(meta.length ? { meta: meta.join(' · ') } : {}),
         tone: monitorTone(monitor.status)
       };
     });
@@ -338,11 +337,10 @@ export class UptimeKumaAdapter implements ServiceAdapter {
     const maintenanceItems: IntegrationItem[] = maintenance.map((entry) => {
       const title = entry.title?.trim() || 'Scheduled maintenance';
       const subtitle = summarize(entry.description);
-      const meta = entry.active ? 'Active' : entry.status ? entry.status.toUpperCase() : undefined;
       return {
         title,
         ...(subtitle ? { subtitle } : {}),
-        ...(meta ? { meta } : {}),
+        status: entry.active ? 'Active' : entry.status ? entry.status.toUpperCase() : 'Scheduled',
         tone: entry.active ? 'warn' : 'info'
       };
     });
@@ -353,23 +351,31 @@ export class UptimeKumaAdapter implements ServiceAdapter {
         empty:
           monitors.length === 0
             ? 'No monitors are attached to this status page.'
-            : 'All monitored services are up and no incidents are active.',
-        items: attention
+            : 'All monitors are up.',
+        items: attention,
+        total: attention.length,
+        variant: 'alerts'
       },
       {
         title: 'Monitors',
         empty: 'No monitors are attached to this status page.',
-        items: monitorItems
+        items: monitorItems,
+        total: monitorItems.length,
+        variant: 'cards'
       },
       {
         title: 'Incidents',
         empty: 'No active incidents.',
-        items: incidents
+        items: incidents,
+        total: incidents.length,
+        variant: 'alerts'
       },
       {
         title: 'Maintenance',
         empty: 'No scheduled maintenance.',
-        items: maintenanceItems
+        items: maintenanceItems,
+        total: maintenanceItems.length,
+        variant: 'alerts'
       }
     ];
   }

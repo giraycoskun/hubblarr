@@ -48,13 +48,16 @@ describe('Sonarr adapter', () => {
       {
         title: 'IndexerCheck',
         subtitle: 'Indexers are unavailable due to failures',
+        status: 'Warning',
         tone: 'warn'
       }
     ]);
     expect(integration.sections.find((section) => section.title === 'Queue')!.items).toEqual([
       {
         title: 'Severance',
-        subtitle: 'S02E01 · Downloading · qBittorrent',
+        subtitle: 'S02E01 · qBittorrent',
+        status: 'Downloading',
+        progress: 0.42,
         meta: '42% · 2.4 GB left',
         tone: 'info'
       }
@@ -71,17 +74,13 @@ describe('Sonarr adapter', () => {
     expect(recent.items.map((item) => item.title)).toEqual(['Severance', 'Andor']);
     expect(recent.items[0]).toMatchObject({
       subtitle: '2022 · 16/19 episodes',
-      meta: expect.any(String),
-      tone: 'info'
+      meta: expect.any(String)
     });
     expect(integration.sections.find((section) => section.title === 'Root folders')!.items).toEqual([
-      { title: '/mnt/media/tv', subtitle: '1.4 TB free', tone: 'ok' }
+      { title: '/mnt/media/tv', subtitle: '1.4 TB free' }
     ]);
-    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
-      title: 'Sonarr server',
-      subtitle: 'Version 4.0.12.2822 · linux',
-      tone: 'ok'
-    });
+    expect(integration.details).toEqual(['linux']);
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
   });
 
   it('connects and normalizes the series library with real counts', async () => {
@@ -209,7 +208,9 @@ describe('Radarr adapter', () => {
     expect(integration.sections.find((section) => section.title === 'Queue')!.items).toEqual([
       {
         title: 'Sinners',
-        subtitle: 'Queued · SABnzbd',
+        subtitle: 'SABnzbd',
+        status: 'Queued',
+        progress: 0,
         meta: '0% · 4.0 GB left',
         tone: 'info'
       }
@@ -217,7 +218,8 @@ describe('Radarr adapter', () => {
     expect(integration.sections.find((section) => section.title === 'Missing movies')!.items).toEqual([
       {
         title: 'Sinners',
-        subtitle: '2025 · Unmonitored',
+        subtitle: '2025',
+        status: 'Unmonitored',
         meta: 'Missing',
         tone: 'warn'
       }
@@ -226,17 +228,13 @@ describe('Radarr adapter', () => {
     expect(recent.items.map((item) => item.title)).toEqual(['Sinners', 'Dune: Part Two']);
     expect(recent.items[1]).toMatchObject({
       subtitle: '2024 · Bluray-1080p',
-      meta: expect.any(String),
-      tone: 'info'
+      meta: expect.any(String)
     });
     expect(integration.sections.find((section) => section.title === 'Root folders')!.items).toEqual([
-      { title: '/mnt/media/movies', subtitle: '1.4 TB free', tone: 'ok' }
+      { title: '/mnt/media/movies', subtitle: '1.4 TB free' }
     ]);
-    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
-      title: 'Radarr server',
-      subtitle: 'Version 5.14.0.9383 · linux',
-      tone: 'ok'
-    });
+    expect(integration.details).toEqual(['linux']);
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
   });
 
   it('connects, normalizes movies and supports calendar, lookup, add, monitor and remove', async () => {
@@ -402,9 +400,14 @@ describe('Seerr adapter', () => {
     expect(integration.metrics).toHaveLength(4);
     const requests = integration.sections.find((section) => section.title === 'Recent requests')!;
     expect(requests.items).toHaveLength(3);
-    expect(requests.items[0]).toMatchObject({ title: 'Sinners', subtitle: 'Demo Owner · Pending', tone: 'warn' });
-    const server = integration.sections.find((section) => section.title === 'Server')!;
-    expect(server.items[0]).toMatchObject({ title: 'Seerr request service', subtitle: 'Version 3.5.0', tone: 'ok' });
+    expect(requests).toMatchObject({ total: 6, variant: 'requests' });
+    expect(requests.items[0]).toMatchObject({
+      title: 'Sinners',
+      subtitle: 'Demo Owner',
+      status: 'Pending',
+      tone: 'warn'
+    });
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
     expect(requests.items[0]!.actions?.map((action) => action.action)).toEqual(['approve', 'decline']);
     expect(await adapter.requestAction!(101, 'approve')).toEqual({ message: 'Request approved' });
     expect(await adapter.requestAction!(101, 'decline')).toEqual({ message: 'Request declined' });
@@ -430,13 +433,18 @@ describe('Jellyfin adapter', () => {
     const integration = await adapter.integration!();
     const sessions = integration.sections.find((section) => section.title === 'Active sessions')!;
     expect(sessions.items).toHaveLength(2);
-    expect(sessions.items[0]).toMatchObject({ title: 'Dune: Part Two', tone: 'info' });
-    expect(sessions.items[1]).toMatchObject({ title: 'Severance', tone: 'warn' });
-    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
-      title: 'Demo Jellyfin',
-      subtitle: '10.10.7 · Linux',
-      tone: 'ok'
+    expect(sessions.items[0]).toMatchObject({
+      title: 'Dune: Part Two',
+      status: 'Playing',
+      tone: 'info'
     });
+    expect(sessions.items[1]).toMatchObject({
+      title: 'Severance',
+      status: 'Paused',
+      tone: 'warn'
+    });
+    expect(integration.details).toEqual(['Linux']);
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
   });
 });
 
@@ -446,8 +454,8 @@ describe('Beszel adapter', () => {
     expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
     expect(await adapter.overview()).toEqual([
       { label: 'Systems up', value: '2/3' },
-      { label: 'Avg CPU', value: '59%' },
-      { label: 'Avg memory', value: '66%' },
+      { label: 'Avg system CPU', value: '59%' },
+      { label: 'Avg system memory', value: '66%' },
       { label: 'Containers', value: '4/5' }
     ]);
 
@@ -455,20 +463,26 @@ describe('Beszel adapter', () => {
     expect(integration.metrics).toHaveLength(4);
 
     const attention = integration.sections.find((section) => section.title === 'Attention')!;
-    expect(attention.items.map((item) => item.title)).toEqual([
-      'backup-box is down',
-      'old-importer is unhealthy',
-      'gpu-rig is under load'
+    expect(attention).toMatchObject({ variant: 'alerts', total: 3 });
+    expect(attention.items.map((item) => [item.title, item.status])).toEqual([
+      ['backup-box', 'Down'],
+      ['old-importer', 'Unhealthy'],
+      ['gpu-rig', 'Under load']
     ]);
 
     const systems = integration.sections.find((section) => section.title === 'Systems')!;
+    expect(systems).toMatchObject({ variant: 'cards', total: 3 });
     expect(systems.items).toHaveLength(3);
     expect(systems.items.find((item) => item.title === 'media-server')).toMatchObject({
-      subtitle: 'media-server · linux · up 3d 4h',
+      subtitle: 'linux · up 3d 4h',
+      status: 'Online',
       meta: 'CPU 24% · RAM 61% · Disk 48% · Load 0.82',
       tone: 'ok'
     });
-    expect(systems.items.find((item) => item.title === 'gpu-rig')?.tone).toBe('warn');
+    expect(systems.items.find((item) => item.title === 'gpu-rig')).toMatchObject({
+      status: 'Under load',
+      tone: 'warn'
+    });
 
     const containers = integration.sections.find((section) => section.title === 'Busiest containers')!;
     expect(containers.items).toHaveLength(5);
@@ -509,61 +523,68 @@ describe('Uptime Kuma adapter', () => {
     expect(await adapter.overview()).toEqual([
       { label: 'Monitors up', value: '2/5' },
       { label: 'Down', value: '1' },
-      { label: 'Avg response', value: '114 ms' },
-      { label: 'Avg uptime', value: '95.8%' }
+      { label: 'Avg ping', value: '114 ms' },
+      { label: '24h uptime', value: '95.8%' }
     ]);
 
     const integration = await adapter.integration!();
     expect(integration.metrics).toHaveLength(4);
 
     const attention = integration.sections.find((section) => section.title === 'Attention')!;
-    expect(attention.items.map((item) => item.title)).toEqual([
-      'Nightly backup is down',
-      'Backup worker offline',
-      'DNS resolver is pending',
-      'Database is under maintenance'
+    expect(attention).toMatchObject({ variant: 'alerts', total: 2 });
+    expect(attention.items.map((item) => [item.title, item.status])).toEqual([
+      ['Nightly backup', 'Down'],
+      ['DNS resolver', 'Pending']
     ]);
 
     const monitors = integration.sections.find((section) => section.title === 'Monitors')!;
+    expect(monitors).toMatchObject({ variant: 'cards', total: 5 });
     expect(monitors.items).toHaveLength(5);
     expect(monitors.items.find((item) => item.title === 'Website')).toMatchObject({
       subtitle: 'Core · HTTP',
-      meta: 'Up · 142 ms · 24h 99.95%',
+      status: 'Up',
+      meta: '142 ms · 24h 99.95%',
       tone: 'ok'
     });
     expect(monitors.items.find((item) => item.title === 'API')).toMatchObject({
-      meta: 'Up · 86 ms · 24h 99.8%',
+      status: 'Up',
+      meta: '86 ms · 24h 99.8%',
       tone: 'ok'
     });
     expect(monitors.items.find((item) => item.title === 'DNS resolver')).toMatchObject({
-      meta: 'Pending · 24h 99%',
+      status: 'Pending',
+      meta: '24h 99%',
       tone: 'warn'
     });
     expect(monitors.items.find((item) => item.title === 'Nightly backup')).toMatchObject({
       subtitle: 'Jobs · PUSH',
-      meta: 'Down · 24h 80.25%',
+      status: 'Down',
+      meta: '24h 80.25%',
       tone: 'error'
     });
     expect(monitors.items.find((item) => item.title === 'Database')).toMatchObject({
       subtitle: 'Jobs · PORT',
-      meta: 'Maintenance · 24h 100%',
+      status: 'Maintenance',
+      meta: '24h 100%',
       tone: 'info'
     });
 
     const incidents = integration.sections.find((section) => section.title === 'Incidents')!;
+    expect(incidents).toMatchObject({ variant: 'alerts', total: 1 });
     expect(incidents.items).toHaveLength(1);
     expect(incidents.items[0]).toMatchObject({
       title: 'Backup worker offline',
       subtitle: 'Nightly backups have not reported since 02:00 UTC.',
-      meta: 'DANGER',
+      status: 'Danger',
       tone: 'error'
     });
 
     const maintenance = integration.sections.find((section) => section.title === 'Maintenance')!;
+    expect(maintenance).toMatchObject({ variant: 'alerts', total: 1 });
     expect(maintenance.items[0]).toMatchObject({
       title: 'Database upgrade',
       subtitle: 'Port maintenance window for the primary database.',
-      meta: 'SCHEDULED',
+      status: 'SCHEDULED',
       tone: 'info'
     });
   });
@@ -609,18 +630,20 @@ describe('Prowlarr adapter', () => {
     expect(await adapter.overview()).toEqual([
       { label: 'Indexers', value: '3' },
       { label: 'Enabled', value: '2' },
-      { label: 'Queries', value: '1,270' },
-      { label: 'Grabs', value: '36' }
+      { label: 'Total queries', value: '1,270' },
+      { label: 'Total grabs', value: '36' }
     ]);
     const integration = await adapter.integration!();
     expect(integration.sections.find((section) => section.title === 'Indexers')!.items[1]).toMatchObject({
       title: '1337x',
-      subtitle: 'torrent · Enabled',
+      subtitle: 'torrent',
+      status: 'Enabled',
       tone: 'ok'
     });
     expect(integration.sections.find((section) => section.title === 'Health')!.items[1]).toMatchObject({
       title: 'TorrentLeech',
       subtitle: 'Indexer authentication failed',
+      status: 'Error',
       tone: 'error'
     });
   });
@@ -679,24 +702,20 @@ describe('Audiobookshelf adapter', () => {
     const integration = await adapter.integration!();
     expect(integration.metrics).toHaveLength(4);
     const libraries = integration.sections.find((section) => section.title === 'Libraries')!;
+    expect(libraries).toMatchObject({ variant: 'cards', total: 2 });
     expect(libraries.items).toEqual([
-      { title: 'Audiobooks', subtitle: 'Books · 7.5 GB', meta: '12 titles', tone: 'ok' },
-      { title: 'Podcasts', subtitle: 'Podcasts · 953.7 MB', meta: '3 titles', tone: 'ok' }
+      { title: 'Audiobooks', subtitle: 'Books · 7.5 GB', meta: '12 titles' },
+      { title: 'Podcasts', subtitle: 'Podcasts · 953.7 MB', meta: '3 titles' }
     ]);
 
     const recent = integration.sections.find((section) => section.title === 'Recently added')!;
     expect(recent.items).toHaveLength(3);
     expect(recent.items[0]).toMatchObject({
       title: 'The Way of Kings',
-      subtitle: 'Brandon Sanderson · Audiobooks',
-      tone: 'info'
+      subtitle: 'Brandon Sanderson · Audiobooks'
     });
     expect(recent.items[0]!.meta).toEqual(expect.any(String));
-    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
-      title: 'Audiobookshelf server',
-      subtitle: 'Version 2.39.0',
-      tone: 'ok'
-    });
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
   });
 
   it('normalizes library items, details and artwork paths', async () => {
@@ -755,29 +774,40 @@ describe('Grimmory adapter', () => {
     const integration = await adapter.integration!();
     expect(integration.metrics).toHaveLength(4);
     const libraries = integration.sections.find((section) => section.title === 'Libraries')!;
+    expect(libraries).toMatchObject({ variant: 'cards', total: 2 });
     expect(libraries.items).toEqual([
-      { title: 'Ebooks', subtitle: '/books/ebooks', meta: '11 books', tone: 'ok' },
-      { title: 'Comics', subtitle: '/books/comics', meta: '3 books', tone: 'ok' }
+      { title: 'Ebooks', subtitle: 'EPUB · PDF · AUDIOBOOK', meta: '11 books' },
+      { title: 'Comics', subtitle: 'CBX', meta: '3 books' }
     ]);
 
     const inProgress = integration.sections.find((section) => section.title === 'In progress')!;
+    expect(inProgress).toMatchObject({ variant: 'progress', total: 2 });
     expect(inProgress.items).toEqual([
-      { title: 'The Name of the Wind', subtitle: 'Patrick Rothfuss · Reading', meta: '42%', tone: 'info' },
-      { title: 'The Way of Kings', subtitle: 'Brandon Sanderson · Listening', meta: '64%', tone: 'info' }
+      {
+        title: 'The Name of the Wind',
+        subtitle: 'Patrick Rothfuss',
+        status: 'Reading',
+        progress: 0.42,
+        meta: '42%',
+        tone: 'info'
+      },
+      {
+        title: 'The Way of Kings',
+        subtitle: 'Brandon Sanderson',
+        status: 'Listening',
+        progress: 0.64,
+        meta: '64%',
+        tone: 'info'
+      }
     ]);
 
     const recent = integration.sections.find((section) => section.title === 'Recently added')!;
     expect(recent.items).toHaveLength(2);
     expect(recent.items[0]).toMatchObject({
       title: 'Project Hail Mary',
-      subtitle: 'Andy Weir',
-      tone: 'info'
+      subtitle: 'Andy Weir'
     });
-    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
-      title: 'Grimmory library',
-      subtitle: 'Version 3.6.0',
-      tone: 'ok'
-    });
+    expect(integration.sections.some((section) => section.title === 'Server')).toBe(false);
   });
 
   it('normalizes books and audiobooks into library items and details', async () => {
