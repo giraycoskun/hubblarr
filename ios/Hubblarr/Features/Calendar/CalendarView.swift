@@ -236,6 +236,6 @@ private struct CalendarRow: View {
 
     private var badgeTone: BadgeTone {
         if entry.hasFile { return .muted }
-        return isUnreleased ? .accent : .warning
+        return isUnreleased ? .muted : .warning
     }
 }

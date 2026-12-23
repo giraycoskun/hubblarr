@@ -79,6 +79,32 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
                         hint: "Unrecognized service", symbol: "square.stack.3d.up.fill", tint: HexColor(hex: 0x8A97A5))
         }
     }
+
+    var urlPlaceholder: String {
+        switch self {
+        case .sonarr: "http://192.168.1.10:8989"
+        case .radarr: "http://192.168.1.10:7878"
+        case .qbittorrent, .sabnzbd: "http://192.168.1.10:8080"
+        case .seerr: "http://192.168.1.10:5055"
+        case .bazarr: "http://192.168.1.10:6767"
+        case .prowlarr: "http://192.168.1.10:9696"
+        case .jellyfin: "http://192.168.1.10:8096"
+        case .audiobookshelf: "http://192.168.1.10:13378"
+        case .grimmory: "http://192.168.1.10:6060"
+        case .beszel: "http://192.168.1.10:8090"
+        case .uptimeKuma: "http://192.168.1.10:3001/status/default"
+        case .unknown: "http://192.168.1.10:8989"
+        }
+    }
+
+    var apiKeyHelp: String {
+        switch self {
+        case .audiobookshelf: "Config → Users → your account → API token"
+        case .beszel: "Settings → API keys → Create API key"
+        case .jellyfin: "Dashboard → API Keys"
+        default: "Settings → General → API key"
+        }
+    }
 }
 
 enum ServiceGroup: String, CaseIterable, Hashable, Sendable {
@@ -711,13 +737,43 @@ struct IntegrationItemAction: Codable, Sendable {
     let action: IntegrationActionKind
 }
 
+enum IntegrationSectionVariant: String, Codable, Sendable {
+    case list
+    case alerts
+    case requests
+    case cards
+    case progress
+}
+
 struct IntegrationItem: Codable, Identifiable, Sendable {
     let id: String?
     let title: String
     let subtitle: String?
     let meta: String?
+    let status: String?
+    let progress: Double?
     let tone: IntegrationTone?
     let actions: [IntegrationItemAction]?
+
+    init(
+        id: String? = nil,
+        title: String,
+        subtitle: String? = nil,
+        meta: String? = nil,
+        status: String? = nil,
+        progress: Double? = nil,
+        tone: IntegrationTone? = nil,
+        actions: [IntegrationItemAction]? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.meta = meta
+        self.status = status
+        self.progress = progress
+        self.tone = tone
+        self.actions = actions
+    }
 
     var stableID: String { id ?? "\(title)-\(subtitle ?? "")" }
     var identity: String { "\(title)-\(subtitle ?? "")-\(id ?? "")" }
@@ -727,6 +783,22 @@ struct IntegrationSection: Codable, Identifiable, Sendable {
     let title: String
     let empty: String?
     let items: [IntegrationItem]
+    let total: Int?
+    let variant: IntegrationSectionVariant?
+
+    init(
+        title: String,
+        empty: String? = nil,
+        items: [IntegrationItem],
+        total: Int? = nil,
+        variant: IntegrationSectionVariant? = nil
+    ) {
+        self.title = title
+        self.empty = empty
+        self.items = items
+        self.total = total
+        self.variant = variant
+    }
 
     var id: String { title }
 }
@@ -736,7 +808,27 @@ struct IntegrationData: Codable, Sendable {
     let health: ServiceHealth
     let metrics: [OverviewStat]
     let sections: [IntegrationSection]
+    let details: [String]?
+    let stale: Bool?
     let generatedAt: String
+
+    init(
+        service: ServiceSummary,
+        health: ServiceHealth,
+        metrics: [OverviewStat],
+        sections: [IntegrationSection],
+        details: [String]? = nil,
+        stale: Bool? = nil,
+        generatedAt: String
+    ) {
+        self.service = service
+        self.health = health
+        self.metrics = metrics
+        self.sections = sections
+        self.details = details
+        self.stale = stale
+        self.generatedAt = generatedAt
+    }
 }
 
 struct IntegrationRequestBody: Encodable, Sendable {

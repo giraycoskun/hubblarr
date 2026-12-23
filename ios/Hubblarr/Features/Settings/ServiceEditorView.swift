@@ -7,6 +7,8 @@ struct ServiceEditorView: View {
 
     let serviceId: String?
 
+    @State private var choosingType: Bool
+    @State private var advancedExpanded = false
     @State private var type: ServiceType = .sonarr
     @State private var name = "Sonarr"
     @State private var baseUrl = ""
@@ -28,20 +30,16 @@ struct ServiceEditorView: View {
     private var activeServiceId: String? { serviceId ?? createdServiceId }
     private var editing: Bool { activeServiceId != nil }
 
-    private var urlPlaceholder: String {
-        switch type {
-        case .uptimeKuma: "http://192.168.1.10:3001/status/default"
-        case .audiobookshelf: "http://192.168.1.10:13378"
-        case .grimmory: "http://192.168.1.10:6060"
-        default: "http://192.168.1.10:8989"
-        }
+    init(serviceId: String?) {
+        self.serviceId = serviceId
+        _choosingType = State(initialValue: serviceId == nil)
     }
 
-    private var apiKeyPlaceholder: String {
-        type == .audiobookshelf ? "Config → Users → API token" : "Settings → General → API key"
-    }
+    private var urlPlaceholder: String { type.urlPlaceholder }
+    private var apiKeyPlaceholder: String { type.apiKeyHelp }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(
@@ -49,6 +47,7 @@ struct ServiceEditorView: View {
                     title: editing ? (loaded && !name.isEmpty ? name : "Edit service") : "Add a service",
                     subtitle: "Hubblarr talks to your service from the gateway. Credentials are encrypted at rest."
                 )
+                .id("editorTop")
 
                 if editing && !loaded {
                     if loading {
@@ -56,13 +55,18 @@ struct ServiceEditorView: View {
                     } else {
                         unavailableState
                     }
+                } else if !editing && choosingType {
+                    Text("Choose the service you want Hubblarr to connect to.")
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textMuted)
+                    typeGrid
                 } else {
-                    if !editing { typeGrid }
+                    if !editing { selectedTypeRow }
                     form
                     advanced
                     if let error { ErrorBanner(message: error) }
                     if let testResult { testBanner(testResult) }
-                    if editing { webhookCard }
+                    if editing && (type == .sonarr || type == .radarr) { webhookCard }
                     buttons
                 }
             }
@@ -74,6 +78,7 @@ struct ServiceEditorView: View {
         .scrollIndicators(.hidden)
         .navigationTitle(editing ? "Edit service" : "New service")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await load() }
         .confirmationDialog("Delete \(name)?", isPresented: $deletePresented, titleVisibility: .visible) {
             Button("Delete service", role: .destructive) {
@@ -82,6 +87,12 @@ struct ServiceEditorView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The gateway stops managing this service. Upstream data is not touched. This cannot be undone.")
+        }
+        .onChange(of: choosingType) { _, _ in
+            withAnimation(.easeOut(duration: 0.18)) {
+                proxy.scrollTo("editorTop", anchor: .top)
+            }
+        }
         }
     }
 
@@ -96,6 +107,31 @@ struct ServiceEditorView: View {
             )
         }
         .card()
+    }
+
+    private var selectedTypeRow: some View {
+        HStack(spacing: 10) {
+            ServiceIcon(type: type, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(type.meta.label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
+                Text(type.meta.hint)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+            }
+            Spacer()
+            Button("Change") {
+                choosingType = true
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(AppTheme.accent)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+            .background(AppTheme.surfaceRaised, in: Capsule())
+            .overlay { Capsule().strokeBorder(AppTheme.stroke, lineWidth: 1) }
+        }
+        .card(padding: 13)
     }
 
     private var typeGrid: some View {
@@ -119,6 +155,7 @@ struct ServiceEditorView: View {
                                     username = ""
                                     password = ""
                                     testResult = nil
+                                    choosingType = false
                                     if name.trimmingCharacters(in: .whitespaces).isEmpty || name == previousDefault {
                                         name = option.meta.label
                                     }
@@ -139,14 +176,13 @@ struct ServiceEditorView: View {
                                     }
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
-                                    .background(type == option ? AppTheme.accent.opacity(0.09) : AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                            .strokeBorder(type == option ? AppTheme.accent.opacity(0.5) : AppTheme.stroke, lineWidth: 1)
+                                            .strokeBorder(AppTheme.stroke, lineWidth: 1)
                                     }
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityAddTraits(type == option ? .isSelected : [])
                             }
                         }
                     }
@@ -186,18 +222,28 @@ struct ServiceEditorView: View {
                 FormField(
                     title: "API key",
                     text: $apiKey,
-                    placeholder: editing ? "Leave blank to keep the current key" : apiKeyPlaceholder,
+                    placeholder: editing ? "Leave blank to keep the current key" : "Paste the API key",
                     secure: true,
                     capitalization: .never
                 )
+                Text("Where to find it: \(apiKeyPlaceholder)")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else if type.meta.credential == .login {
                 FormField(title: "Username", text: $username, placeholder: "admin", capitalization: .never)
                 FormField(
                     title: "Password",
                     text: $password,
-                    placeholder: editing ? "Leave blank to keep the current password" : "Your password",
+                    placeholder: editing ? "Leave blank to keep" : "Your password",
                     secure: true
                 )
+                if editing {
+                    Text("Leave the password blank to keep the current one.")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             } else {
                 Text("No credentials required. Hubblarr reads the public status page; append /status/<slug> when it is not the default one.")
                     .font(.caption)
@@ -225,26 +271,39 @@ struct ServiceEditorView: View {
     }
 
     private var advanced: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("Custom headers")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.text)
-            Text("Optional JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textFaint)
-            TextEditor(text: $headersText)
-                .font(.caption.monospaced())
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 92)
-                .padding(8)
-                .background(AppTheme.backgroundLift, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(AppTheme.stroke, lineWidth: 1)
+        DisclosureGroup(isExpanded: $advancedExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Optional JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                TextEditor(text: $headersText)
+                    .font(.caption.monospaced())
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 92)
+                    .padding(8)
+                    .background(AppTheme.backgroundLift, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(AppTheme.stroke, lineWidth: 1)
+                    }
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            .padding(.top, 8)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Custom headers (optional)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.text)
+                    Text("Proxy authentication, stored encrypted")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
                 }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                Spacer()
+            }
         }
+        .tint(AppTheme.accent)
         .card(padding: 16)
     }
 

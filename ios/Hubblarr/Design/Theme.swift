@@ -145,6 +145,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 
 struct GhostButtonStyle: ButtonStyle {
     var destructive: Bool = false
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -152,7 +153,7 @@ struct GhostButtonStyle: ButtonStyle {
             .foregroundStyle(destructive ? AppTheme.danger : AppTheme.accent)
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
     }
 }
 

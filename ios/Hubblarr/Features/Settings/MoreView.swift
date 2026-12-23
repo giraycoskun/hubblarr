@@ -67,22 +67,7 @@ struct MoreView: View {
                                     }
                                     VStack(spacing: 0) {
                                         ForEach(Array(groupServices.enumerated()), id: \.element.id) { index, service in
-                                            if app.canManageHousehold {
-                                                NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
-                                                    ServiceRow(
-                                                        service: service,
-                                                        health: app.health(for: service.id),
-                                                        checking: checking.contains(service.id)
-                                                    )
-                                                }
-                                                .buttonStyle(.plain)
-                                            } else {
-                                                ServiceRow(
-                                                    service: service,
-                                                    health: app.health(for: service.id),
-                                                    checking: checking.contains(service.id)
-                                                )
-                                            }
+                                            serviceHubRow(service)
                                             if index < groupServices.count - 1 {
                                                 GlassDivider().padding(.leading, 54)
                                             }
@@ -208,6 +193,45 @@ struct MoreView: View {
         app.serverURL?.appendingPathComponent("admin")
     }
 
+    @ViewBuilder
+    private func serviceHubRow(_ service: ServiceSummary) -> some View {
+        let row = ServiceRow(
+            service: service,
+            health: app.health(for: service.id),
+            checking: checking.contains(service.id)
+        )
+        HStack(spacing: 0) {
+            if service.type == .qbittorrent || service.type == .sabnzbd {
+                Button {
+                    app.selectedTab = .downloads
+                } label: {
+                    row
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                NavigationLink(value: AppRoute.integration(serviceId: service.id)) {
+                    row
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if app.canManageHousehold {
+                NavigationLink(value: AppRoute.serviceEditor(id: service.id)) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.textMuted)
+                        .frame(width: 38, height: 38)
+                        .background(AppTheme.surfaceRaised, in: Circle())
+                        .overlay { Circle().strokeBorder(AppTheme.stroke, lineWidth: 1) }
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 10)
+                .accessibilityLabel("Edit \(service.name)")
+            }
+        }
+    }
+
     private func accountCard(_ user: PublicUser) -> some View {
         HStack(spacing: 13) {
             Avatar(initials: user.initials, size: 48)
@@ -297,16 +321,13 @@ private struct ServiceRow: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.text)
                     .lineLimit(1)
-                Text(service.baseUrl.isEmpty ? service.type.meta.label : service.baseUrl)
+                Text(service.type.meta.hint)
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textFaint)
                     .lineLimit(1)
                 status
             }
             Spacer()
-            if !service.enabled {
-                Badge(text: "Off", tone: .muted)
-            }
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(AppTheme.textFaint)

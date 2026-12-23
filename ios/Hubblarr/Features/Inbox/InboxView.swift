@@ -72,8 +72,8 @@ struct InboxView: View {
                         symbol: filter == .unread ? "bell" : "bell.badge",
                         title: filter == .unread ? "No unread notifications" : "No notifications yet",
                         message: filter == .unread
-                            ? "Everything is read. Library changes, server access problems and test events appear here."
-                            : "The gateway watches enabled servers and Sonarr/Radarr libraries automatically. Additions, deletions and access problems land here and can trigger local alerts."
+                            ? "Everything is read. Library changes from Sonarr and Radarr, service health problems and test events appear here."
+                            : "The gateway checks every enabled service for access or health problems and watches Sonarr and Radarr libraries. Those events land here and can trigger local alerts."
                     )
                     .card()
                 } else {

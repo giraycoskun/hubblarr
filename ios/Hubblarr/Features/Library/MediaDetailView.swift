@@ -115,7 +115,7 @@ struct MediaDetailView: View {
                             Badge(text: item.kind.label, tone: .accent)
                         }
                         if isUnreleased(item) {
-                            Badge(text: "Unreleased", tone: .accent)
+                            Badge(text: "Unreleased", tone: .muted)
                         } else if (item.stats.missing ?? 0) > 0 {
                             Badge(text: "\(item.stats.missing ?? 0) missing", tone: .warning)
                         }
@@ -185,47 +185,96 @@ struct MediaDetailView: View {
         .accessibilityIdentifier("media-action-\(title.lowercased())")
     }
 
+    @ViewBuilder
     private func stats(_ item: LibraryItemDetail) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            if item.kind == .series {
-                statTile(
-                    label: "Episodes",
-                    value: "\(item.stats.have ?? 0) / \(item.stats.total ?? 0)",
-                    symbol: "play.rectangle"
-                )
-            } else if item.kind == .movie {
-                statTile(
-                    label: "File",
-                    value: item.hasFile == true ? (item.quality ?? "On disk") : isUnreleased(item) ? "Unreleased" : "Missing",
-                    symbol: "play.rectangle"
-                )
-            } else {
-                statTile(
+        if item.kind == .book {
+            LazyVGrid(
+                columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
+                spacing: 8
+            ) {
+                compactStatTile(
                     label: "Format",
                     value: item.quality ?? item.kind.label,
                     symbol: "book.closed"
                 )
+                compactStatTile(label: "File size", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
+                compactStatTile(label: "Added", value: Format.date(item.addedAt), symbol: "calendar")
             }
-            if item.kind.isArr {
-                statTile(
-                    label: "Missing",
-                    value: "\(isUnreleased(item) ? 0 : (item.stats.missing ?? 0))",
-                    symbol: "questionmark.folder"
-                )
-            } else {
-                statTile(
-                    label: "Duration",
-                    value: item.runtime.map { "\($0) min" } ?? "—",
-                    symbol: "clock"
-                )
+        } else {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                if item.kind == .series {
+                    statTile(
+                        label: "Episodes",
+                        value: "\(item.stats.have ?? 0) / \(item.stats.total ?? 0)",
+                        symbol: "play.rectangle"
+                    )
+                } else if item.kind == .movie {
+                    statTile(
+                        label: "File",
+                        value: item.hasFile == true ? (item.quality ?? "On disk") : isUnreleased(item) ? "Unreleased" : "Missing",
+                        symbol: "play.rectangle"
+                    )
+                } else {
+                    statTile(
+                        label: "Format",
+                        value: item.quality ?? item.kind.label,
+                        symbol: "book.closed"
+                    )
+                }
+                if item.kind.isArr {
+                    statTile(
+                        label: "Missing",
+                        value: "\(isUnreleased(item) ? 0 : (item.stats.missing ?? 0))",
+                        symbol: "questionmark.folder"
+                    )
+                } else {
+                    statTile(
+                        label: "Duration",
+                        value: item.runtime.map { "\($0) min" } ?? "—",
+                        symbol: "clock"
+                    )
+                }
+                if item.kind.isArr {
+                    statTile(label: "On disk", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
+                } else {
+                    statTile(label: "File size", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
+                }
+                statTile(label: "Added", value: Format.date(item.addedAt), symbol: "calendar")
             }
-            statTile(label: "On disk", value: Format.bytes(item.stats.sizeBytes), symbol: "internaldrive")
-            statTile(label: "Added", value: Format.date(item.addedAt), symbol: "calendar")
         }
     }
 
     private func isUnreleased(_ item: LibraryItemDetail) -> Bool {
         Format.isUnreleased(item.releaseDate, hasFile: item.hasFile == true)
+    }
+
+    private func compactStatTile(label: String, value: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 22, height: 22)
+                    .background(AppTheme.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text(label)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textFaint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Text(value)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(AppTheme.stroke, lineWidth: 1)
+        }
     }
 
     private func statTile(label: String, value: String, symbol: String) -> some View {

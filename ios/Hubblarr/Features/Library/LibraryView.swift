@@ -53,6 +53,7 @@ struct LibraryView: View {
     @State private var serviceId: String?
     @State private var services: [ServiceSummary] = []
     @State private var addPresented = false
+    @State private var filtersPresented = false
 
     var body: some View {
         ScrollView {
@@ -86,43 +87,6 @@ struct LibraryView: View {
                 .scrollIndicators(.hidden)
 
                 HStack(spacing: 8) {
-                    FilterChip(
-                        title: "Missing",
-                        selected: missingOnly,
-                        symbol: missingOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-                    ) {
-                        missingOnly.toggle()
-                        if missingOnly {
-                            onDiskOnly = false
-                            watchedOnly = false
-                        }
-                    }
-                    FilterChip(
-                        title: "On disk",
-                        selected: onDiskOnly,
-                        symbol: onDiskOnly ? "internaldrive.fill" : "internaldrive"
-                    ) {
-                        onDiskOnly.toggle()
-                        if onDiskOnly {
-                            missingOnly = false
-                            watchedOnly = false
-                        }
-                    }
-                    FilterChip(
-                        title: "Watched",
-                        selected: watchedOnly,
-                        symbol: watchedOnly ? "eye.fill" : "eye"
-                    ) {
-                        watchedOnly.toggle()
-                        if watchedOnly {
-                            missingOnly = false
-                            onDiskOnly = false
-                        }
-                    }
-                    Spacer()
-                }
-
-                HStack(spacing: 8) {
                     Menu {
                         ForEach(LibrarySort.allCases, id: \.self) { option in
                             Button {
@@ -147,7 +111,7 @@ struct LibraryView: View {
                         }
                         .foregroundStyle(AppTheme.textMuted)
                         .padding(.horizontal, 12)
-                        .frame(height: 34)
+                        .frame(minHeight: 44)
                         .background(AppTheme.surface, in: Capsule())
                         .overlay {
                             Capsule().strokeBorder(AppTheme.stroke, lineWidth: 1)
@@ -156,23 +120,35 @@ struct LibraryView: View {
                     .accessibilityLabel("Sort library")
                     .accessibilityValue(sort.label)
                     .accessibilityIdentifier("library-sort")
-                    Spacer()
-                }
 
-                if libraryServices.count > 1 {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            FilterChip(title: "All services", selected: serviceId == nil) {
-                                serviceId = nil
-                            }
-                            ForEach(libraryServices) { service in
-                                FilterChip(title: service.name, selected: serviceId == service.id) {
-                                    serviceId = service.id
-                                }
-                            }
+                    Button {
+                        filtersPresented = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 11, weight: .bold))
+                            Text(activeFilterCount > 0 ? "Filters \(activeFilterCount)" : "Filters")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(activeFilterCount > 0 ? AppTheme.accent : AppTheme.textMuted)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(
+                            activeFilterCount > 0 ? AppTheme.accent.opacity(0.09) : AppTheme.surface,
+                            in: Capsule()
+                        )
+                        .overlay {
+                            Capsule().strokeBorder(
+                                activeFilterCount > 0 ? AppTheme.accent.opacity(0.32) : AppTheme.stroke,
+                                lineWidth: 1
+                            )
                         }
                     }
-                    .scrollIndicators(.hidden)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Library filters")
+                    .accessibilityValue(activeFilterCount == 0 ? "None active" : "\(activeFilterCount) active")
+                    .accessibilityIdentifier("library-filters")
+                    Spacer()
                 }
 
                 if let error {
@@ -270,6 +246,19 @@ struct LibraryView: View {
                 preselectedServiceId: serviceId
             )
         }
+        .sheet(isPresented: $filtersPresented) {
+            LibraryFiltersSheet(
+                missingOnly: $missingOnly,
+                onDiskOnly: $onDiskOnly,
+                watchedOnly: $watchedOnly,
+                serviceId: $serviceId,
+                services: libraryServices
+            )
+        }
+    }
+
+    private var activeFilterCount: Int {
+        [missingOnly, onDiskOnly, watchedOnly].filter { $0 }.count + (serviceId == nil ? 0 : 1)
     }
 
     private var posterColumns: [GridItem] {
@@ -483,6 +472,155 @@ struct FilterChip: View {
     }
 }
 
+private struct LibraryFiltersSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @Binding var missingOnly: Bool
+    @Binding var onDiskOnly: Bool
+    @Binding var watchedOnly: Bool
+    @Binding var serviceId: String?
+    let services: [ServiceSummary]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    filterGroup("Availability") {
+                        filterChoice(
+                            "Any status",
+                            symbol: "circle.dashed",
+                            selected: !missingOnly && !onDiskOnly && !watchedOnly
+                        ) {
+                            missingOnly = false
+                            onDiskOnly = false
+                            watchedOnly = false
+                        }
+                        filterChoice(
+                            "Missing",
+                            symbol: "line.3.horizontal.decrease.circle",
+                            selected: missingOnly
+                        ) {
+                            missingOnly = true
+                            onDiskOnly = false
+                            watchedOnly = false
+                        }
+                        filterChoice(
+                            "On disk",
+                            symbol: "internaldrive",
+                            selected: onDiskOnly
+                        ) {
+                            missingOnly = false
+                            onDiskOnly = true
+                            watchedOnly = false
+                        }
+                        filterChoice(
+                            "Watched",
+                            symbol: "eye",
+                            selected: watchedOnly
+                        ) {
+                            missingOnly = false
+                            onDiskOnly = false
+                            watchedOnly = true
+                        }
+                    }
+
+                    if !services.isEmpty {
+                        filterGroup("Service") {
+                            filterChoice(
+                                "All services",
+                                symbol: "square.stack.3d.up",
+                                selected: serviceId == nil
+                            ) {
+                                serviceId = nil
+                            }
+                            ForEach(services) { service in
+                                filterChoice(
+                                    service.name,
+                                    symbol: service.type.meta.symbol,
+                                    selected: serviceId == service.id
+                                ) {
+                                    serviceId = service.id
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .background(AppBackground())
+            .scrollIndicators(.hidden)
+            .navigationTitle("Library filters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Clear") {
+                        missingOnly = false
+                        onDiskOnly = false
+                        watchedOnly = false
+                        serviceId = nil
+                    }
+                    .foregroundStyle(AppTheme.textMuted)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder
+    private func filterGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.bold))
+                .tracking(0.8)
+                .foregroundStyle(AppTheme.textFaint)
+            VStack(spacing: 8) {
+                content()
+            }
+        }
+    }
+
+    private func filterChoice(
+        _ title: String,
+        symbol: String,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selected ? AppTheme.accent : AppTheme.textMuted)
+                    .frame(width: 22)
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppTheme.text)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(AppTheme.accent)
+                }
+            }
+            .padding(.horizontal, 13)
+            .frame(minHeight: 46)
+            .background(
+                selected ? AppTheme.accent.opacity(0.09) : AppTheme.surface,
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(selected ? AppTheme.accent.opacity(0.36) : AppTheme.stroke, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 struct MediaCard: View {
     let item: LibraryItem
 
@@ -491,18 +629,16 @@ struct MediaCard: View {
             ZStack(alignment: .topLeading) {
                 PosterImage(path: item.poster, title: item.title)
                 HStack(spacing: 4) {
-                    Text(item.serviceName)
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(AppTheme.text)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(.ultraThinMaterial, in: Capsule())
+                    ServiceIcon(type: item.serviceType, size: 26)
+                        .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(item.serviceName)
                     if item.kind.isArr && !item.monitored {
                         Image(systemName: "eye.slash.fill")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(AppTheme.textMuted)
+                            .foregroundStyle(AppTheme.text)
                             .padding(5)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(Color(hex: 0x07090C).opacity(0.8), in: Circle())
                     }
                 }
                 .padding(7)
@@ -510,14 +646,14 @@ struct MediaCard: View {
                     Spacer()
                     HStack {
                         if isUnreleased {
-                            Badge(text: "Unreleased", tone: .accent)
+                            Badge(text: "Unreleased", tone: .muted)
+                                .background(Color(hex: 0x07090C).opacity(0.82), in: Capsule())
                         } else if (item.stats.missing ?? 0) > 0 {
                             Badge(
                                 text: item.kind == .movie ? "Missing" : "\((item.stats.missing ?? 0)) missing",
                                 tone: .warning
                             )
-                        } else if item.hasFile == true {
-                            Badge(text: "On disk", tone: .success)
+                            .background(Color(hex: 0x07090C).opacity(0.82), in: Capsule())
                         }
                         Spacer(minLength: 0)
                     }

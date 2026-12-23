@@ -37,7 +37,7 @@ struct DownloadsView: View {
                 PageHeader(
                     eyebrow: "Live",
                     title: "Downloads",
-                    subtitle: data.map { "\($0.items.count) in queue · refreshed \(Format.time($0.generatedAt))" } ?? "Queues, speeds and controls"
+                    subtitle: headerSubtitle
                 ) {
                     Button {
                         Task { await load(silent: false) }
@@ -96,6 +96,12 @@ struct DownloadsView: View {
         }
     }
 
+    private var headerSubtitle: String {
+        guard let data else { return "Queues, speeds and controls" }
+        let active = data.clients.reduce(0) { $0 + $1.active }
+        return "\(data.items.count) items · \(active) active · refreshed \(Format.time(data.generatedAt))"
+    }
+
     private func clients(_ clients: [DownloadSummary]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], spacing: 12) {
             ForEach(clients) { client in
@@ -122,21 +128,47 @@ struct DownloadsView: View {
         }
 
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Queue")
-            ScrollView(.horizontal) {
-                HStack(spacing: 7) {
+            SectionHeader("Queue") {
+                Menu {
                     ForEach(Filter.allCases, id: \.self) { option in
                         let count = count(for: option, in: data.items)
-                        FilterChip(
-                            title: count > 0 ? "\(option.label) \(count)" : option.label,
-                            selected: filter == option
-                        ) {
+                        Button {
                             filter = option
+                        } label: {
+                            if option == filter {
+                                Label("\(option.label) \(count)", systemImage: "checkmark")
+                            } else {
+                                Text("\(option.label) \(count)")
+                            }
                         }
                     }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(filter == .all ? "Filter · All" : "Filter · \(filter.label)")
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(filter == .all ? AppTheme.textMuted : AppTheme.accent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 40)
+                    .background(
+                        filter == .all ? AppTheme.surface : AppTheme.accent.opacity(0.09),
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule().strokeBorder(
+                            filter == .all ? AppTheme.stroke : AppTheme.accent.opacity(0.3),
+                            lineWidth: 1
+                        )
+                    }
                 }
+                .accessibilityLabel("Filter queue")
+                .accessibilityValue(filter.label)
             }
-            .scrollIndicators(.hidden)
 
             if filtered.isEmpty {
                 HStack(spacing: 9) {
@@ -316,28 +348,22 @@ private struct ClientCard: View {
                     }
                 }
             }
-            if client.serviceType == .qbittorrent {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 5) {
-                        ForEach(QueueStatus.allCases, id: \.self) { status in
-                            let count = client.count(for: status)
-                            Text("\(count) \(status.label)")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(count == 0 ? AppTheme.textFaint : AppTheme.textMuted)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 4)
-                                .background(AppTheme.backgroundLift, in: Capsule())
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-            } else {
-                Text("\(client.active) active · \(client.queued) queued · \(client.paused) paused")
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.textMuted)
-            }
+            Text(summary)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textMuted)
+                .monospacedDigit()
         }
         .card(padding: 14)
+    }
+
+    private var summary: String {
+        [
+            "\(client.active) active",
+            client.queued > 0 ? "\(client.queued) queued" : nil,
+            client.paused > 0 ? "\(client.paused) paused" : nil
+        ]
+        .compactMap { $0 }
+        .joined(separator: " · ")
     }
 
     private func speed(_ label: String, _ value: String, _ symbol: String) -> some View {
@@ -436,7 +462,9 @@ private struct QueueRow: View {
     }
 
     private var meta: String {
-        [item.serviceName, item.category, item.detail].compactMap { $0 }.joined(separator: " · ")
+        let detail = item.detail?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let extraDetail = detail?.caseInsensitiveCompare(item.status.label) == .orderedSame ? nil : detail
+        return [item.serviceName, item.category, extraDetail].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
