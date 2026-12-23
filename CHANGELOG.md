@@ -20,6 +20,12 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 - Sonarr and Radarr service tiles on the dashboard now open their integration
   pages instead of jumping to the filtered Library.
 
+### Fixed
+
+- Grimmory library entries now read the nested metadata, primary file and
+  category fields returned by Grimmory, so real titles, authors, formats,
+  genres and audiobooks appear in the Library and book details.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed

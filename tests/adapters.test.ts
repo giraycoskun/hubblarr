@@ -795,12 +795,15 @@ describe('Grimmory adapter', () => {
       quality: 'EPUB',
       hasFile: true,
       monitored: true,
-      stats: { total: 1, have: 1, missing: 0, sizeBytes: 2_400_000 }
+      stats: { total: 1, have: 1, missing: 0, sizeBytes: 2_457_600 }
     });
+    expect(wind.genres).toEqual(['Fantasy']);
+    expect(wind.status).toBe('READING');
     expect(await adapter.item!(wind.upstreamId)).toMatchObject({
       title: 'The Name of the Wind',
       author: 'Patrick Rothfuss',
-      kind: 'book'
+      kind: 'book',
+      overview: 'A young arcanist recounts how he became a legend.'
     });
     expect(items.find((item) => item.title === 'Dune')).toMatchObject({
       kind: 'audiobook',

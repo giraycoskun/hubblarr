@@ -78,179 +78,215 @@ const TINY_PNG = Buffer.from(
   'base64'
 );
 
+function grimmoryBook(input: {
+  id: number;
+  title: string;
+  author: string;
+  bookType: string;
+  libraryId: number;
+  publishedDate: string;
+  categories: string[];
+  description: string;
+  addedOn: string;
+  fileSizeKb: number;
+  readStatus?: string;
+}) {
+  return {
+    id: input.id,
+    libraryId: input.libraryId,
+    libraryName: input.libraryId === 2 ? 'Comics' : 'Ebooks',
+    primaryFile: {
+      id: input.id * 100,
+      bookId: input.id,
+      fileName: `book-${input.id}.${input.bookType === 'AUDIOBOOK' ? 'm4b' : input.bookType === 'CBX' ? 'cbz' : input.bookType.toLowerCase()}`,
+      bookType: input.bookType,
+      fileSizeKb: input.fileSizeKb,
+      addedOn: input.addedOn
+    },
+    addedOn: input.addedOn,
+    metadata: {
+      bookId: input.id,
+      title: input.title,
+      authors: [input.author],
+      publishedDate: input.publishedDate,
+      description: input.description,
+      categories: input.categories
+    },
+    ...(input.readStatus ? { readStatus: input.readStatus } : {})
+  };
+}
+
 const grimmoryBooks = [
-  {
+  grimmoryBook({
     id: 1,
     title: 'The Name of the Wind',
-    authors: ['Patrick Rothfuss'],
-    primaryFileType: 'EPUB',
+    author: 'Patrick Rothfuss',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 2007,
-    genres: ['Fantasy'],
+    publishedDate: '2007-03-27',
+    categories: ['Fantasy'],
     description: 'A young arcanist recounts how he became a legend.',
     readStatus: 'READING',
-    readProgress: 0.42,
     addedOn: isoDaysFromNow(-20),
-    fileSize: 2_400_000
-  },
-  {
+    fileSizeKb: 2400
+  }),
+  grimmoryBook({
     id: 2,
     title: "The Wise Man's Fear",
-    authors: ['Patrick Rothfuss'],
-    primaryFileType: 'EPUB',
+    author: 'Patrick Rothfuss',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 2011,
-    genres: ['Fantasy'],
+    publishedDate: '2011-03-01',
+    categories: ['Fantasy'],
     description: 'Kvothe continues his studies and travels beyond the University.',
     addedOn: isoDaysFromNow(-18),
-    fileSize: 3_100_000
-  },
-  {
+    fileSizeKb: 3000
+  }),
+  grimmoryBook({
     id: 3,
     title: 'Project Hail Mary',
-    authors: ['Andy Weir'],
-    primaryFileType: 'EPUB',
+    author: 'Andy Weir',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 2021,
-    genres: ['Science Fiction'],
+    publishedDate: '2021-05-04',
+    categories: ['Science Fiction'],
     description: 'A lone astronaut wakes with no memory of his mission.',
     addedOn: isoDaysFromNow(-10),
-    fileSize: 2_800_000
-  },
-  {
+    fileSizeKb: 2700
+  }),
+  grimmoryBook({
     id: 4,
     title: 'Circe',
-    authors: ['Madeline Miller'],
-    primaryFileType: 'EPUB',
+    author: 'Madeline Miller',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 2018,
-    genres: ['Fantasy', 'Historical Fiction'],
+    publishedDate: '2018-04-10',
+    categories: ['Fantasy', 'Historical Fiction'],
     description: 'The banished daughter of Helios discovers her own power.',
     addedOn: isoDaysFromNow(-15),
-    fileSize: 2_200_000
-  },
-  {
+    fileSizeKb: 2200
+  }),
+  grimmoryBook({
     id: 5,
     title: 'Piranesi',
-    authors: ['Susanna Clarke'],
-    primaryFileType: 'EPUB',
+    author: 'Susanna Clarke',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 2020,
-    genres: ['Fantasy', 'Mystery'],
+    publishedDate: '2020-09-15',
+    categories: ['Fantasy', 'Mystery'],
     description: 'A man lives in an endless house filled with statues and tides.',
     addedOn: isoDaysFromNow(-8),
-    fileSize: 1_900_000
-  },
-  {
+    fileSizeKb: 1900
+  }),
+  grimmoryBook({
     id: 6,
     title: 'The Hobbit',
-    authors: ['J.R.R. Tolkien'],
-    primaryFileType: 'EPUB',
+    author: 'J.R.R. Tolkien',
+    bookType: 'EPUB',
     libraryId: 1,
-    publishedYear: 1937,
-    genres: ['Fantasy'],
+    publishedDate: '1937-09-21',
+    categories: ['Fantasy'],
     description: 'Bilbo Baggins joins a company of dwarves on a quest.',
     addedOn: isoDaysFromNow(-30),
-    fileSize: 1_500_000
-  },
-  {
+    fileSizeKb: 1500
+  }),
+  grimmoryBook({
     id: 7,
     title: 'A Short History of Nearly Everything',
-    authors: ['Bill Bryson'],
-    primaryFileType: 'PDF',
+    author: 'Bill Bryson',
+    bookType: 'PDF',
     libraryId: 1,
-    publishedYear: 2003,
-    genres: ['Science'],
+    publishedDate: '2003-05-06',
+    categories: ['Science'],
     description: 'A tour through the discoveries that shaped modern science.',
     addedOn: isoDaysFromNow(-25),
-    fileSize: 12_000_000
-  },
-  {
+    fileSizeKb: 12000
+  }),
+  grimmoryBook({
     id: 8,
     title: 'The Way of Kings',
-    authors: ['Brandon Sanderson'],
-    primaryFileType: 'AUDIOBOOK',
+    author: 'Brandon Sanderson',
+    bookType: 'AUDIOBOOK',
     libraryId: 1,
-    publishedYear: 2010,
-    genres: ['Fantasy'],
+    publishedDate: '2010-08-31',
+    categories: ['Fantasy'],
     description: 'Warriors, scholars and assassins shape the fate of Roshar.',
     readStatus: 'READING',
-    readProgress: 0.64,
     addedOn: isoDaysFromNow(-5),
-    fileSize: 1_800_000_000
-  },
-  {
+    fileSizeKb: 1_800_000
+  }),
+  grimmoryBook({
     id: 9,
     title: 'Project Hail Mary',
-    authors: ['Andy Weir'],
-    primaryFileType: 'AUDIOBOOK',
+    author: 'Andy Weir',
+    bookType: 'AUDIOBOOK',
     libraryId: 1,
-    publishedYear: 2021,
-    genres: ['Science Fiction'],
+    publishedDate: '2021-05-04',
+    categories: ['Science Fiction'],
     description: 'A lone astronaut wakes with no memory of his mission.',
     addedOn: isoDaysFromNow(-4),
-    fileSize: 1_400_000_000
-  },
-  {
+    fileSizeKb: 1_400_000
+  }),
+  grimmoryBook({
     id: 10,
     title: 'The Name of the Wind',
-    authors: ['Patrick Rothfuss'],
-    primaryFileType: 'AUDIOBOOK',
+    author: 'Patrick Rothfuss',
+    bookType: 'AUDIOBOOK',
     libraryId: 1,
-    publishedYear: 2007,
-    genres: ['Fantasy'],
+    publishedDate: '2007-03-27',
+    categories: ['Fantasy'],
     description: 'A young arcanist recounts how he became a legend.',
     addedOn: isoDaysFromNow(-3),
-    fileSize: 1_600_000_000
-  },
-  {
+    fileSizeKb: 1_600_000
+  }),
+  grimmoryBook({
     id: 11,
     title: 'Dune',
-    authors: ['Frank Herbert'],
-    primaryFileType: 'AUDIOBOOK',
+    author: 'Frank Herbert',
+    bookType: 'AUDIOBOOK',
     libraryId: 1,
-    publishedYear: 1965,
-    genres: ['Science Fiction'],
+    publishedDate: '1965-08-01',
+    categories: ['Science Fiction'],
     description: 'Paul Atreides enters the struggle for control of Arrakis.',
     addedOn: isoDaysFromNow(-2),
-    fileSize: 1_700_000_000
-  },
-  {
+    fileSizeKb: 1_700_000
+  }),
+  grimmoryBook({
     id: 12,
     title: 'The Sandman Vol. 1',
-    authors: ['Neil Gaiman'],
-    primaryFileType: 'CBX',
+    author: 'Neil Gaiman',
+    bookType: 'CBX',
     libraryId: 2,
-    publishedYear: 1989,
-    genres: ['Fantasy', 'Horror'],
+    publishedDate: '1989-12-01',
+    categories: ['Fantasy', 'Horror'],
     description: 'Dream escapes captivity and rebuilds his realm.',
     addedOn: isoDaysFromNow(-2),
-    fileSize: 250_000_000
-  },
-  {
+    fileSizeKb: 250_000
+  }),
+  grimmoryBook({
     id: 13,
     title: 'Saga Vol. 1',
-    authors: ['Brian K. Vaughan'],
-    primaryFileType: 'CBX',
+    author: 'Brian K. Vaughan',
+    bookType: 'CBX',
     libraryId: 2,
-    publishedYear: 2012,
-    genres: ['Science Fiction'],
+    publishedDate: '2012-03-14',
+    categories: ['Science Fiction'],
     description: 'Two star-crossed lovers flee with their newborn daughter.',
     addedOn: isoDaysFromNow(-6),
-    fileSize: 180_000_000
-  },
-  {
+    fileSizeKb: 180_000
+  }),
+  grimmoryBook({
     id: 14,
     title: 'Monstress Vol. 1',
-    authors: ['Marjorie Liu'],
-    primaryFileType: 'CBX',
+    author: 'Marjorie Liu',
+    bookType: 'CBX',
     libraryId: 2,
-    publishedYear: 2015,
-    genres: ['Fantasy', 'Horror'],
+    publishedDate: '2015-11-04',
+    categories: ['Fantasy', 'Horror'],
     description: 'A young woman shares a mysterious link with a powerful beast.',
     addedOn: isoDaysFromNow(-7),
-    fileSize: 210_000_000
-  }
+    fileSizeKb: 210_000
+  })
 ];
 
 export async function startMockUpstream(port = 0): Promise<MockUpstream> {
@@ -853,7 +889,12 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     const size = Number.isFinite(rawSize) && rawSize > 0 ? Math.floor(rawSize) : 20;
     const rawPage = Number(query.page ?? 0);
     const page = Number.isFinite(rawPage) && rawPage >= 0 ? Math.floor(rawPage) : 0;
-    const content = grimmoryBooks.slice(page * size, page * size + size);
+    const content = grimmoryBooks
+      .slice(page * size, page * size + size)
+      .map(({ metadata, ...book }) => ({
+        ...book,
+        metadata: { ...metadata, description: undefined }
+      }));
     return {
       content,
       page: {
@@ -864,6 +905,14 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
       },
       links: []
     };
+  });
+
+  app.get('/grimmory/api/v1/books/:id', async (request, reply) => {
+    if (!hasGrimmoryToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const id = Number((request.params as { id: string }).id);
+    const book = grimmoryBooks.find((entry) => entry.id === id);
+    if (!book) return reply.code(404).send({ message: 'Book not found' });
+    return book;
   });
 
   app.get('/grimmory/api/v1/app/books/continue-reading', async (request, reply) => {

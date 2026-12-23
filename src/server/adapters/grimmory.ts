@@ -43,34 +43,52 @@ interface GrimmoryLibrary {
 }
 
 interface GrimmoryBrowsePage {
-  content?: GrimmoryBookSummary[];
+  content?: GrimmoryBook[];
   page?: {
     number?: number;
     size?: number;
     totalElements?: number;
     totalPages?: number;
   };
+  totalElements?: number;
+  totalPages?: number;
 }
 
-interface GrimmoryBookSummary {
+interface GrimmoryBookFile {
   id?: number;
+  bookType?: string;
+  extension?: string;
+  fileSizeKb?: number;
+  addedOn?: string;
+}
+
+interface GrimmoryBookMetadata {
   title?: string;
   subtitle?: string;
   authors?: string[];
-  narrators?: string[];
-  seriesName?: string;
+  description?: string;
+  publishedDate?: string;
+  categories?: string[];
+}
+
+interface GrimmoryBook {
+  id?: number;
+  title?: string;
+  primaryFile?: GrimmoryBookFile;
+  metadata?: GrimmoryBookMetadata;
+  readStatus?: string;
+  addedOn?: string;
+}
+
+interface GrimmoryAppBook {
+  id?: number;
+  title?: string;
+  authors?: string[];
   readProgress?: number;
   readStatus?: string;
   primaryFileType?: string;
   addedOn?: string;
   lastReadTime?: string;
-  libraryId?: number;
-  fileSize?: number;
-  sizeBytes?: number;
-  publishedDate?: string;
-  publishedYear?: number;
-  genres?: string[];
-  description?: string;
 }
 
 const IN_PROGRESS_LIMIT = 6;
@@ -306,8 +324,8 @@ export class GrimmoryAdapter implements ServiceAdapter {
     return this.metrics(data, totalBooks);
   }
 
-  private async allBooks(): Promise<GrimmoryBookSummary[]> {
-    const books: GrimmoryBookSummary[] = [];
+  private async allBooks(): Promise<GrimmoryBook[]> {
+    const books: GrimmoryBook[] = [];
     const seen = new Set<number>();
     for (let page = 0; page < LIBRARY_PAGE_LIMIT; page += 1) {
       const response = await this.request<GrimmoryBrowsePage>(
@@ -322,8 +340,8 @@ export class GrimmoryAdapter implements ServiceAdapter {
         seen.add(id);
         books.push(book);
       }
-      const totalPages = response.page?.totalPages;
-      const totalElements = response.page?.totalElements;
+      const totalPages = response.page?.totalPages ?? numberOrUndefined(response.totalPages);
+      const totalElements = response.page?.totalElements ?? numberOrUndefined(response.totalElements);
       if (typeof totalPages === 'number') {
         if (page + 1 >= totalPages) break;
       } else if (typeof totalElements === 'number') {
@@ -336,19 +354,22 @@ export class GrimmoryAdapter implements ServiceAdapter {
     return books;
   }
 
-  private normalizeBook(raw: GrimmoryBookSummary): LibraryItem | undefined {
+  private normalizeBook(raw: GrimmoryBook): LibraryItem | undefined {
     const id = numberOrUndefined(raw.id);
     if (id === undefined) return undefined;
-    const format = textOrUndefined(raw.primaryFileType)?.toUpperCase();
+    const file = raw.primaryFile;
+    const metadata = raw.metadata;
+    const format = textOrUndefined(file?.bookType ?? file?.extension)?.toUpperCase();
     const kind = format === 'AUDIOBOOK' ? 'audiobook' : 'book';
+    const sizeKb = numberOrUndefined(file?.fileSizeKb);
     const stats = {
       total: 1,
       have: 1,
       missing: 0,
-      sizeBytes: numberOrUndefined(raw.fileSize ?? raw.sizeBytes)
+      sizeBytes: sizeKb !== undefined ? sizeKb * 1024 : undefined
     };
-    const genres = Array.isArray(raw.genres)
-      ? raw.genres
+    const genres = Array.isArray(metadata?.categories)
+      ? metadata.categories
           .map((genre) => textOrUndefined(genre))
           .filter((genre): genre is string => Boolean(genre))
       : undefined;
@@ -359,15 +380,15 @@ export class GrimmoryAdapter implements ServiceAdapter {
       serviceType: 'grimmory',
       upstreamId: id,
       kind,
-      title: textOrUndefined(raw.title) ?? 'Untitled',
-      author: authorLine(raw.authors),
-      year: numberOrUndefined(raw.publishedYear) ?? yearFrom(raw.publishedDate),
-      overview: textOrUndefined(raw.description) ?? textOrUndefined(raw.subtitle),
+      title: textOrUndefined(metadata?.title) ?? textOrUndefined(raw.title) ?? 'Untitled',
+      author: authorLine(metadata?.authors),
+      year: yearFrom(metadata?.publishedDate),
+      overview: textOrUndefined(metadata?.description) ?? textOrUndefined(metadata?.subtitle),
       monitored: true,
-      hasFile: true,
+      hasFile: Boolean(file),
       status: textOrUndefined(raw.readStatus),
       quality: kind === 'audiobook' ? 'Audiobook' : format,
-      addedAt: isoDate(raw.addedOn),
+      addedAt: isoDate(raw.addedOn ?? file?.addedOn),
       ...(genres && genres.length > 0 ? { genres } : {}),
       stats,
       trackedStats: stats
@@ -389,21 +410,25 @@ export class GrimmoryAdapter implements ServiceAdapter {
   async item(id: number): Promise<LibraryItemDetail> {
     const match = (await this.library()).find((item) => item.upstreamId === id);
     if (!match) throw new UpstreamError(this.service.name, 404, 'Library item not found', 'http');
-    return { ...match };
+    const detail = await this.request<GrimmoryBook>(`/api/v1/books/${id}?withDescription=true`).catch(
+      () => undefined
+    );
+    const normalized = detail ? this.normalizeBook(detail) : undefined;
+    return normalized ? { ...match, ...normalized } : { ...match };
   }
 
   async integration(): Promise<IntegrationSnapshot> {
     const [data, totalBooks, reading, listening, recent, version] = await Promise.all([
       this.libraryData(),
       this.bookTotal(),
-      this.request<GrimmoryBookSummary[]>('/api/v1/app/books/continue-reading?limit=6').catch(
-        () => [] as GrimmoryBookSummary[]
+      this.request<GrimmoryAppBook[]>('/api/v1/app/books/continue-reading?limit=6').catch(
+        () => [] as GrimmoryAppBook[]
       ),
-      this.request<GrimmoryBookSummary[]>('/api/v1/app/books/continue-listening?limit=6').catch(
-        () => [] as GrimmoryBookSummary[]
+      this.request<GrimmoryAppBook[]>('/api/v1/app/books/continue-listening?limit=6').catch(
+        () => [] as GrimmoryAppBook[]
       ),
-      this.request<GrimmoryBookSummary[]>('/api/v1/app/books/recently-added?limit=6').catch(
-        () => [] as GrimmoryBookSummary[]
+      this.request<GrimmoryAppBook[]>('/api/v1/app/books/recently-added?limit=6').catch(
+        () => [] as GrimmoryAppBook[]
       ),
       this.request<GrimmoryVersion>('/api/v1/version').catch(() => ({}) as GrimmoryVersion)
     ]);
