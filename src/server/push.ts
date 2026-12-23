@@ -8,6 +8,7 @@ interface VapidKeys {
 }
 
 export interface PushPayload {
+  id?: string;
   title: string;
   body: string;
   url?: string;

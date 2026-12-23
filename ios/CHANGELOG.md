@@ -10,6 +10,8 @@ uses semantic versioning and publishes releases from tags named
 
 - The unread notification count now appears only on the Dashboard bell button
   instead of also on the More tab.
+- Opening a local notification now marks the corresponding inbox item read and
+  updates the unread badge and app icon count.
 
 ## [0.5.1] - 2026-12-22
 

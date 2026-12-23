@@ -64,6 +64,8 @@ final class AppState {
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var started = false
     @ObservationIgnored private var backgroundedAt: Date?
+    @ObservationIgnored private var pendingNotificationReads: [String] = []
+    @ObservationIgnored private var isFlushingNotificationReads = false
 
     private enum Keys {
         static let server = "hubblarr.server"
@@ -73,11 +75,11 @@ final class AppState {
         static let localAlerts = "hubblarr.localAlerts"
     }
 
-    init() {
+    init(client: APIClient = APIClient()) {
         let defaults = UserDefaults.standard
         self.biometricEnabled = defaults.bool(forKey: Keys.biometric)
         self.localAlertsEnabled = defaults.object(forKey: Keys.localAlerts) as? Bool ?? false
-        self.client = APIClient()
+        self.client = client
         client.onUnauthorized = { [weak self] in
             Task { @MainActor in self?.handleUnauthorized() }
         }
@@ -331,6 +333,7 @@ final class AppState {
                     enabled: localAlertsEnabled && !isSceneActive
                 )
             }
+            await flushPendingNotificationReads()
         } catch {
             handleAPIError(error, context: "notifications")
         }
@@ -352,6 +355,7 @@ final class AppState {
                 scope: scope(for: user?.id),
                 enabled: localAlertsEnabled
             )
+            await flushPendingNotificationReads()
             return true
         } catch {
             return false
@@ -471,6 +475,35 @@ final class AppState {
             return
         }
         open(link)
+    }
+
+    func openNotification(notificationId id: String?, url: URL?) async {
+        if let url { open(url: url) }
+        guard let id, !id.isEmpty else { return }
+        if !pendingNotificationReads.contains(id) {
+            pendingNotificationReads.append(id)
+        }
+        await flushPendingNotificationReads()
+    }
+
+    private func flushPendingNotificationReads() async {
+        guard isSignedIn, !isFlushingNotificationReads else { return }
+        isFlushingNotificationReads = true
+        defer { isFlushingNotificationReads = false }
+        while !pendingNotificationReads.isEmpty {
+            let id = pendingNotificationReads.removeFirst()
+            do {
+                let response = try await client.markNotificationRead(id: id)
+                updateUnreadCount(response.unread)
+            } catch {
+                let api = apiError(error)
+                if api.isConnectivity || api.isUnauthorized {
+                    pendingNotificationReads.append(id)
+                    return
+                }
+                // The notification may have expired or been removed from the inbox.
+            }
+        }
     }
 
     func open(_ link: AppLink) {

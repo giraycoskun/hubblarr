@@ -9,6 +9,11 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening a push notification now marks the corresponding inbox item read and
+  updates the unread count.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed

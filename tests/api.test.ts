@@ -442,6 +442,37 @@ describe('notification inbox', () => {
     expect(after.json().unread).toBe(0);
   });
 
+  it('includes the inbox notification id in push payloads for tap-to-read', async () => {
+    const send = vi.spyOn(test.context.push, 'sendToUser').mockResolvedValue({ sent: 1, failed: 0 });
+    try {
+      await authed(test.app, cookie, {
+        method: 'POST',
+        url: `/api/services/${sonarr.id}/webhook/test`
+      });
+      const inbox = await authed(test.app, cookie, { method: 'GET', url: '/api/notifications' });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]?.[1]).toMatchObject({
+        id: inbox.json().items[0].id,
+        url: '/settings/notifications'
+      });
+
+      send.mockClear();
+      await authed(test.app, cookie, {
+        method: 'PUT',
+        url: '/api/notification-preferences',
+        payload: { preferences: [{ category: 'test', inApp: false, push: true }] }
+      });
+      await authed(test.app, cookie, {
+        method: 'POST',
+        url: `/api/services/${sonarr.id}/webhook/test`
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]?.[1].id).toBeUndefined();
+    } finally {
+      send.mockRestore();
+    }
+  });
+
   it('marks every notification read and scopes events to granted services', async () => {
     const second = await authed(test.app, cookie, {
       method: 'POST',

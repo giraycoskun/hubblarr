@@ -274,8 +274,9 @@ export async function notifyServiceUsers(
       continue;
     }
     const url = typeof notification.url === 'function' ? notification.url(user) : notification.url;
+    let notificationId: string | undefined;
     if (preference.inApp) {
-      context.store.createNotification({
+      const createdNotification = context.store.createNotification({
         userId: user.id,
         serviceId: service.id,
         eventType: notification.eventType,
@@ -284,11 +285,13 @@ export async function notifyServiceUsers(
         body,
         url
       });
+      notificationId = createdNotification.id;
       created += 1;
     }
     if (preference.push) {
       const badge = context.store.countUnreadNotifications(user.id);
       const result = await context.push.sendToUser(user.id, {
+        ...(notificationId ? { id: notificationId } : {}),
         title,
         body,
         url,
