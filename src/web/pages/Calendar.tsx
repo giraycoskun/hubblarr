@@ -110,7 +110,7 @@ export function CalendarPage() {
                       </div>
                       <span
                         className={`badge ${
-                          entry.hasFile ? 'badge-muted' : unreleased ? 'badge-accent' : 'badge-warn'
+                          entry.hasFile ? 'badge-muted' : unreleased ? 'badge-muted' : 'badge-warn'
                         }`}
                       >
                         {entry.hasFile ? 'On disk' : unreleased ? 'Unreleased' : 'Missing'}

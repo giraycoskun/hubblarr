@@ -48,10 +48,15 @@ export function ServiceForm() {
   const [testResult, setTestResult] = useState<ServiceTestResult | null>(passedTestResult);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [choosingType, setChoosingType] = useState(!editing);
 
   useEffect(() => {
     setTestResult(passedTestResult);
   }, [location.key]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [choosingType]);
 
   useEffect(() => {
     if (!service.data) return;
@@ -241,8 +246,9 @@ export function ServiceForm() {
       />
 
       <form className="form-stack" onSubmit={submit}>
-        {!editing ? (
+        {!editing && choosingType ? (
           <div className="type-groups">
+            <p className="form-hint">Choose the service you want Hubblarr to connect to.</p>
             {typeGroups.map(({ group, title, services }) => (
               <section key={group} className="type-group">
                 <div className="service-group-head type-group-head">
@@ -264,6 +270,7 @@ export function ServiceForm() {
                         setUsername('');
                         setPassword('');
                         setTestResult(null);
+                        setChoosingType(false);
                       }}
                     >
                       <ServiceIcon type={option} size={20} />
@@ -277,122 +284,137 @@ export function ServiceForm() {
             ))}
           </div>
         ) : (
-          <div className="type-static">
-            <ServiceIcon type={type} size={19} /> {SERVICE_META[type].label}
-          </div>
-        )}
+          <>
+            <div className="type-static type-static-selected">
+              <ServiceIcon type={type} size={19} />
+              <span className="type-static-copy">
+                <strong>{meta.label}</strong>
+                <small>{meta.hint}</small>
+              </span>
+              {!editing ? (
+                <button type="button" className="type-change" onClick={() => setChoosingType(true)}>
+                  Change
+                </button>
+              ) : null}
+            </div>
 
-        <label className="field">
-          <span>Display name</span>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-            maxLength={60}
-            placeholder={`Living room ${meta.label}`}
-          />
-        </label>
-
-        <label className="field">
-          <span>Server URL</span>
-          <input
-            value={baseUrl}
-            onChange={(event) => setBaseUrl(event.target.value)}
-            required
-            inputMode="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder={meta.urlPlaceholder ?? 'http://192.168.1.10:8989'}
-          />
-          <small>
-            {meta.credential === 'none'
-              ? 'Use the published status page URL, or the hub root URL for the default status page.'
-              : 'Include the base path if your reverse proxy uses one.'}
-          </small>
-        </label>
-
-        {meta.credential === 'apiKey' ? (
-          <label className="field">
-            <span>API key</span>
-            <input
-              value={apiKey}
-              onChange={(event) => setApiKey(event.target.value)}
-              type="password"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder={editing ? 'Leave blank to keep the current key' : meta.apiKeyPlaceholder ?? 'Settings → General → API Key'}
-            />
-          </label>
-        ) : meta.credential === 'login' ? (
-          <div className="field-row">
             <label className="field">
-              <span>Username</span>
+              <span>Display name</span>
               <input
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                autoComplete="username"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                maxLength={60}
+                placeholder={`Living room ${meta.label}`}
+              />
+            </label>
+
+            <label className="field">
+              <span>Server URL</span>
+              <input
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                required
+                inputMode="url"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="admin"
+                placeholder={meta.urlPlaceholder ?? 'http://192.168.1.10:8989'}
               />
+              <small>
+                {meta.credential === 'none'
+                  ? 'Use the published status page URL, or the hub root URL for the default status page.'
+                  : 'Include the base path if your reverse proxy uses one.'}
+              </small>
             </label>
-            <label className="field">
-              <span>Password</span>
-              <input
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                type="password"
-                autoComplete="current-password"
-                placeholder={editing ? 'Leave blank to keep' : 'Your password'}
+
+            {meta.credential === 'apiKey' ? (
+              <label className="field">
+                <span>API key</span>
+                <input
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  type="password"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={editing ? 'Leave blank to keep the current key' : 'Paste the API key'}
+                />
+                <small>Where to find it: {meta.apiKeyPlaceholder ?? 'Settings → General → API key'}</small>
+              </label>
+            ) : meta.credential === 'login' ? (
+              <>
+                <div className="field-row">
+                  <label className="field">
+                    <span>Username</span>
+                    <input
+                      value={username}
+                      onChange={(event) => setUsername(event.target.value)}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="admin"
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Password</span>
+                    <input
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder={editing ? 'Leave blank to keep' : 'Your password'}
+                    />
+                  </label>
+                </div>
+                {editing ? <p className="form-hint">Leave the password blank to keep the current one.</p> : null}
+              </>
+            ) : (
+              <div className="credential-note">
+                <ShieldCheck size={17} aria-hidden="true" />
+                <span>
+                  No credentials required. Hubblarr reads the public status page; append{' '}
+                  <code>/status/&lt;slug&gt;</code> when the status page is not the default one.
+                </span>
+              </div>
+            )}
+
+            <div className="check-row">
+              <Switch checked={enabled} onChange={setEnabled} label="Enable this service" />
+              <span>Enabled</span>
+            </div>
+            <p className="form-hint">Saving an enabled service tests its connection automatically.</p>
+
+            <details className="advanced">
+              <summary>Custom headers (optional)</summary>
+              <p className="form-hint">
+                JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.
+              </p>
+              <textarea
+                value={headersText}
+                onChange={(event) => setHeadersText(event.target.value)}
+                rows={4}
+                spellCheck={false}
+                placeholder={'{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}'}
               />
-            </label>
-          </div>
-        ) : (
-          <div className="credential-note">
-            <ShieldCheck size={17} aria-hidden="true" />
-            <span>
-              No credentials required. Hubblarr reads the public status page; append{' '}
-              <code>/status/&lt;slug&gt;</code> when the status page is not the default one.
-            </span>
-          </div>
+            </details>
+
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
+            {testResult ? (
+              <div className={`test-result ${testResult.ok ? 'test-ok' : 'test-fail'}`}>
+                <strong>{testResult.ok ? 'Connection works' : 'Connection failed'}</strong>
+                <span>
+                  {testResult.ok
+                    ? `${testResult.appName ?? meta.label}${testResult.version ? ` ${testResult.version}` : ''} · ${testResult.latencyMs} ms`
+                    : testResult.message}
+                </span>
+              </div>
+            ) : null}
+
+            <Button type="submit" variant="primary" loading={save.isPending} icon={<Save size={18} />}>
+              {editing ? 'Save changes' : 'Add service'}
+            </Button>
+          </>
         )}
-
-        <div className="check-row">
-          <Switch checked={enabled} onChange={setEnabled} label="Enable this service" />
-          <span>Enabled</span>
-        </div>
-        <p className="form-hint">Saving an enabled service tests its connection automatically.</p>
-
-        <details className="advanced">
-          <summary>Custom headers (optional)</summary>
-          <p className="form-hint">
-            JSON object for proxy authentication such as Cloudflare Access or Pangolin. Stored encrypted.
-          </p>
-          <textarea
-            value={headersText}
-            onChange={(event) => setHeadersText(event.target.value)}
-            rows={4}
-            spellCheck={false}
-            placeholder={'{"CF-Access-Client-Id": "…", "CF-Access-Client-Secret": "…"}'}
-          />
-        </details>
-
-        {error ? <p className="form-error" role="alert">{error}</p> : null}
-        {testResult ? (
-          <div className={`test-result ${testResult.ok ? 'test-ok' : 'test-fail'}`}>
-            <strong>{testResult.ok ? 'Connection works' : 'Connection failed'}</strong>
-            <span>
-              {testResult.ok
-                ? `${testResult.appName ?? meta.label}${testResult.version ? ` ${testResult.version}` : ''} · ${testResult.latencyMs} ms`
-                : testResult.message}
-            </span>
-          </div>
-        ) : null}
-
-        <Button type="submit" variant="primary" loading={save.isPending} icon={<Save size={18} />}>
-          {editing ? 'Save changes' : 'Add service'}
-        </Button>
       </form>
 
       {editing && service.data?.webhookUrl && (type === 'sonarr' || type === 'radarr') ? (

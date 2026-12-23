@@ -170,8 +170,8 @@ export function InboxPage() {
           title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
           message={
             filter === 'unread'
-              ? 'Everything is read. Library changes, server access problems and test events will appear here.'
-              : 'The gateway watches enabled servers and Sonarr/Radarr libraries automatically. Additions, deletions and access problems will land here and on your registered devices.'
+              ? 'Everything is read. Library changes from Sonarr and Radarr, service health problems and test events will appear here.'
+              : 'The gateway checks every enabled service for access or health problems and watches Sonarr and Radarr libraries for additions, deletions and upgrades. Those events land here and on your registered devices.'
           }
         />
       ) : (

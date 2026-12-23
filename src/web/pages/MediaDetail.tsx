@@ -199,7 +199,7 @@ export function MediaDetail() {
                 <span className="badge badge-accent">{kindLabel}</span>
               )}
               {unreleased ? (
-                <span className="badge badge-accent">Unreleased</span>
+                <span className="badge badge-muted">Unreleased</span>
               ) : data.stats.missing ? (
                 <span className="badge badge-warn">{data.stats.missing} missing</span>
               ) : null}
@@ -242,7 +242,7 @@ export function MediaDetail() {
           </div>
         ) : null}
 
-        <div className="detail-stats">
+        <div className={`detail-stats ${data.kind === 'book' ? 'detail-stats-three' : ''}`}>
           {isSeries ? (
             <KeyValue label="Episodes" value={`${data.stats.have ?? 0} / ${data.stats.total ?? 0}`} />
           ) : isArr ? (
@@ -255,10 +255,13 @@ export function MediaDetail() {
           )}
           {isArr ? (
             <KeyValue label="Missing" value={unreleased ? 0 : data.stats.missing ?? 0} />
-          ) : (
+          ) : data.kind === 'audiobook' ? (
             <KeyValue label="Duration" value={data.runtime ? `${data.runtime} min` : '—'} />
-          )}
-          <KeyValue label="On disk" value={formatBytes(data.stats.sizeBytes)} />
+          ) : null}
+          <KeyValue
+            label={isArr ? 'On disk' : 'File size'}
+            value={formatBytes(data.stats.sizeBytes)}
+          />
           <KeyValue label="Added" value={formatDate(data.addedAt)} />
         </div>
 

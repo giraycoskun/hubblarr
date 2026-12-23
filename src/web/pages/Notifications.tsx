@@ -272,9 +272,9 @@ export function NotificationsPage() {
       <div className="privacy-card">
         <CheckCircle2 size={18} aria-hidden="true" />
         <p>
-          The gateway checks enabled services and Sonarr/Radarr libraries in the background for media
-          additions, deletions, upgrades and server access problems. Sonarr/Radarr webhooks add grabs,
-          imports and health updates, and alerts reach this device through your browser’s push service
+          The gateway checks every enabled service for access or health problems and watches Sonarr and
+          Radarr libraries for additions, deletions and upgrades. Sonarr and Radarr webhooks add grabs,
+          imports and other events, and alerts reach this device through your browser’s push service
           (APNs on iOS, FCM on Android and Chrome). Credentials stay in your stack.
         </p>
       </div>

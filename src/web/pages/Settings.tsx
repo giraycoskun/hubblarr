@@ -16,6 +16,7 @@ import {
   Users
 } from 'lucide-react';
 import { api } from '../api';
+import { SERVICE_META } from '../../shared/types';
 import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { useAuth } from '../hooks';
 import { errorText } from '../lib';
@@ -207,25 +208,36 @@ export function SettingsPage() {
                     {groupedServices.map((service) => {
                       const check = checksById.get(service.id);
                       const online = check?.data?.ok === true;
+                      const destination =
+                        service.type === 'qbittorrent' || service.type === 'sabnzbd'
+                          ? '/downloads'
+                          : `/integration/${service.id}`;
                       return (
                         <div key={service.id} className="settings-service">
-                          <ServiceIcon type={service.type} size={20} />
-                          <div className="settings-service-copy">
-                            <h3>{service.name}</h3>
-                            <p>{service.baseUrl || 'Connection details hidden'}</p>
-                            <div className="settings-service-status">
-                              {check?.isPending ? (
-                                <span className="muted-text">Checking…</span>
-                              ) : online ? (
-                                <StatusDot
-                                  status="ok"
-                                  label={check?.data?.version ? `Online · ${check.data.version}` : 'Online'}
-                                />
-                              ) : (
-                                <StatusDot status="error" label={check?.data?.message ?? 'Offline'} />
-                              )}
+                          <Link
+                            to={destination}
+                            className="settings-service-main"
+                            aria-label={`Open ${service.name}`}
+                          >
+                            <ServiceIcon type={service.type} size={20} />
+                            <div className="settings-service-copy">
+                              <h3>{service.name}</h3>
+                              <p>{SERVICE_META[service.type].hint}</p>
+                              <div className="settings-service-status">
+                                {check?.isPending ? (
+                                  <span className="muted-text">Checking…</span>
+                                ) : online ? (
+                                  <StatusDot
+                                    status="ok"
+                                    label={check?.data?.version ? `Online · ${check.data.version}` : 'Online'}
+                                  />
+                                ) : (
+                                  <StatusDot status="error" label={check?.data?.message ?? 'Offline'} />
+                                )}
+                              </div>
                             </div>
-                          </div>
+                            <ChevronRight size={17} className="settings-service-chevron" aria-hidden="true" />
+                          </Link>
                           <div className="settings-service-actions">
                             <IconButton
                               label={`Test ${service.name}`}

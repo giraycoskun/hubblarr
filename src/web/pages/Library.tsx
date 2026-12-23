@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpDown, CheckCircle2, Eye, HardDrive, Plus, Search, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, Eye, HardDrive, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { LIBRARY_SORTS, type LibrarySort, type ServiceSummary } from '../../shared/types';
 import { formatBytes } from '../../shared/format';
 import { api } from '../api';
@@ -9,6 +9,7 @@ import { useDebounced } from '../hooks';
 import { errorText } from '../lib';
 import { AddMediaSheet } from '../components/AddMediaSheet';
 import { MediaCard } from '../components/MediaCard';
+import { Sheet } from '../components/Sheet';
 import {
   Button,
   EmptyState,
@@ -42,6 +43,7 @@ export function LibraryPage() {
   const [sort, setSort] = useState<LibrarySort>('title-asc');
   const [q, setQ] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const debounced = useDebounced(q, 300);
 
   useEffect(() => {
@@ -112,6 +114,7 @@ export function LibraryPage() {
 
   const items = library.data?.pages.flatMap((page) => page.items) ?? [];
   const total = library.data?.pages[0]?.total ?? 0;
+  const activeFilterCount = Number(status !== 'all') + Number(Boolean(serviceId));
   const errors = Array.from(
     new Map(
       (library.data?.pages.flatMap((page) => page.errors) ?? []).map((error) => [error.serviceId, error])
@@ -163,71 +166,32 @@ export function LibraryPage() {
 
         <div className="library-toolbar">
           <Segmented label="Media type" value={type} onChange={setType} options={typeOptions} />
-
-          <label className="library-sort-field">
-            <ArrowUpDown size={16} aria-hidden="true" />
-            <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as LibrarySort)}
-              aria-label="Sort library"
-            >
-              {LIBRARY_SORTS.map((value) => (
-                <option key={value} value={value}>
-                  {LIBRARY_SORT_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="chip-row" role="group" aria-label="Filter by status">
-          <button
-            type="button"
-            className={`chip ${status === 'missing' ? 'chip-active' : ''}`}
-            aria-pressed={status === 'missing'}
-            onClick={() => setStatus(status === 'missing' ? 'all' : 'missing')}
-          >
-            Missing
-          </button>
-          <button
-            type="button"
-            className={`chip ${status === 'onDisk' ? 'chip-active' : ''}`}
-            aria-pressed={status === 'onDisk'}
-            onClick={() => setStatus(status === 'onDisk' ? 'all' : 'onDisk')}
-          >
-            On disk
-          </button>
-          <button
-            type="button"
-            className={`chip ${status === 'watched' ? 'chip-active' : ''}`}
-            aria-pressed={status === 'watched'}
-            onClick={() => setStatus(status === 'watched' ? 'all' : 'watched')}
-          >
-            Watched
-          </button>
-        </div>
-
-        {libraryServices.length > 1 ? (
-          <div className="chip-row" aria-label="Filter by service">
-            <button
-              type="button"
-              className={`chip ${!serviceId ? 'chip-active' : ''}`}
-              onClick={() => setServiceId(undefined)}
-            >
-              All services
-            </button>
-            {libraryServices.map((service) => (
-              <button
-                key={service.id}
-                type="button"
-                className={`chip ${serviceId === service.id ? 'chip-active' : ''}`}
-                onClick={() => setServiceId(service.id)}
+          <div className="library-toolbar-actions">
+            <label className="library-sort-field">
+              <ArrowUpDown size={16} aria-hidden="true" />
+              <select
+                value={sort}
+                onChange={(event) => setSort(event.target.value as LibrarySort)}
+                aria-label="Sort library"
               >
-                {service.name}
-              </button>
-            ))}
+                {LIBRARY_SORTS.map((value) => (
+                  <option key={value} value={value}>
+                    {LIBRARY_SORT_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              variant="secondary"
+              size="sm"
+              className={`library-filter-trigger ${activeFilterCount > 0 ? 'library-filter-active' : ''}`}
+              icon={<SlidersHorizontal size={16} />}
+              onClick={() => setFiltersOpen(true)}
+            >
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </Button>
           </div>
-        ) : null}
+        </div>
       </div>
 
       {errors.map((error) => (
@@ -325,6 +289,84 @@ export function LibraryPage() {
         services={arrServices}
         defaultServiceId={serviceId}
       />
+
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Library filters"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setStatus('all');
+                setServiceId(undefined);
+              }}
+            >
+              Clear filters
+            </Button>
+            <Button variant="primary" onClick={() => setFiltersOpen(false)}>
+              Show {total.toLocaleString()} title{total === 1 ? '' : 's'}
+            </Button>
+          </>
+        }
+      >
+        <div className="filter-sheet">
+          <fieldset className="filter-group">
+            <legend>Availability</legend>
+            <div className="filter-options" role="radiogroup" aria-label="Availability">
+              {(
+                [
+                  ['all', 'Any status'],
+                  ['missing', 'Missing'],
+                  ['onDisk', 'On disk'],
+                  ['watched', 'Watched']
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={status === value}
+                  className={`filter-option ${status === value ? 'filter-option-active' : ''}`}
+                  onClick={() => setStatus(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          {libraryServices.length > 0 ? (
+            <fieldset className="filter-group">
+              <legend>Service</legend>
+              <div className="filter-options" role="radiogroup" aria-label="Service">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!serviceId}
+                  className={`filter-option ${!serviceId ? 'filter-option-active' : ''}`}
+                  onClick={() => setServiceId(undefined)}
+                >
+                  All services
+                </button>
+                {libraryServices.map((service) => (
+                  <button
+                    key={service.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={serviceId === service.id}
+                    className={`filter-option ${serviceId === service.id ? 'filter-option-active' : ''}`}
+                    onClick={() => setServiceId(service.id)}
+                  >
+                    {service.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+        </div>
+      </Sheet>
     </div>
   );
 }

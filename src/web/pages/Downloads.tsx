@@ -30,6 +30,16 @@ const STATUS_LABEL: Record<QueueStatus, string> = {
   unknown: 'Unknown'
 };
 
+function clientSummary(client: DownloadSummary): string {
+  return [
+    `${client.active} active`,
+    client.queued > 0 ? `${client.queued} queued` : undefined,
+    client.paused > 0 ? `${client.paused} paused` : undefined
+  ]
+    .filter((value): value is string => Boolean(value))
+    .join(' · ');
+}
+
 function ClientCard({
   client,
   onPause,
@@ -57,23 +67,9 @@ function ClientCard({
           <strong>{formatBps(client.uploadBps)}</strong>
         </div>
       </div>
-      {client.serviceType === 'qbittorrent' ? (
-        <div className="client-status-counts" aria-label={`${client.serviceName} torrents by status`}>
-          {QUEUE_STATUSES.map((status) => {
-            const count = client.statusCounts?.[status] ?? 0;
-            return (
-              <span key={status} className={`status-count queue-${status} ${count === 0 ? 'status-count-zero' : ''}`}>
-                <strong>{count}</strong>
-                {STATUS_LABEL[status]}
-              </span>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="client-counts">
-          {client.active} active · {client.queued} queued · {client.paused} paused
-        </p>
-      )}
+      <p className="client-counts" aria-label={`${client.serviceName} queue summary`}>
+        {clientSummary(client)}
+      </p>
       {client.freeBytes !== undefined ? (
         <p className="client-counts">{formatBytes(client.freeBytes)} free</p>
       ) : null}
@@ -95,6 +91,7 @@ export function DownloadsPage() {
   const [pendingDelete, setPendingDelete] = useState<QueueItem | null>(null);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [actingOn, setActingOn] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<'all' | QueueStatus>('all');
 
   const downloads = useQuery({
     queryKey: ['downloads'],
@@ -172,13 +169,20 @@ export function DownloadsPage() {
 
   const data = downloads.data;
   if (!data) return null;
+  const activeTotal = data.clients.reduce((sum, client) => sum + client.active, 0);
+  const queueCount = (status: QueueStatus) =>
+    data.items.filter((item) => item.status === status).length;
+  const filteredQueue =
+    queueFilter === 'all'
+      ? data.items
+      : data.items.filter((item) => item.status === queueFilter);
 
   return (
     <div className="page">
       <PageHeader
         eyebrow="Live"
         title="Downloads"
-        subtitle={`${data.items.length} in queue · refreshed ${new Date(data.generatedAt).toLocaleTimeString()}`}
+        subtitle={`${data.items.length} items · ${activeTotal} active · refreshed ${new Date(data.generatedAt).toLocaleTimeString()}`}
         action={
           <IconButton label="Refresh downloads" onClick={() => void downloads.refetch()}>
             <RefreshCw size={18} className={downloads.isFetching ? 'spin' : ''} />
@@ -215,15 +219,41 @@ export function DownloadsPage() {
             ))}
           </div>
 
-          <SectionHeader title="Queue" />
+          <SectionHeader
+            title="Queue"
+            action={
+              data.items.length > 0 ? (
+                <label className="queue-filter-field">
+                  <span className="sr-only">Filter queue by status</span>
+                  <select
+                    value={queueFilter}
+                    onChange={(event) => setQueueFilter(event.target.value as 'all' | QueueStatus)}
+                    aria-label="Filter queue by status"
+                  >
+                    <option value="all">All {data.items.length}</option>
+                    {QUEUE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {STATUS_LABEL[status]} {queueCount(status)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : undefined
+            }
+          />
           {data.items.length === 0 ? (
             <div className="quiet-card">
               <Activity size={20} aria-hidden="true" />
               <p>Queues are empty. Everything is caught up.</p>
             </div>
+          ) : filteredQueue.length === 0 ? (
+            <div className="quiet-card">
+              <Activity size={20} aria-hidden="true" />
+              <p>Nothing in {STATUS_LABEL[queueFilter as QueueStatus].toLowerCase()}.</p>
+            </div>
           ) : (
             <div className="queue-list list-card">
-              {data.items.map((item) => {
+              {filteredQueue.map((item) => {
                 const isQbit = item.serviceType === 'qbittorrent';
                 return (
                   <div key={item.key} className="queue-row">
@@ -233,7 +263,9 @@ export function DownloadsPage() {
                         <p className="row-sub">
                           {item.serviceName}
                           {item.category ? ` · ${item.category}` : ''}
-                          {item.detail ? ` · ${item.detail}` : ''}
+                          {item.detail && item.detail.toLowerCase() !== STATUS_LABEL[item.status].toLowerCase()
+                            ? ` · ${item.detail}`
+                            : ''}
                         </p>
                       </div>
                       <span className={`badge queue-${item.status}`}>{STATUS_LABEL[item.status]}</span>
