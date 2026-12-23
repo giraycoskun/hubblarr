@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.2/Hubblarr.ipa",
+          "size": 1338156,
+          "version": "0.5.2",
+          "date": "2026-12-23T12:19:43Z",
+          "localizedDescription": "Sonarr and Radarr now have native integration overviews showing health\nissues, download queue, missing episodes or movies, recently added titles,\nroot-folder storage and server version.\nIntegration overviews now render status-rich sections with item status,\nprogress, section totals, header details and friendly stale or outage states.\nService setup is picker-first with persistent credential guidance, custom\nheaders collapsed under optional settings and webhook controls limited to\nSonarr and Radarr.\nSonarr and Radarr tiles on the Dashboard now open their native integration\ndetail screens instead of switching to Library.\nLibrary filters are grouped into a Filters sheet with muted Unreleased\nbadges, media details use media-specific stats, and Downloads shows compact\nqueue summaries with status filtering.\nThe unread notification count now appears only on the Dashboard bell button\ninstead of also on the More tab.\nOpening a local notification now marks the corresponding inbox item read and\nupdates the unread badge and app icon count.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.1/Hubblarr.ipa",
           "size": 1270258,
           "version": "0.5.1",
