@@ -12,6 +12,11 @@ uses semantic versioning and publishes releases from tags named
   screens showing health, download queue, missing titles, recently added items,
   root-folder storage and server version instead of switching to Library.
 
+### Fixed
+
+- The unread notification count now appears only on the Dashboard bell button
+  instead of also on the More tab.
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed
