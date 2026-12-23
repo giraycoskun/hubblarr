@@ -150,7 +150,6 @@ struct MainTabView: View {
             }
             .tabItem { Label(AppTab.more.label, systemImage: AppTab.more.symbol) }
             .tag(AppTab.more)
-            .badge(app.unreadCount)
         }
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarBackground(AppTheme.backgroundLift, for: .tabBar)
