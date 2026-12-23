@@ -372,3 +372,97 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(path.read(), "/hubblarr/api/health")
     }
 }
+
+final class AppNotificationTapTests: XCTestCase {
+    private let serverKey = "hubblarr.server"
+    private let notificationId = "37ea9654-d5cd-4a9b-a68a-c9cb199dd7ec"
+
+    override func setUp() async throws {
+        try await super.setUp()
+        cleanUp()
+    }
+
+    override func tearDown() async throws {
+        cleanUp()
+        try await super.tearDown()
+    }
+
+    private func cleanUp() {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys
+        where key.hasPrefix("hubblarr.notifications") || key == serverKey || key == "hubblarr.lastUser" || key == "hubblarr.deployment" {
+            defaults.removeObject(forKey: key)
+        }
+        SessionVault.clear()
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast)
+        MockURLProtocol.handler = nil
+    }
+
+    @MainActor
+    private func makeApp(readPaths: Locked<[String]>) throws -> AppState {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let client = APIClient(
+            baseURL: URL(string: "https://hub.example.com")!,
+            configuration: configuration,
+            cache: ResponseCache(
+                directory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("hubblarr-notification-tests-\(UUID().uuidString)")
+            )
+        )
+        let auth = try Fixture.data("auth-status")
+        let inbox = Data(#"{"items":[],"unread":2,"preferences":[]}"#.utf8)
+        let readResponse = Data(#"{"ok":true,"unread":1}"#.utf8)
+        MockURLProtocol.handler = { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            if url.path.hasSuffix("/api/auth/status") { return (response, auth) }
+            if url.path.hasSuffix("/api/notifications") { return (response, inbox) }
+            if url.path.hasSuffix("/read") {
+                readPaths.update { $0.append(url.path) }
+                return (response, readResponse)
+            }
+            throw URLError(.badURL)
+        }
+        SessionVault.save(token: "test-token")
+        UserDefaults.standard.set("https://hub.example.com", forKey: serverKey)
+        return AppState(client: client)
+    }
+
+    @MainActor
+    func testNotificationTapMarksItemReadAndOpensLink() async throws {
+        let readPaths = Locked<[String]>([])
+        let app = try makeApp(readPaths: readPaths)
+        await app.start()
+        XCTAssertTrue(app.isSignedIn)
+        XCTAssertEqual(app.unreadCount, 2)
+
+        await app.openNotification(
+            notificationId: notificationId,
+            url: URL(string: "hubblarr://notifications")
+        )
+
+        XCTAssertEqual(app.unreadCount, 1)
+        XCTAssertEqual(app.selectedTab, .more)
+        XCTAssertEqual(readPaths.read().count, 1)
+        XCTAssertTrue(readPaths.read()[0].hasSuffix("/api/notifications/\(notificationId)/read"))
+    }
+
+    @MainActor
+    func testNotificationTapBeforeSessionReadyMarksReadAfterStart() async throws {
+        let readPaths = Locked<[String]>([])
+        let app = try makeApp(readPaths: readPaths)
+
+        await app.openNotification(
+            notificationId: notificationId,
+            url: URL(string: "hubblarr://notifications")
+        )
+        XCTAssertTrue(readPaths.read().isEmpty)
+
+        await app.start()
+
+        XCTAssertTrue(app.isSignedIn)
+        XCTAssertEqual(app.unreadCount, 1)
+        XCTAssertEqual(readPaths.read().count, 1)
+    }
+}

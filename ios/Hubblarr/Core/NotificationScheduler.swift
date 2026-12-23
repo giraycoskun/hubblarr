@@ -30,7 +30,7 @@ final class NotificationScheduler {
         content.body = "Local alerts are working on this iPhone."
         content.sound = .default
         content.threadIdentifier = "hubblarr-test"
-        content.userInfo = ["url": "/notifications", "id": "local-test"]
+        content.userInfo = ["url": "/notifications"]
         center.add(UNNotificationRequest(identifier: "hubblarr-local-test-\(UUID().uuidString)", content: content, trigger: nil))
     }
 
@@ -112,12 +112,8 @@ final class HubblarrNotificationDelegate: NSObject, UNUserNotificationCenterDele
         didReceive response: UNNotificationResponse
     ) async {
         let userInfo = response.notification.request.content.userInfo
-        guard
-            let raw = userInfo["url"] as? String,
-            let url = URL(string: raw)
-        else { return }
-        await MainActor.run {
-            AppState.shared.open(url: url)
-        }
+        let url = (userInfo["url"] as? String).flatMap { URL(string: $0) }
+        let notificationId = userInfo["id"] as? String
+        await AppState.shared.openNotification(notificationId: notificationId, url: url)
     }
 }

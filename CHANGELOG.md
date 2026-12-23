@@ -25,6 +25,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 - Grimmory library entries now read the nested metadata, primary file and
   category fields returned by Grimmory, so real titles, authors, formats,
   genres and audiobooks appear in the Library and book details.
+- Opening a push notification now marks the corresponding inbox item read and
+  updates the unread count.
 
 ## [0.5.1] - 2026-12-22
 
