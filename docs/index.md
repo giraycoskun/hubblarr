@@ -64,7 +64,7 @@ This gives you one stable private endpoint for the phone and a smaller credentia
 | Library | Combined Sonarr, Radarr, Grimmory and Audiobookshelf library with conditional TV, Movies, Books and Audiobooks views, author/format metadata, search and filters including missing, on disk and Jellyfin watched, unreleased badges, sorting, read-only book/audiobook details, missing titles and calendar |
 | Actions | Monitor series/seasons/movies, automatic search, release search and grab, add/remove media |
 | Downloads | qBittorrent and SABnzbd queues, speeds, progress, ETA, pause/resume/delete, per-status torrent counts |
-| Integrations | Seerr request approval/decline; read-only Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma health showcases |
+| Integrations | Seerr request approval/decline; read-only Sonarr and Radarr health, queue, missing, recently added, storage and server showcases; read-only Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma health showcases |
 | Household | Open member signup, owner/member roles, per-service grants, session revocation |
 | Operator console | Token-protected `/admin` with signup/activity analytics, integration requests and user administration |
 | Notifications | In-app inbox, unread badge, deep links, category preferences, Web Push test delivery, Sonarr/Radarr webhooks |

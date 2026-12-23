@@ -21,7 +21,6 @@ import {
 } from '../components/ui';
 
 function serviceLink(service: DashboardService['service']): string {
-  if (service.type === 'sonarr' || service.type === 'radarr') return `/library?service=${service.id}`;
   if (service.type === 'qbittorrent' || service.type === 'sabnzbd') return '/downloads';
   return `/integration/${service.id}`;
 }

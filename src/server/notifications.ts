@@ -231,7 +231,6 @@ export function describeServiceEvent(serviceName: string, body: Record<string, u
 
 export function serviceDestination(service: ServiceRecord, user: PublicUser): string {
   if (user.role === 'owner') return `/settings/services/${service.id}`;
-  if (service.type === 'sonarr' || service.type === 'radarr') return `/library?service=${service.id}`;
   if (service.type === 'qbittorrent' || service.type === 'sabnzbd') return '/downloads';
   return `/integration/${service.id}`;
 }

@@ -6,6 +6,12 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Changed
+
+- Sonarr and Radarr tiles on the Dashboard now open native integration detail
+  screens showing health, download queue, missing titles, recently added items,
+  root-folder storage and server version instead of switching to Library.
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed

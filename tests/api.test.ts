@@ -385,9 +385,59 @@ describe('integration showcases', () => {
       grimmoryView.json().sections.find((section: { title: string }) => section.title === 'In progress').items
     ).toHaveLength(2);
 
-    const unsupported = await authed(test.app, cookie, {
+    const sonarrView = await authed(test.app, cookie, {
       method: 'GET',
       url: `/api/services/${sonarr.id}/integration`
+    });
+    expect(sonarrView.statusCode).toBe(200);
+    expect(sonarrView.json().health).toMatchObject({
+      status: 'ok',
+      appName: 'Sonarr',
+      version: '4.0.12.2822'
+    });
+    expect(sonarrView.json().metrics).toEqual([
+      { label: 'Series', value: '2' },
+      { label: 'Missing', value: '3' },
+      { label: 'Monitored', value: '1' },
+      { label: 'On disk', value: '113.6 GB' }
+    ]);
+    expect(
+      sonarrView.json().sections.find((section: { title: string }) => section.title === 'Queue').items[0]
+    ).toMatchObject({
+      title: 'Severance',
+      subtitle: 'S02E01 · Downloading · qBittorrent',
+      meta: '42% · 2.4 GB left'
+    });
+    expect(
+      sonarrView.json().sections.find((section: { title: string }) => section.title === 'Missing episodes').items[0]
+    ).toMatchObject({ title: 'Severance', meta: '3 missing', tone: 'warn' });
+
+    const radarrView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${radarr.id}/integration`
+    });
+    expect(radarrView.statusCode).toBe(200);
+    expect(radarrView.json().health).toMatchObject({
+      status: 'ok',
+      appName: 'Radarr',
+      version: '5.14.0.9383'
+    });
+    expect(radarrView.json().metrics).toEqual([
+      { label: 'Movies', value: '2' },
+      { label: 'Missing', value: '1' },
+      { label: 'Monitored', value: '1' },
+      { label: 'On disk', value: '14.0 GB' }
+    ]);
+    expect(
+      radarrView.json().sections.find((section: { title: string }) => section.title === 'Health').items
+    ).toEqual([]);
+    expect(
+      radarrView.json().sections.find((section: { title: string }) => section.title === 'Queue').items[0]
+    ).toMatchObject({ title: 'Sinners', subtitle: 'Queued · SABnzbd' });
+
+    const unsupported = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${qbittorrent.id}/integration`
     });
     expect(unsupported.statusCode).toBe(400);
     expect(unsupported.json().error.code).toBe('not_integration_service');
@@ -737,7 +787,7 @@ describe('proactive notifications', () => {
     expect(memberItems[0]).toMatchObject({
       serviceName: 'Radarr',
       eventType: 'ServiceUnavailable',
-      url: `/library?service=${radarr.id}`
+      url: `/integration/${radarr.id}`
     });
 
     const restoredSonarr = await authed(test.app, cookie, {

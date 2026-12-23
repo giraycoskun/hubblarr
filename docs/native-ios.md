@@ -165,7 +165,7 @@ the server URL to your own gateway if needed.
 | Library | Combined Sonarr, Radarr, Grimmory and Audiobookshelf library with TV, Movies, Books and Audiobooks views shown for connected services, author/format metadata, search, service/missing/on-disk/watched filters, sorting by name/release date/added date/runtime, unreleased badges based on Radarr minimum availability, paginated poster grid, read-only book/audiobook details, video detail with seasons and per-season monitoring, monitor, automatic search, release search and grab, add media with quality/root/monitoring options, remove with optional files. |
 | Calendar | Configurable range, TV/movie filters, day grouping, deep links to detail. |
 | Downloads | qBittorrent/SABnzbd speed, free space, status counts, queue filters, pause/resume, recheck/reannounce, delete with optional files. |
-| Integrations | Seerr approvals/declines plus read-only Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma sections and metrics. |
+| Integrations | Seerr approvals/declines plus read-only Sonarr, Radarr, Bazarr, Prowlarr, Jellyfin, Audiobookshelf, Grimmory, Beszel and Uptime Kuma sections and metrics. |
 | Inbox | Unread filter, mark read/all, event-specific library/access icons, category preferences, local alert toggle, Web Push preferences for the PWA, and deep links to added media or affected services. |
 | Household | Owner service CRUD and connection tests, grouped service lists, service add picker and member grants matching the landing page, webhook URL copy/share/test, members, password reset, account password change, Face ID, sign-out and forget-server. |
 | Support | About, gateway version, source/docs/AltStore links, public integration request form, operator console link. |

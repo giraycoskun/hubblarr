@@ -1132,6 +1132,70 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     };
   });
 
+  app.get('/:app/api/v3/health', async (request, reply) => {
+    if (!checkArrAuth(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const appName = (request.params as { app: string }).app;
+    return appName === 'sonarr'
+      ? [
+          {
+            source: 'IndexerCheck',
+            type: 'warning',
+            message: 'Indexers are unavailable due to failures',
+            wikiUrl: 'https://wiki.servarr.com/sonarr/system'
+          }
+        ]
+      : [];
+  });
+
+  app.get('/:app/api/v3/queue', async (request, reply) => {
+    if (!checkArrAuth(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
+    const appName = (request.params as { app: string }).app;
+    const records =
+      appName === 'sonarr'
+        ? [
+            {
+              id: 101,
+              seriesId: 1,
+              episodeId: 201,
+              title: 'Severance.S02E01.1080p.WEB-DL',
+              status: 'downloading',
+              size: 4_500_000_000,
+              sizeleft: 2_610_000_000,
+              timeleft: '00:03:20',
+              downloadClient: 'qBittorrent',
+              indexer: 'Mock Indexer',
+              protocol: 'torrent',
+              series: { title: 'Severance' },
+              episode: {
+                title: 'Hello, Ms. Cobel',
+                seasonNumber: 2,
+                episodeNumber: 1
+              }
+            }
+          ]
+        : [
+            {
+              id: 201,
+              movieId: 2,
+              title: 'Sinners.2025.1080p.WEB-DL',
+              status: 'queued',
+              size: 4_299_161_600,
+              sizeleft: 4_299_161_600,
+              timeleft: '00:04:12',
+              downloadClient: 'SABnzbd',
+              indexer: 'Mock NZB',
+              protocol: 'usenet',
+              movie: { title: 'Sinners', year: 2025 }
+            }
+          ];
+    return {
+      page: 1,
+      pageSize: 8,
+      totalRecords: records.length,
+      records
+    };
+  });
+
   app.get('/:app/api/v3/series', async (request, reply) => {
     if (!checkArrAuth(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
     return state.series;

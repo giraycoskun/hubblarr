@@ -9,6 +9,17 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Sonarr and Radarr now have dedicated read-only integration pages in the web
+  and native iOS apps, showing health issues, download queue, missing episodes
+  or movies, recently added titles, root-folder storage and server version.
+
+### Changed
+
+- Sonarr and Radarr service tiles on the dashboard now open their integration
+  pages instead of jumping to the filtered Library.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed

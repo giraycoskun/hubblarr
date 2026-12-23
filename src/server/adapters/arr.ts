@@ -2,6 +2,10 @@ import type {
   ActionOutcome,
   AddOptions,
   CalendarEntry,
+  IntegrationItem,
+  IntegrationSection,
+  IntegrationSnapshot,
+  IntegrationTone,
   LibraryItem,
   LibraryItemDetail,
   LibrarySeason,
@@ -10,7 +14,7 @@ import type {
   OverviewStat,
   Release
 } from '../../shared/types';
-import { formatBytes } from '../../shared/format';
+import { formatBytes, formatDate } from '../../shared/format';
 import { cache, invalidateServiceCache, serviceCacheKey } from '../cache';
 import { UpstreamError } from '../errors';
 import { rememberLookup, recallLookup } from './lookup-cache';
@@ -135,9 +139,47 @@ interface RawRelease {
   quality?: { quality?: { name?: string } };
 }
 
+interface ArrHealthIssue {
+  source?: string;
+  type?: string;
+  message?: string;
+  wikiUrl?: string;
+}
+
+interface ArrQueueRecord {
+  id?: number;
+  title?: string;
+  status?: string;
+  size?: number;
+  sizeleft?: number;
+  downloadClient?: string;
+  series?: { title?: string };
+  episode?: { title?: string; seasonNumber?: number; episodeNumber?: number };
+  movie?: { title?: string; year?: number };
+}
+
+interface ArrQueueResponse {
+  totalRecords?: number;
+  records?: ArrQueueRecord[];
+}
+
+interface ArrRootFolder {
+  id?: number;
+  path?: string;
+  freeSpace?: number;
+}
+
+interface ArrSystemStatus {
+  appName?: string;
+  version?: string;
+  osName?: string;
+}
+
 const LIBRARY_TTL_MS = 20_000;
 const CALENDAR_TTL_MS = 60_000;
 const OPTIONS_TTL_MS = 5 * 60_000;
+const SHOWCASE_LIMIT = 6;
+const QUEUE_LIMIT = 8;
 
 function numberOrUndefined(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -231,6 +273,54 @@ function trackedMovieStats(raw: RawMovie): LibraryStats {
   return { total: 1, have, missing: have ? 0 : 1 };
 }
 
+function healthTone(type: string | undefined): IntegrationTone {
+  if (type === 'error') return 'error';
+  if (type === 'warning') return 'warn';
+  if (type === 'ok') return 'ok';
+  return 'info';
+}
+
+function queueStatusLabel(status: string | undefined): string {
+  if (!status) return 'Queued';
+  const labels: Record<string, string> = {
+    downloading: 'Downloading',
+    queued: 'Queued',
+    paused: 'Paused',
+    completed: 'Completed',
+    failed: 'Failed',
+    delay: 'Delayed',
+    importPending: 'Import pending',
+    importing: 'Importing'
+  };
+  return labels[status] ?? `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
+}
+
+function queueTone(status: string | undefined): IntegrationTone {
+  if (status === 'failed') return 'error';
+  if (status === 'paused' || status === 'delay') return 'warn';
+  if (status === 'completed') return 'ok';
+  return 'info';
+}
+
+function queueProgress(record: ArrQueueRecord): number | undefined {
+  if (typeof record.size !== 'number' || record.size <= 0) return undefined;
+  if (typeof record.sizeleft !== 'number') return undefined;
+  return Math.min(1, Math.max(0, (record.size - record.sizeleft) / record.size));
+}
+
+function mediaSubtitle(item: LibraryItem): string | undefined {
+  if (item.kind === 'series') {
+    return [item.year, `${item.stats.have}/${item.stats.total} episodes`].filter(Boolean).join(' · ');
+  }
+  return [item.year, item.quality].filter(Boolean).join(' · ') || undefined;
+}
+
+function timestamp(value: string | undefined): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 export class ArrAdapter implements ServiceAdapter {
   readonly type: 'sonarr' | 'radarr';
   private readonly apiBase: string;
@@ -297,8 +387,7 @@ export class ArrAdapter implements ServiceAdapter {
       .sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  async overview(): Promise<OverviewStat[]> {
-    const items = await this.library();
+  private metrics(items: LibraryItem[]): OverviewStat[] {
     const missing = items.reduce((sum, item) => sum + (item.stats.missing ?? 0), 0);
     const monitored = items.filter((item) => item.monitored).length;
     const size = items.reduce((sum, item) => sum + (item.stats.sizeBytes ?? 0), 0);
@@ -308,6 +397,161 @@ export class ArrAdapter implements ServiceAdapter {
       { label: 'Monitored', value: String(monitored) },
       { label: 'On disk', value: formatBytes(size) }
     ];
+  }
+
+  async overview(): Promise<OverviewStat[]> {
+    return this.metrics(await this.library());
+  }
+
+  async integration(): Promise<IntegrationSnapshot> {
+    const label = this.type === 'sonarr' ? 'Sonarr' : 'Radarr';
+    const queueParams =
+      this.type === 'sonarr'
+        ? { page: 1, pageSize: QUEUE_LIMIT, includeSeries: true, includeEpisode: true }
+        : { page: 1, pageSize: QUEUE_LIMIT, includeMovie: true };
+    const [items, health, queue, rootFolders, status] = await Promise.all([
+      this.library(),
+      this.get<ArrHealthIssue[]>('/health').catch(() => [] as ArrHealthIssue[]),
+      this.get<ArrQueueResponse>('/queue', queueParams).catch(
+        () => ({ records: [] }) as ArrQueueResponse
+      ),
+      this.get<ArrRootFolder[]>('/rootfolder').catch(() => [] as ArrRootFolder[]),
+      this.get<ArrSystemStatus>('/system/status').catch(() => ({}) as ArrSystemStatus)
+    ]);
+
+    const healthItems: IntegrationItem[] = (Array.isArray(health) ? health : []).map((issue) => ({
+      title: issue.source?.trim() || `${label} health issue`,
+      subtitle: issue.message?.trim() || 'Needs attention',
+      tone: healthTone(issue.type)
+    }));
+
+    const queueItems: IntegrationItem[] = (Array.isArray(queue.records) ? queue.records : [])
+      .slice(0, QUEUE_LIMIT)
+      .map((record) => {
+        const mediaTitle = record.series?.title?.trim() || record.movie?.title?.trim() || undefined;
+        const episode = record.episode;
+        const episodeTag =
+          episode?.seasonNumber !== undefined && episode?.episodeNumber !== undefined
+            ? `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
+            : episode?.title?.trim() || undefined;
+        const subtitle = [
+          episodeTag,
+          queueStatusLabel(record.status),
+          record.downloadClient?.trim() || undefined
+        ]
+          .filter((value): value is string => Boolean(value))
+          .join(' · ');
+        const progress = queueProgress(record);
+        const remaining =
+          typeof record.sizeleft === 'number' && record.sizeleft > 0
+            ? `${formatBytes(record.sizeleft)} left`
+            : undefined;
+        const meta = [
+          progress !== undefined ? `${Math.round(progress * 100)}%` : undefined,
+          remaining
+        ]
+          .filter((value): value is string => Boolean(value))
+          .join(' · ');
+        return {
+          title: mediaTitle || record.title?.trim() || 'Queue item',
+          ...(subtitle ? { subtitle } : {}),
+          ...(meta ? { meta } : {}),
+          tone: queueTone(record.status)
+        };
+      });
+
+    const missingItems: IntegrationItem[] = items
+      .filter((item) => (item.stats.missing ?? 0) > 0)
+      .sort(
+        (left, right) =>
+          (right.stats.missing ?? 0) - (left.stats.missing ?? 0) ||
+          left.title.localeCompare(right.title)
+      )
+      .slice(0, SHOWCASE_LIMIT)
+      .map((item) => {
+        const detail = mediaSubtitle(item);
+        const subtitle = [detail, item.monitored ? undefined : 'Unmonitored']
+          .filter((value): value is string => Boolean(value))
+          .join(' · ');
+        return {
+          title: item.title,
+          ...(subtitle ? { subtitle } : {}),
+          meta: item.kind === 'movie' ? 'Missing' : `${item.stats.missing ?? 0} missing`,
+          tone: 'warn' as const
+        };
+      });
+
+    const recentItems: IntegrationItem[] = items
+      .slice()
+      .sort(
+        (left, right) =>
+          timestamp(right.addedAt) - timestamp(left.addedAt) ||
+          left.title.localeCompare(right.title)
+      )
+      .slice(0, SHOWCASE_LIMIT)
+      .map((item) => {
+        const subtitle = mediaSubtitle(item);
+        const added = formatDate(item.addedAt);
+        return {
+          title: item.title,
+          ...(subtitle ? { subtitle } : {}),
+          ...(added !== '—' ? { meta: added } : {}),
+          tone: 'info' as const
+        };
+      });
+
+    const rootFolderItems: IntegrationItem[] = (
+      Array.isArray(rootFolders) ? rootFolders : []
+    ).map((folder) => {
+      const freeSpace = numberOrUndefined(folder.freeSpace);
+      return {
+        title: folder.path?.trim() || 'Root folder',
+        ...(freeSpace !== undefined ? { subtitle: `${formatBytes(freeSpace)} free` } : {}),
+        tone: freeSpace !== undefined && freeSpace <= 0 ? ('warn' as const) : ('ok' as const)
+      };
+    });
+
+    const sections: IntegrationSection[] = [
+      {
+        title: 'Health',
+        empty: `No ${label} health issues.`,
+        items: healthItems
+      },
+      {
+        title: 'Queue',
+        empty: `Nothing is queued in ${label}.`,
+        items: queueItems
+      },
+      {
+        title: this.type === 'sonarr' ? 'Missing episodes' : 'Missing movies',
+        empty: this.type === 'sonarr' ? 'No missing episodes.' : 'No missing movies.',
+        items: missingItems
+      },
+      {
+        title: 'Recently added',
+        empty: 'No titles in the library yet.',
+        items: recentItems
+      },
+      {
+        title: 'Root folders',
+        empty: 'No root folders configured.',
+        items: rootFolderItems
+      },
+      {
+        title: 'Server',
+        items: [
+          {
+            title: `${label} server`,
+            subtitle: [`Version ${status.version ?? 'unknown'}`, status.osName]
+              .filter((value): value is string => Boolean(value))
+              .join(' · '),
+            tone: 'ok'
+          }
+        ]
+      }
+    ];
+
+    return { metrics: this.metrics(items), sections };
   }
 
   private poster(images: ArrImage[] | undefined): string | undefined {

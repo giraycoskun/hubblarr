@@ -342,8 +342,6 @@ struct DashboardView: View {
 
     private func open(_ service: ServiceSummary) {
         switch service.type {
-        case .sonarr, .radarr:
-            app.open(.library(serviceId: service.id))
         case .qbittorrent, .sabnzbd:
             app.selectedTab = .downloads
         default:
@@ -429,7 +427,6 @@ private struct ServiceTile: View {
 
     private var destinationHint: String {
         switch entry.service.type {
-        case .sonarr, .radarr: "Opens library"
         case .qbittorrent, .sabnzbd: "Opens downloads"
         default: "Opens integration details"
         }

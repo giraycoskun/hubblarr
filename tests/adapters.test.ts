@@ -35,6 +35,55 @@ function setup(type: ServiceInput['type'], extra: Partial<ServiceInput> = {}) {
 }
 
 describe('Sonarr adapter', () => {
+  it('reports health, queue, missing episodes and recent activity for the integration view', async () => {
+    const { adapter } = setup('sonarr');
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toEqual([
+      { label: 'Series', value: '2' },
+      { label: 'Missing', value: '3' },
+      { label: 'Monitored', value: '1' },
+      { label: 'On disk', value: '113.6 GB' }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Health')!.items).toEqual([
+      {
+        title: 'IndexerCheck',
+        subtitle: 'Indexers are unavailable due to failures',
+        tone: 'warn'
+      }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Queue')!.items).toEqual([
+      {
+        title: 'Severance',
+        subtitle: 'S02E01 · Downloading · qBittorrent',
+        meta: '42% · 2.4 GB left',
+        tone: 'info'
+      }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Missing episodes')!.items).toEqual([
+      {
+        title: 'Severance',
+        subtitle: '2022 · 16/19 episodes',
+        meta: '3 missing',
+        tone: 'warn'
+      }
+    ]);
+    const recent = integration.sections.find((section) => section.title === 'Recently added')!;
+    expect(recent.items.map((item) => item.title)).toEqual(['Severance', 'Andor']);
+    expect(recent.items[0]).toMatchObject({
+      subtitle: '2022 · 16/19 episodes',
+      meta: expect.any(String),
+      tone: 'info'
+    });
+    expect(integration.sections.find((section) => section.title === 'Root folders')!.items).toEqual([
+      { title: '/mnt/media/tv', subtitle: '1.4 TB free', tone: 'ok' }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Sonarr server',
+      subtitle: 'Version 4.0.12.2822 · linux',
+      tone: 'ok'
+    });
+  });
+
   it('connects and normalizes the series library with real counts', async () => {
     const { adapter } = setup('sonarr');
     const ping = await adapter.ping();
@@ -145,6 +194,51 @@ describe('Sonarr adapter', () => {
 });
 
 describe('Radarr adapter', () => {
+  it('reports health, queue, missing movies and recent activity for the integration view', async () => {
+    const { adapter } = setup('radarr');
+    const integration = await adapter.integration!();
+    expect(integration.metrics).toEqual([
+      { label: 'Movies', value: '2' },
+      { label: 'Missing', value: '1' },
+      { label: 'Monitored', value: '1' },
+      { label: 'On disk', value: '14.0 GB' }
+    ]);
+    const health = integration.sections.find((section) => section.title === 'Health')!;
+    expect(health.empty).toBe('No Radarr health issues.');
+    expect(health.items).toEqual([]);
+    expect(integration.sections.find((section) => section.title === 'Queue')!.items).toEqual([
+      {
+        title: 'Sinners',
+        subtitle: 'Queued · SABnzbd',
+        meta: '0% · 4.0 GB left',
+        tone: 'info'
+      }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Missing movies')!.items).toEqual([
+      {
+        title: 'Sinners',
+        subtitle: '2025 · Unmonitored',
+        meta: 'Missing',
+        tone: 'warn'
+      }
+    ]);
+    const recent = integration.sections.find((section) => section.title === 'Recently added')!;
+    expect(recent.items.map((item) => item.title)).toEqual(['Sinners', 'Dune: Part Two']);
+    expect(recent.items[1]).toMatchObject({
+      subtitle: '2024 · Bluray-1080p',
+      meta: expect.any(String),
+      tone: 'info'
+    });
+    expect(integration.sections.find((section) => section.title === 'Root folders')!.items).toEqual([
+      { title: '/mnt/media/movies', subtitle: '1.4 TB free', tone: 'ok' }
+    ]);
+    expect(integration.sections.find((section) => section.title === 'Server')!.items[0]).toMatchObject({
+      title: 'Radarr server',
+      subtitle: 'Version 5.14.0.9383 · linux',
+      tone: 'ok'
+    });
+  });
+
   it('connects, normalizes movies and supports calendar, lookup, add, monitor and remove', async () => {
     const { adapter } = setup('radarr');
     expect(await adapter.ping()).toMatchObject({ appName: 'Radarr', version: '5.14.0.9383' });
