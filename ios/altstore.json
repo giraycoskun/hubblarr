@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.3/Hubblarr.ipa",
+          "size": 1342300,
+          "version": "0.5.3",
+          "date": "2026-12-24T08:31:45Z",
+          "localizedDescription": "Movie details now include a View on Letterboxd link when a TMDB or IMDb ID\nis available.\nJellyfin Active streams now counts only sessions that are playing, while\npaused sessions remain visible in Active sessions with a Paused status and\nidle clients without a playing item are excluded.\nGrimmory books and audiobooks now load their covers through the\nauthenticated gateway image proxy.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.2/Hubblarr.ipa",
           "size": 1338156,
           "version": "0.5.2",
