@@ -9,8 +9,19 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
+### Added
+
+- Movie details in the web app and native iOS app now include a View on
+  Letterboxd link for titles with a TMDB or IMDb ID.
+
 ### Fixed
 
+- Jellyfin Active streams now counts only sessions that are playing; paused
+  sessions remain visible in Active sessions with a Paused status, idle
+  clients without a playing item are excluded, and Active streams is shown
+  first among the Jellyfin metrics.
 - Grimmory books and audiobooks now show their covers in the PWA and native
   iOS app through an authenticated gateway proxy.
 

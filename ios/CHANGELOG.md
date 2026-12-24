@@ -6,6 +6,21 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
+### Added
+
+- Movie details now include a View on Letterboxd link when a TMDB or IMDb ID
+  is available.
+
+### Fixed
+
+- Jellyfin Active streams now counts only sessions that are playing, while
+  paused sessions remain visible in Active sessions with a Paused status and
+  idle clients without a playing item are excluded.
+- Grimmory books and audiobooks now load their covers through the
+  authenticated gateway image proxy.
+
 ## [0.5.2] - 2026-12-23
 
 ### Added
