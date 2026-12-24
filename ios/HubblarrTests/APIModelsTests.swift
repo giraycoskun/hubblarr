@@ -242,6 +242,48 @@ final class APIModelsTests: XCTestCase {
         XCTAssertTrue(detail.tracked.total == 0)
     }
 
+    func testMovieDetailBuildsLetterboxdURLFromStableIDs() throws {
+        let withBoth = try movieDetail(tmdbId: 639, imdbId: "tt0098635")
+        XCTAssertEqual(withBoth.letterboxdURL?.absoluteString, "https://letterboxd.com/tmdb/639/")
+
+        let imdbOnly = try movieDetail(imdbId: " TT0098635 ")
+        XCTAssertEqual(imdbOnly.letterboxdURL?.absoluteString, "https://letterboxd.com/imdb/tt0098635/")
+
+        let fallback = try movieDetail(tmdbId: 0, imdbId: "tt0098635")
+        XCTAssertEqual(fallback.letterboxdURL?.absoluteString, "https://letterboxd.com/imdb/tt0098635/")
+
+        let noIDs = try movieDetail()
+        XCTAssertNil(noIDs.letterboxdURL)
+
+        let invalidIMDb = try movieDetail(imdbId: "not-an-id")
+        XCTAssertNil(invalidIMDb.letterboxdURL)
+
+        let series = try movieDetail(tmdbId: 1396, kind: .series)
+        XCTAssertNil(series.letterboxdURL)
+    }
+
+    private func movieDetail(
+        tmdbId: Int? = nil,
+        imdbId: String? = nil,
+        kind: MediaKind = .movie
+    ) throws -> LibraryItemDetail {
+        var payload: [String: Any] = [
+            "key": "service:movie:1",
+            "serviceId": "service",
+            "serviceName": "Radarr",
+            "serviceType": "radarr",
+            "upstreamId": 1,
+            "kind": kind.rawValue,
+            "title": "When Harry Met Sally...",
+            "monitored": true,
+            "stats": [:]
+        ]
+        if let tmdbId { payload["tmdbId"] = tmdbId }
+        if let imdbId { payload["imdbId"] = imdbId }
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        return try JSONDecoder().decode(LibraryItemDetail.self, from: data)
+    }
+
     func testCalendarFromGateway() throws {
         let calendar = try Fixture.decode(CalendarResponse.self, "calendar")
         XCTAssertFalse(calendar.entries.isEmpty)

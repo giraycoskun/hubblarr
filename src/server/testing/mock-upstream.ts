@@ -353,6 +353,7 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         runtime: 166,
         added: '2024-05-01T10:00:00Z',
         tmdbId: 693134,
+        imdbId: 'tt15239678',
         sizeOnDisk: 15_000_000_000,
         digitalRelease: dateDaysFromNow(1),
         inCinemas: dateDaysFromNow(-20),

@@ -138,22 +138,36 @@ struct MediaDetailView: View {
     }
 
     private func actions(_ item: LibraryItemDetail) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            actionButton(
-                title: item.monitored ? "Unmonitor" : "Monitor",
-                symbol: item.monitored ? "eye.slash" : "eye",
-                busy: busyAction == "monitor"
-            ) {
-                Task { await toggleMonitor(item) }
+        VStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                actionButton(
+                    title: item.monitored ? "Unmonitor" : "Monitor",
+                    symbol: item.monitored ? "eye.slash" : "eye",
+                    busy: busyAction == "monitor"
+                ) {
+                    Task { await toggleMonitor(item) }
+                }
+                actionButton(title: "Search", symbol: "magnifyingglass", busy: busyAction == "search") {
+                    Task { await search(item) }
+                }
+                actionButton(title: "Releases", symbol: "list.bullet.rectangle", busy: false) {
+                    releasesPresented = true
+                }
+                actionButton(title: "Remove", symbol: "trash", busy: false, destructive: true) {
+                    removePresented = true
+                }
             }
-            actionButton(title: "Search", symbol: "magnifyingglass", busy: busyAction == "search") {
-                Task { await search(item) }
-            }
-            actionButton(title: "Releases", symbol: "list.bullet.rectangle", busy: false) {
-                releasesPresented = true
-            }
-            actionButton(title: "Remove", symbol: "trash", busy: false, destructive: true) {
-                removePresented = true
+            if let url = item.letterboxdURL {
+                Link(destination: url) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "arrow.up.right.square")
+                        Text("View on Letterboxd")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ActionButtonStyle())
+                .accessibilityIdentifier("media-letterboxd-link")
+                .accessibilityLabel("View \(item.title) on Letterboxd")
             }
         }
     }

@@ -1414,6 +1414,17 @@ describe('dashboard, library and calendar', () => {
     expect(detail.json().seasons).toHaveLength(2);
     expect(detail.json().network).toBe('Apple TV+');
 
+    const movieDetail = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${radarr.id}/library/1`
+    });
+    expect(movieDetail.statusCode).toBe(200);
+    expect(movieDetail.json()).toMatchObject({
+      title: 'Dune: Part Two',
+      tmdbId: 693134,
+      imdbId: 'tt15239678'
+    });
+
     const calendar = await authed(test.app, cookie, { method: 'GET', url: '/api/calendar' });
     expect(calendar.statusCode).toBe(200);
     const entries = calendar.json().entries as { date: string }[];

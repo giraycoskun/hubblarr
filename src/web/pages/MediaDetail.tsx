@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, ListVideo, Loader2, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Eye, EyeOff, ListVideo, Loader2, Search, Trash2 } from 'lucide-react';
 import type { Release } from '../../shared/types';
 import { formatBytes, formatDate, isUnreleased } from '../../shared/format';
+import { letterboxdUrl } from '../../shared/letterboxd';
 import { api } from '../api';
 import { errorText } from '../lib';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -172,6 +173,7 @@ export function MediaDetail() {
   ]
     .filter(Boolean)
     .join(' · ');
+  const letterboxd = letterboxdUrl(data);
 
   return (
     <div className="detail-page">
@@ -239,6 +241,18 @@ export function MediaDetail() {
             >
               Remove
             </Button>
+            {letterboxd ? (
+              <a
+                className="btn btn-secondary btn-md"
+                href={letterboxd}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`View ${data.title} on Letterboxd`}
+              >
+                <ExternalLink size={17} aria-hidden="true" />
+                <span>View on Letterboxd</span>
+              </a>
+            ) : null}
           </div>
         ) : null}
 

@@ -525,6 +525,8 @@ struct LibraryItemDetail: Codable, Sendable {
     let addedAt: String?
     let genres: [String]?
     let runtime: Int?
+    let tmdbId: Int?
+    let imdbId: String?
     let stats: LibraryStats
     let trackedStats: LibraryStats?
     let seasons: [LibrarySeason]?
@@ -532,6 +534,17 @@ struct LibraryItemDetail: Codable, Sendable {
     let studio: String?
 
     var tracked: LibraryStats { trackedStats ?? stats }
+
+    var letterboxdURL: URL? {
+        guard kind == .movie else { return nil }
+        if let tmdbId, tmdbId > 0 {
+            return URL(string: "https://letterboxd.com/tmdb/\(tmdbId)/")
+        }
+        guard let imdbId else { return nil }
+        let normalized = imdbId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.range(of: #"^tt\d+$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://letterboxd.com/imdb/\(normalized)/")
+    }
 }
 
 struct ServiceError: Codable, Identifiable, Sendable {
