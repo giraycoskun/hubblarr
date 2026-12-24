@@ -819,7 +819,7 @@ describe('Grimmory adapter', () => {
   });
 
   it('normalizes books and audiobooks into library items and details', async () => {
-    const { adapter } = setup('grimmory');
+    const { adapter, service } = setup('grimmory');
     const items = await adapter.library!();
     expect(items).toHaveLength(14);
     expect(items.filter((item) => item.kind === 'book')).toHaveLength(10);
@@ -831,6 +831,7 @@ describe('Grimmory adapter', () => {
       author: 'Patrick Rothfuss',
       year: 2007,
       quality: 'EPUB',
+      poster: `/api/services/${service.id}/image?path=${encodeURIComponent('/api/v1/media/book/1/cover')}&v=${encodeURIComponent('2026-01-15T10:00:00Z')}`,
       hasFile: true,
       monitored: true,
       stats: { total: 1, have: 1, missing: 0, sizeBytes: 2_457_600 }
@@ -841,13 +842,21 @@ describe('Grimmory adapter', () => {
       title: 'The Name of the Wind',
       author: 'Patrick Rothfuss',
       kind: 'book',
-      overview: 'A young arcanist recounts how he became a legend.'
+      overview: 'A young arcanist recounts how he became a legend.',
+      poster: wind.poster
     });
     expect(items.find((item) => item.title === 'Dune')).toMatchObject({
       kind: 'audiobook',
       author: 'Frank Herbert',
-      quality: 'Audiobook'
+      quality: 'Audiobook',
+      poster: `/api/services/${service.id}/image?path=${encodeURIComponent('/api/v1/media/book/11/audiobook-cover')}&v=${encodeURIComponent('2026-01-16T10:00:00Z')}`
     });
+
+    expect(await adapter.imagePath!('/api/v1/media/book/1/cover')).toEqual({
+      url: `${mock.url}/grimmory/api/v1/media/book/1/cover`,
+      headers: { Accept: 'image/*', Authorization: 'Bearer mock-grimmory-token' }
+    });
+    await expect(adapter.imagePath!('/api/v1/books/1')).rejects.toThrow(/invalid image path/i);
   });
 
   it('reports a rejected login clearly', async () => {

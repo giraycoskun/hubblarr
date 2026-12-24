@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import { deflateSync } from 'node:zlib';
 
 export interface MockTorrent {
   hash: string;
@@ -78,6 +79,75 @@ const TINY_PNG = Buffer.from(
   'base64'
 );
 
+const GRIMMORY_COVER_COLORS: readonly [number, number, number][] = [
+  [0x3b, 0x82, 0xf6],
+  [0xf5, 0x9e, 0x0b],
+  [0x10, 0xb9, 0x81],
+  [0xef, 0x44, 0x44],
+  [0x8b, 0x5c, 0xf6],
+  [0xec, 0x48, 0x99],
+  [0x14, 0xb8, 0xa6],
+  [0xf9, 0x73, 0x16]
+];
+
+const grimmoryCoverCache = new Map<number, Buffer>();
+
+function crc32(buffer: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Uint8Array): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const name = Buffer.from(type, 'ascii');
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(Buffer.concat([name, data])));
+  return Buffer.concat([length, name, data, checksum]);
+}
+
+function grimmoryCoverImage(bookId: number): Buffer {
+  const cached = grimmoryCoverCache.get(bookId);
+  if (cached) return cached;
+
+  const width = 160;
+  const height = 240;
+  const [r, g, b] = GRIMMORY_COVER_COLORS[(bookId - 1) % GRIMMORY_COVER_COLORS.length]!;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (width * 3 + 1);
+    raw[rowStart] = 0;
+    for (let x = 0; x < width; x += 1) {
+      const shade = 0.42 + (y / height) * 0.5;
+      const spine = x < 12 ? 0.62 : 1;
+      const band = y > 32 && y < 84 ? 1.4 : 1;
+      const offset = rowStart + 1 + x * 3;
+      raw[offset] = Math.min(255, Math.round(r * shade * spine * band));
+      raw[offset + 1] = Math.min(255, Math.round(g * shade * spine * band));
+      raw[offset + 2] = Math.min(255, Math.round(b * shade * spine * band));
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ]);
+  grimmoryCoverCache.set(bookId, png);
+  return png;
+}
+
 function grimmoryBook(input: {
   id: number;
   title: string;
@@ -110,7 +180,10 @@ function grimmoryBook(input: {
       authors: [input.author],
       publishedDate: input.publishedDate,
       description: input.description,
-      categories: input.categories
+      categories: input.categories,
+      ...(input.bookType === 'AUDIOBOOK'
+        ? { audiobookCoverUpdatedOn: '2026-01-16T10:00:00Z' }
+        : { coverUpdatedOn: '2026-01-15T10:00:00Z' })
     },
     ...(input.readStatus ? { readStatus: input.readStatus } : {})
   };
@@ -914,6 +987,22 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     const book = grimmoryBooks.find((entry) => entry.id === id);
     if (!book) return reply.code(404).send({ message: 'Book not found' });
     return book;
+  });
+
+  app.get('/grimmory/api/v1/media/book/:id/:kind', async (request, reply) => {
+    const token = (request.query as { token?: string } | undefined)?.token;
+    if (!hasGrimmoryToken(request.headers) && token !== GRIMMORY_TOKEN) {
+      return reply.code(401).send({ message: 'Unauthorized' });
+    }
+    const { id, kind } = request.params as { id: string; kind: string };
+    const book = grimmoryBooks.find((entry) => String(entry.id) === id);
+    if (!book) return reply.code(404).send({ message: 'Book not found' });
+    const audiobook = book.primaryFile.bookType === 'AUDIOBOOK';
+    const validKinds = audiobook
+      ? new Set(['audiobook-cover', 'audiobook-thumbnail'])
+      : new Set(['cover', 'thumbnail']);
+    if (!validKinds.has(kind)) return reply.code(404).send({ message: 'Cover not found' });
+    return reply.header('content-type', 'image/png').send(grimmoryCoverImage(book.id));
   });
 
   app.get('/grimmory/api/v1/app/books/continue-reading', async (request, reply) => {

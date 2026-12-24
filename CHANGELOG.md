@@ -9,6 +9,11 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Fixed
+
+- Grimmory books and audiobooks now show their covers in the PWA and native
+  iOS app through an authenticated gateway proxy.
+
 ## [0.5.2] - 2026-12-23
 
 ### Added

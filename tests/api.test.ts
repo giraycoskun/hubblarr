@@ -1380,6 +1380,30 @@ describe('dashboard, library and calendar', () => {
     const wind = grimmoryBooks
       .json()
       .items.find((item: { title: string }) => item.title === 'The Name of the Wind');
+    expect(wind.poster).toBe(
+      `/api/services/${grimmory.id}/image?path=${encodeURIComponent('/api/v1/media/book/1/cover')}&v=${encodeURIComponent('2026-01-15T10:00:00Z')}`
+    );
+    const grimmoryCover = await authed(test.app, cookie, { method: 'GET', url: wind.poster });
+    expect(grimmoryCover.statusCode).toBe(200);
+    expect(grimmoryCover.headers['content-type']).toContain('image/png');
+    expect(grimmoryCover.rawPayload.length).toBeGreaterThan(0);
+
+    const dune = audiobooks
+      .json()
+      .items.find((item: { title: string; kind: string }) => item.title === 'Dune' && item.kind === 'audiobook');
+    expect(dune.poster).toBe(
+      `/api/services/${grimmory.id}/image?path=${encodeURIComponent('/api/v1/media/book/11/audiobook-cover')}&v=${encodeURIComponent('2026-01-16T10:00:00Z')}`
+    );
+    const grimmoryAudiobookCover = await authed(test.app, cookie, { method: 'GET', url: dune.poster });
+    expect(grimmoryAudiobookCover.statusCode).toBe(200);
+    expect(grimmoryAudiobookCover.headers['content-type']).toContain('image/png');
+
+    const invalidGrimmoryCover = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${grimmory.id}/image?path=${encodeURIComponent('/api/v1/books/1')}`
+    });
+    expect(invalidGrimmoryCover.statusCode).toBe(400);
+
     const grimmoryDetail = await authed(test.app, cookie, {
       method: 'GET',
       url: `/api/services/${grimmory.id}/library/${wind.upstreamId}`
@@ -1388,7 +1412,8 @@ describe('dashboard, library and calendar', () => {
     expect(grimmoryDetail.json()).toMatchObject({
       title: 'The Name of the Wind',
       author: 'Patrick Rothfuss',
-      kind: 'book'
+      kind: 'book',
+      poster: wind.poster
     });
 
     const cover = await authed(test.app, cookie, {

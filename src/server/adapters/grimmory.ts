@@ -69,6 +69,8 @@ interface GrimmoryBookMetadata {
   description?: string;
   publishedDate?: string;
   categories?: string[];
+  coverUpdatedOn?: string;
+  audiobookCoverUpdatedOn?: string;
 }
 
 interface GrimmoryBook {
@@ -373,6 +375,15 @@ export class GrimmoryAdapter implements ServiceAdapter {
           .map((genre) => textOrUndefined(genre))
           .filter((genre): genre is string => Boolean(genre))
       : undefined;
+    const coverUpdatedOn = textOrUndefined(metadata?.coverUpdatedOn);
+    const audiobookCoverUpdatedOn = textOrUndefined(metadata?.audiobookCoverUpdatedOn);
+    const useAudiobookCover =
+      kind === 'audiobook' && (audiobookCoverUpdatedOn !== undefined || coverUpdatedOn === undefined);
+    const coverVersion = useAudiobookCover ? audiobookCoverUpdatedOn : coverUpdatedOn;
+    const coverPath = `/api/v1/media/book/${id}/${useAudiobookCover ? 'audiobook-cover' : 'cover'}`;
+    const poster = `/api/services/${this.service.id}/image?path=${encodeURIComponent(coverPath)}${
+      coverVersion ? `&v=${encodeURIComponent(coverVersion)}` : ''
+    }`;
     return {
       key: `${this.service.id}:${kind}:${id}`,
       serviceId: this.service.id,
@@ -384,6 +395,7 @@ export class GrimmoryAdapter implements ServiceAdapter {
       author: authorLine(metadata?.authors),
       year: yearFrom(metadata?.publishedDate),
       overview: textOrUndefined(metadata?.description) ?? textOrUndefined(metadata?.subtitle),
+      poster,
       monitored: true,
       hasFile: Boolean(file),
       status: textOrUndefined(raw.readStatus),
@@ -415,6 +427,17 @@ export class GrimmoryAdapter implements ServiceAdapter {
     );
     const normalized = detail ? this.normalizeBook(detail) : undefined;
     return normalized ? { ...match, ...normalized } : { ...match };
+  }
+
+  async imagePath(path: string): Promise<{ url: string; headers: Record<string, string> }> {
+    if (!path.startsWith('/api/v1/media/') || path.includes('..')) {
+      throw new UpstreamError(this.service.name, 400, 'Invalid image path', 'invalid');
+    }
+    const session = await this.session();
+    return {
+      url: `${this.apiBase}${path}`,
+      headers: { Accept: 'image/*', Authorization: `Bearer ${session.accessToken}` }
+    };
   }
 
   async integration(): Promise<IntegrationSnapshot> {
