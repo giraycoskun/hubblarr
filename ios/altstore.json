@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.4/Hubblarr.ipa",
+          "size": 1329744,
+          "version": "0.5.4",
+          "date": "2026-12-27T15:02:43Z",
+          "localizedDescription": "Beszel setup and editing now use the Beszel account email and password\ninstead of an API key, with support for entering the 6-digit email MFA code\nwhen the account requires it. Existing API-key connections remain editable\nand ask for an email and password to switch to password sign-in.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.3/Hubblarr.ipa",
           "size": 1342300,
           "version": "0.5.3",
