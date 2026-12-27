@@ -195,6 +195,33 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(items["page"], "2")
     }
 
+    func testBeszelUsesEmailAndPasswordSignIn() {
+        if case .login = ServiceType.beszel.meta.credential {} else {
+            XCTFail("Beszel should use username/password login credentials")
+        }
+        XCTAssertEqual(ServiceType.beszel.loginLabel, "Email")
+        XCTAssertEqual(ServiceType.beszel.loginPlaceholder, "you@example.com")
+        XCTAssertNotNil(ServiceType.beszel.loginHint)
+        XCTAssertEqual(ServiceType.grimmory.loginLabel, "Username")
+        XCTAssertEqual(ServiceType.grimmory.loginPlaceholder, "admin")
+    }
+
+    func testServiceTestResultDecodesMfaChallenge() throws {
+        let payload = Data(#"""
+        {
+          "ok": false,
+          "latencyMs": 18,
+          "message": "Beszel sent a 6-digit MFA code to your email.",
+          "mfaRequired": true,
+          "mfaChallenge": { "otpId": "otp-123" }
+        }
+        """#.utf8)
+        let result = try JSONDecoder().decode(ServiceTestResult.self, from: payload)
+        XCTAssertFalse(result.ok)
+        XCTAssertEqual(result.mfaRequired, true)
+        XCTAssertEqual(result.mfaChallenge?.otpId, "otp-123")
+    }
+
     func testServiceGroupingMatchesLandingPage() {
         let grouped = Dictionary(grouping: ServiceType.selectable, by: { $0.meta.group })
         XCTAssertEqual(grouped[.media]?.map(\.rawValue).sorted(), [

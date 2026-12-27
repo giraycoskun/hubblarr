@@ -46,6 +46,17 @@ export interface DownloadActionPayload {
   deleteFiles?: boolean;
 }
 
+export interface AdapterMfaOptions {
+  requestOtp?: boolean;
+  code?: string;
+  otpId?: string;
+}
+
+export interface AdapterOptions {
+  mfa?: AdapterMfaOptions;
+  persistSessionToken?: (value: string | undefined) => void;
+}
+
 export interface ServiceAdapter {
   readonly type: ServiceType;
   ping(): Promise<AdapterPing>;

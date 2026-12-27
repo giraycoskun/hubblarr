@@ -22,6 +22,17 @@ export class UpstreamError extends Error {
   }
 }
 
+export class MfaRequiredError extends UpstreamError {
+  constructor(
+    serviceName: string,
+    message: string,
+    readonly challenge: { otpId: string }
+  ) {
+    super(serviceName, 401, message, 'auth');
+    this.name = 'MfaRequiredError';
+  }
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);

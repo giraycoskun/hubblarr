@@ -15,6 +15,8 @@ struct ServiceEditorView: View {
     @State private var apiKey = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var mfaCode = ""
+    @State private var mfaChallenge: ServiceMfaChallenge?
     @State private var enabled = true
     @State private var headersText = ""
     @State private var loading = true
@@ -37,6 +39,12 @@ struct ServiceEditorView: View {
 
     private var urlPlaceholder: String { type.urlPlaceholder }
     private var apiKeyPlaceholder: String { type.apiKeyHelp }
+    private var hasSavedLogin: Bool {
+        editing && !(loadedService?.username ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    private var legacyBeszelConnection: Bool {
+        editing && type == .beszel && !hasSavedLogin
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -92,6 +100,10 @@ struct ServiceEditorView: View {
             withAnimation(.easeOut(duration: 0.18)) {
                 proxy.scrollTo("editorTop", anchor: .top)
             }
+        }
+        .onChange(of: mfaCode) { _, value in
+            let digits = String(value.filter { $0.isNumber }.prefix(6))
+            if digits != value { mfaCode = digits }
         }
         }
     }
@@ -154,6 +166,8 @@ struct ServiceEditorView: View {
                                     apiKey = ""
                                     username = ""
                                     password = ""
+                                    mfaCode = ""
+                                    mfaChallenge = nil
                                     testResult = nil
                                     choosingType = false
                                     if name.trimmingCharacters(in: .whitespaces).isEmpty || name == previousDefault {
@@ -231,15 +245,47 @@ struct ServiceEditorView: View {
                     .foregroundStyle(AppTheme.textFaint)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if type.meta.credential == .login {
-                FormField(title: "Username", text: $username, placeholder: "admin", capitalization: .never)
+                FormField(
+                    title: type.loginLabel,
+                    text: $username,
+                    placeholder: type.loginPlaceholder,
+                    keyboard: type == .beszel ? .emailAddress : .default,
+                    capitalization: .never
+                )
                 FormField(
                     title: "Password",
                     text: $password,
-                    placeholder: editing ? "Leave blank to keep" : "Your password",
+                    placeholder: hasSavedLogin ? "Leave blank to keep" : "Your password",
                     secure: true
                 )
-                if editing {
+                if let loginHint = type.loginHint {
+                    Text(loginHint)
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if legacyBeszelConnection {
+                    Text("This connection was saved with an API key. Enter your Beszel email and password to switch to password sign-in; the old key is removed when you save.")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if editing {
                     Text("Leave the password blank to keep the current one.")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if type == .beszel {
+                    FormField(
+                        title: "MFA code (optional)",
+                        text: $mfaCode,
+                        placeholder: "6-digit code from email",
+                        keyboard: .numberPad,
+                        capitalization: .never
+                    )
+                    Text(mfaChallenge == nil
+                        ? "If MFA is enabled, leave this blank and test or save to send a code to your Beszel email, then enter the 6-digit code here."
+                        : "Code sent to your Beszel email. Enter the latest 6-digit code before it expires.")
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textFaint)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -410,9 +456,8 @@ struct ServiceEditorView: View {
         if type.meta.credential == .apiKey {
             return editing || !apiKey.trimmingCharacters(in: .whitespaces).isEmpty
         }
-        return editing
-            ? !username.trimmingCharacters(in: .whitespaces).isEmpty
-            : (!username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty)
+        let usernameEntered = !username.trimmingCharacters(in: .whitespaces).isEmpty
+        return usernameEntered && (hasSavedLogin || !password.isEmpty)
     }
 
     private func load() async {
@@ -456,6 +501,7 @@ struct ServiceEditorView: View {
 
     private func draftPatch() throws -> ServicePatch {
         let headers = try parseHeaders()
+        let code = mfaCode.trimmingCharacters(in: .whitespaces)
         return ServicePatch(
             name: name.trimmingCharacters(in: .whitespaces),
             type: nil,
@@ -464,8 +510,21 @@ struct ServiceEditorView: View {
             username: username.trimmingCharacters(in: .whitespaces).isEmpty ? nil : username.trimmingCharacters(in: .whitespaces),
             password: password.isEmpty ? nil : password,
             headers: headers,
-            enabled: enabled
+            enabled: enabled,
+            mfaCode: type == .beszel && !code.isEmpty ? code : nil,
+            otpId: type == .beszel && !code.isEmpty ? mfaChallenge?.otpId : nil
         )
+    }
+
+    private func applyTestResult(_ result: ServiceTestResult) {
+        testResult = result
+        if result.mfaRequired == true, let challenge = result.mfaChallenge {
+            mfaChallenge = challenge
+            mfaCode = ""
+        } else if result.ok {
+            mfaChallenge = nil
+            mfaCode = ""
+        }
     }
 
     private func save() async {
@@ -521,9 +580,9 @@ struct ServiceEditorView: View {
                 dismiss()
                 return
             }
-            let result = try await app.client.testService(id: savedId)
+            let result = try await app.client.testService(id: savedId, draft: try draftPatch())
             app.updateServiceHealth(result, for: savedId)
-            testResult = result
+            applyTestResult(result)
             if result.ok {
                 let connected = [result.appName ?? serviceName, result.version]
                     .compactMap { $0 }
@@ -548,7 +607,8 @@ struct ServiceEditorView: View {
         defer { testing = false }
         do {
             let patch = try draftPatch()
-            testResult = try await app.client.testService(id: serviceId, draft: patch)
+            let result = try await app.client.testService(id: serviceId, draft: patch)
+            applyTestResult(result)
         } catch let error as HeaderError {
             self.error = error.message
         } catch {
@@ -588,11 +648,15 @@ struct ServiceEditorView: View {
     }
 
     private func testBanner(_ result: ServiceTestResult) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: result.ok ? "checkmark.seal.fill" : "xmark.octagon.fill")
-                .foregroundStyle(result.ok ? AppTheme.success : AppTheme.danger)
+        let mfaRequired = result.mfaRequired == true
+        let tone = result.ok ? AppTheme.success : mfaRequired ? AppTheme.warning : AppTheme.danger
+        return HStack(alignment: .top, spacing: 9) {
+            Image(systemName: result.ok ? "checkmark.seal.fill" : mfaRequired ? "key.fill" : "xmark.octagon.fill")
+                .foregroundStyle(tone)
             VStack(alignment: .leading, spacing: 2) {
-                Text(result.ok ? "Connected to \(result.appName ?? "service")" : "Connection failed")
+                Text(result.ok
+                    ? "Connected to \(result.appName ?? "service")"
+                    : mfaRequired ? "MFA code required" : "Connection failed")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.text)
                 Text(result.ok
@@ -604,10 +668,10 @@ struct ServiceEditorView: View {
             Spacer()
         }
         .padding(13)
-        .background((result.ok ? AppTheme.success : AppTheme.danger).opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder((result.ok ? AppTheme.success : AppTheme.danger).opacity(0.18), lineWidth: 1)
+                .strokeBorder(tone.opacity(0.18), lineWidth: 1)
         }
     }
 }

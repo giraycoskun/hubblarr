@@ -8,7 +8,7 @@ process.env.HUBBLARR_SERVE_STATIC = 'true';
 process.env.HUBBLARR_SECURE_COOKIES = process.env.HUBBLARR_SECURE_COOKIES ?? 'false';
 process.env.NODE_ENV = process.env.NODE_ENV ?? 'production';
 
-const { startMockUpstream } = await import('../src/server/testing/mock-upstream');
+const { startMockUpstream, BESZEL_EMAIL, BESZEL_PASSWORD } = await import('../src/server/testing/mock-upstream');
 const { loadConfig } = await import('../src/server/config');
 const { Db } = await import('../src/server/db');
 const { buildApp } = await import('../src/server/app');
@@ -99,7 +99,8 @@ if (context.store.listServices().length === 0) {
     name: 'Beszel',
     type: 'beszel',
     baseUrl: `${mock.url}/beszel`,
-    apiKey: 'test-api-key'
+    username: BESZEL_EMAIL,
+    password: BESZEL_PASSWORD
   });
   context.store.createService({
     name: 'Uptime Kuma',

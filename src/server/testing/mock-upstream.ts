@@ -48,6 +48,14 @@ export interface MockState {
   addedSeries: Record<string, unknown>[];
   addedMovies: Record<string, unknown>[];
   jellyfinPlayed: MockJellyfinItem[];
+  beszelLogins: number;
+  beszelRefreshes: number;
+  beszelTokens: string[];
+  beszelTokenSequence: number;
+  beszelTokenTtlSeconds: number;
+  beszelMfaId: string;
+  beszelOtpId: string;
+  beszelOtpRequests: number;
 }
 
 export interface MockUpstream {
@@ -63,6 +71,10 @@ const QBIT_PASS = 'adminadmin';
 const GRIMMORY_USER = 'admin';
 const GRIMMORY_PASS = 'adminadmin';
 const GRIMMORY_TOKEN = 'mock-grimmory-token';
+export const BESZEL_EMAIL = 'admin@example.com';
+export const BESZEL_PASSWORD = 'adminadmin';
+export const BESZEL_MFA_EMAIL = 'mfa@example.com';
+export const BESZEL_OTP_CODE = '123456';
 const DAY = 24 * 60 * 60 * 1000;
 
 function isoDaysFromNow(days: number): string {
@@ -539,7 +551,15 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
         ProviderIds: { Tvdb: '371980' },
         UserData: { Played: true }
       }
-    ]
+    ],
+    beszelLogins: 0,
+    beszelRefreshes: 0,
+    beszelTokens: [],
+    beszelTokenSequence: 0,
+    beszelTokenTtlSeconds: 3600,
+    beszelMfaId: '',
+    beszelOtpId: '',
+    beszelOtpRequests: 0
   };
 
   function checkArrAuth(headers: Record<string, unknown>): boolean {
@@ -566,12 +586,100 @@ export async function startMockUpstream(port = 0): Promise<MockUpstream> {
     return String(headers.authorization ?? '') === `Bearer ${GRIMMORY_TOKEN}`;
   }
 
+  function beszelSessionToken(): string {
+    state.beszelTokenSequence += 1;
+    const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(
+      JSON.stringify({
+        id: 'user-beszel',
+        type: 'auth',
+        refreshable: true,
+        exp: Math.floor(Date.now() / 1000) + state.beszelTokenTtlSeconds,
+        sequence: state.beszelTokenSequence
+      })
+    ).toString('base64url');
+    return `${header}.${payload}.mock-signature`;
+  }
+
   function hasBeszelToken(headers: Record<string, unknown>): boolean {
     const auth = String(headers.authorization ?? '');
-    return auth === API_KEY || auth === `Bearer ${API_KEY}`;
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : auth;
+    return token === API_KEY || state.beszelTokens.includes(token);
   }
 
   // ---- Beszel ----
+  app.post('/beszel/api/collections/users/auth-with-password', async (request, reply) => {
+    const body = (request.body ?? {}) as { identity?: unknown; password?: unknown };
+    if (
+      (body.identity !== BESZEL_EMAIL && body.identity !== BESZEL_MFA_EMAIL) ||
+      body.password !== BESZEL_PASSWORD
+    ) {
+      return reply.code(400).send({ status: 400, message: 'Failed to authenticate.', data: {} });
+    }
+    if (body.identity === BESZEL_MFA_EMAIL) {
+      state.beszelMfaId = 'mock-mfa-id';
+      return reply.code(401).send({ mfaId: state.beszelMfaId });
+    }
+    state.beszelLogins += 1;
+    const token = beszelSessionToken();
+    state.beszelTokens.push(token);
+    return {
+      token,
+      record: { id: 'user-beszel', email: BESZEL_EMAIL, username: 'admin', role: 'admin', verified: true }
+    };
+  });
+
+  app.post('/beszel/api/collections/users/auth-refresh', async (request, reply) => {
+    const auth = String(request.headers.authorization ?? '');
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : auth;
+    if (!state.beszelTokens.includes(token)) {
+      return reply.code(401).send({
+        status: 401,
+        message: 'The request requires valid record authorization token.',
+        data: {}
+      });
+    }
+    state.beszelRefreshes += 1;
+    const next = beszelSessionToken();
+    state.beszelTokens = state.beszelTokens.filter((value) => value !== token);
+    state.beszelTokens.push(next);
+    return {
+      token: next,
+      record: { id: 'user-beszel', email: BESZEL_MFA_EMAIL, username: 'admin', role: 'admin', verified: true }
+    };
+  });
+
+  app.post('/beszel/api/collections/users/request-otp', async (request, reply) => {
+    const body = (request.body ?? {}) as { email?: unknown };
+    if (body.email !== BESZEL_MFA_EMAIL && body.email !== BESZEL_EMAIL) {
+      return reply.code(400).send({ status: 400, message: 'Invalid email', data: {} });
+    }
+    state.beszelOtpRequests += 1;
+    state.beszelOtpId = `mock-otp-${state.beszelOtpRequests}`;
+    return { otpId: state.beszelOtpId };
+  });
+
+  app.post('/beszel/api/collections/users/auth-with-otp', async (request, reply) => {
+    const body = (request.body ?? {}) as { otpId?: unknown; password?: unknown; mfaId?: unknown };
+    if (
+      state.beszelOtpId === '' ||
+      body.otpId !== state.beszelOtpId ||
+      body.mfaId !== state.beszelMfaId ||
+      body.password !== BESZEL_OTP_CODE
+    ) {
+      return reply.code(400).send({ status: 400, message: 'Invalid or expired OTP', data: {} });
+    }
+    state.beszelOtpId = '';
+    state.beszelMfaId = '';
+    state.beszelLogins += 1;
+    const token = beszelSessionToken();
+    state.beszelTokens.push(token);
+    return {
+      token,
+      record: { id: 'user-beszel', email: BESZEL_MFA_EMAIL, username: 'admin', role: 'admin', verified: true }
+    };
+  });
+
   app.get('/beszel/api/beszel/info', async (request, reply) => {
     if (!hasBeszelToken(request.headers)) return reply.code(401).send({ message: 'Unauthorized' });
     return { key: 'ssh-ed25519 mock-beszel-key', v: '0.21.2' };

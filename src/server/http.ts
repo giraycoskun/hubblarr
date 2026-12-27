@@ -1,12 +1,12 @@
 import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastify';
 import { z } from 'zod';
-import type { PublicUser } from '../shared/types';
+import type { PublicUser, ServiceMfaChallenge } from '../shared/types';
 import { SESSION_COOKIE } from './auth';
 import { ADMIN_COOKIE } from './admin';
 import type { AppContext } from './context';
-import { HttpError } from './errors';
+import { HttpError, MfaRequiredError } from './errors';
 import { createServiceAdapter } from './services/factory';
-import type { ServiceAdapter } from './adapters/types';
+import type { AdapterOptions, ServiceAdapter } from './adapters/types';
 import type { ServiceRecord, ServiceSecrets } from './store';
 
 declare module 'fastify' {
@@ -106,9 +106,10 @@ export function accessibleService(
 export function adapterFor(
   context: AppContext,
   service: ServiceRecord,
-  secrets?: ServiceSecrets
+  secrets?: ServiceSecrets,
+  options?: AdapterOptions
 ): ServiceAdapter {
-  return createServiceAdapter(context.store, service, secrets);
+  return createServiceAdapter(context.store, service, secrets, options);
 }
 
 export function assertServiceEnabled(service: ServiceRecord): void {
@@ -118,18 +119,21 @@ export function assertServiceEnabled(service: ServiceRecord): void {
 export async function healthFor(
   context: AppContext,
   service: ServiceRecord,
-  secrets?: ServiceSecrets
+  secrets?: ServiceSecrets,
+  options?: AdapterOptions
 ): Promise<{
   status: 'ok' | 'error';
   appName?: string;
   version?: string;
   latencyMs: number;
   message?: string;
+  mfaRequired?: boolean;
+  mfaChallenge?: ServiceMfaChallenge;
   checkedAt: string;
 }> {
-  const adapter = adapterFor(context, service, secrets);
   const started = Date.now();
   try {
+    const adapter = adapterFor(context, service, secrets, options);
     const ping = await adapter.ping();
     return {
       status: 'ok',
@@ -143,6 +147,9 @@ export async function healthFor(
       status: 'error',
       latencyMs: Date.now() - started,
       message: error instanceof Error ? error.message : 'Connection failed',
+      ...(error instanceof MfaRequiredError
+        ? { mfaRequired: true, mfaChallenge: error.challenge }
+        : {}),
       checkedAt: new Date().toISOString()
     };
   }

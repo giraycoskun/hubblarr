@@ -1,10 +1,19 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Db } from '../src/server/db';
-import { Store } from '../src/server/store';
+import { Store, type ServiceRecord } from '../src/server/store';
 import { createServiceAdapter } from '../src/server/services/factory';
+import { clearBeszelSessionCache } from '../src/server/adapters/beszel';
 import { parseUptimeKumaBaseUrl } from '../src/server/adapters/uptime-kuma';
-import { startMockUpstream, type MockUpstream } from '../src/server/testing/mock-upstream';
+import { MfaRequiredError } from '../src/server/errors';
+import {
+  BESZEL_EMAIL,
+  BESZEL_MFA_EMAIL,
+  BESZEL_OTP_CODE,
+  BESZEL_PASSWORD,
+  startMockUpstream,
+  type MockUpstream
+} from '../src/server/testing/mock-upstream';
 import type { ServiceInput } from '../src/shared/types';
 
 let mock: MockUpstream;
@@ -24,8 +33,8 @@ function setup(type: ServiceInput['type'], extra: Partial<ServiceInput> = {}) {
     name: `${type} test`,
     type,
     baseUrl: `${mock.url}/${type === 'qbittorrent' ? 'qbit' : type === 'sabnzbd' ? 'sab' : type}`,
-    ...(type === 'qbittorrent' || type === 'grimmory'
-      ? { username: 'admin', password: 'adminadmin' }
+    ...(type === 'qbittorrent' || type === 'grimmory' || type === 'beszel'
+      ? { username: type === 'beszel' ? BESZEL_EMAIL : 'admin', password: 'adminadmin' }
       : { apiKey: 'test-api-key' }),
     ...extra
   };
@@ -457,6 +466,19 @@ describe('Jellyfin adapter', () => {
 });
 
 describe('Beszel adapter', () => {
+  async function signInWithMfa(store: Store, service: ServiceRecord) {
+    const challenge = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true }
+    });
+    const error = await challenge.ping().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(MfaRequiredError);
+    const { otpId } = (error as MfaRequiredError).challenge;
+    const verified = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true, code: BESZEL_OTP_CODE, otpId }
+    });
+    expect(await verified.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+  }
+
   it('reports systems, container health and resource attention', async () => {
     const { adapter } = setup('beszel');
     expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
@@ -502,6 +524,232 @@ describe('Beszel adapter', () => {
     });
     expect(containers.items.find((item) => item.title === 'sonarr')?.meta).toContain('Update available');
     expect(containers.items.find((item) => item.title === 'paused-test')?.tone).toBe('warn');
+  });
+
+  it('reuses the session token and signs in again after it is rejected', async () => {
+    const { adapter } = setup('beszel');
+    const loginsBefore = mock.state.beszelLogins;
+    expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+    expect(await adapter.overview()).toHaveLength(4);
+    expect((await adapter.integration!()).metrics).toHaveLength(4);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+
+    mock.state.beszelTokens = [];
+    expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 2);
+  });
+
+  it('rejects wrong credentials without exposing the password', async () => {
+    const { adapter } = setup('beszel', { password: 'wrong-password' });
+    const error = await adapter.ping().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/rejected the email or password/i);
+    expect((error as Error).message).not.toContain('wrong-password');
+  });
+
+  it('keeps existing API-key connections working', async () => {
+    const { adapter } = setup('beszel', {
+      username: undefined,
+      password: undefined,
+      apiKey: 'test-api-key'
+    });
+    const loginsBefore = mock.state.beszelLogins;
+    expect(await adapter.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelLogins).toBe(loginsBefore);
+    expect(await adapter.overview()).toHaveLength(4);
+  });
+
+  it('requires a password instead of falling back to an API key when an email is saved', () => {
+    expect(() =>
+      setup('beszel', {
+        username: BESZEL_EMAIL,
+        password: undefined,
+        apiKey: 'test-api-key'
+      })
+    ).toThrow(/password is required/i);
+  });
+
+  it('requires an interactive MFA challenge and never requests codes from background checks', async () => {
+    const { adapter, store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    await expect(adapter.ping()).rejects.toThrow(/multi-factor authentication code/i);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore);
+
+    const interactive = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true }
+    });
+    const error = await interactive.ping().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(MfaRequiredError);
+    expect((error as MfaRequiredError).challenge).toEqual({ otpId: mock.state.beszelOtpId });
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+  });
+
+  it('completes MFA sign-in with the emailed code and reuses the session', async () => {
+    const { store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const loginsBefore = mock.state.beszelLogins;
+    const interactive = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true }
+    });
+    const error = await interactive.ping().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(MfaRequiredError);
+    const { otpId } = (error as MfaRequiredError).challenge;
+
+    const wrongCode = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true, code: '000000', otpId }
+    });
+    await expect(wrongCode.ping()).rejects.toThrow(/rejected the MFA code/i);
+    expect(mock.state.beszelLogins).toBe(loginsBefore);
+
+    const verified = createServiceAdapter(store, service, store.getServiceSecrets(service.id), {
+      mfa: { requestOtp: true, code: BESZEL_OTP_CODE, otpId }
+    });
+    expect(await verified.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+
+    const background = createServiceAdapter(store, service);
+    expect(await background.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(await background.overview()).toHaveLength(4);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+  });
+
+  it('persists MFA sessions encrypted across gateway restarts', async () => {
+    const { db, store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const loginsBefore = mock.state.beszelLogins;
+    const refreshesBefore = mock.state.beszelRefreshes;
+    await signInWithMfa(store, service);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+
+    const persisted = store.getServiceSecrets(service.id).sessionToken;
+    expect(persisted).toBeTruthy();
+    const parsed = JSON.parse(persisted!) as { token: string; expiresAt: number };
+    expect(parsed.token).toEqual(expect.any(String));
+    expect(parsed.expiresAt).toEqual(expect.any(Number));
+    const rawRows = db.all<{ name: string; value: string }>(
+      'SELECT name, value FROM service_secrets WHERE service_id = ?',
+      service.id
+    );
+    const rawSession = rawRows.find((row) => row.name === 'session_token')!.value;
+    expect(rawSession).not.toContain(parsed.token);
+    expect(rawSession).not.toContain(BESZEL_PASSWORD);
+    expect(rawSession).not.toContain(BESZEL_OTP_CODE);
+
+    clearBeszelSessionCache();
+    const restarted = createServiceAdapter(store, service);
+    expect(await restarted.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect((await restarted.integration!()).metrics).toHaveLength(4);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+    expect(mock.state.beszelRefreshes).toBe(refreshesBefore);
+  });
+
+  it('refreshes a persisted MFA session before expiry without requesting another code', async () => {
+    const { store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const loginsBefore = mock.state.beszelLogins;
+    const refreshesBefore = mock.state.beszelRefreshes;
+    mock.state.beszelTokenTtlSeconds = 60;
+    let firstToken = '';
+    try {
+      await signInWithMfa(store, service);
+      firstToken = (JSON.parse(store.getServiceSecrets(service.id).sessionToken!) as { token: string }).token;
+    } finally {
+      mock.state.beszelTokenTtlSeconds = 3600;
+    }
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+
+    clearBeszelSessionCache();
+    const restarted = createServiceAdapter(store, service);
+    expect(await restarted.overview()).toHaveLength(4);
+    expect(await restarted.ping()).toEqual({ appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelRefreshes).toBe(refreshesBefore + 1);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+
+    const refreshedToken = (JSON.parse(store.getServiceSecrets(service.id).sessionToken!) as { token: string }).token;
+    expect(refreshedToken).not.toBe(firstToken);
+    expect(mock.state.beszelTokens).toContain(refreshedToken);
+    expect(mock.state.beszelTokens).not.toContain(firstToken);
+  });
+
+  it('clears a rejected persisted MFA session and requires a fresh code', async () => {
+    const { store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const loginsBefore = mock.state.beszelLogins;
+    await signInWithMfa(store, service);
+    const token = (JSON.parse(store.getServiceSecrets(service.id).sessionToken!) as { token: string }).token;
+
+    clearBeszelSessionCache();
+    mock.state.beszelTokens = mock.state.beszelTokens.filter((value) => value !== token);
+    const restarted = createServiceAdapter(store, service);
+    await expect(restarted.ping()).rejects.toThrow(/multi-factor authentication code/i);
+    expect(store.getServiceSecrets(service.id).sessionToken).toBeUndefined();
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+  });
+
+  it('clears an expired persisted MFA session and requires a fresh code', async () => {
+    const { store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    mock.state.beszelTokenTtlSeconds = 25;
+    try {
+      await signInWithMfa(store, service);
+    } finally {
+      mock.state.beszelTokenTtlSeconds = 3600;
+    }
+    expect(store.getServiceSecrets(service.id).sessionToken).toBeTruthy();
+
+    clearBeszelSessionCache();
+    const restarted = createServiceAdapter(store, service);
+    await expect(restarted.ping()).rejects.toThrow(/multi-factor authentication code/i);
+    expect(store.getServiceSecrets(service.id).sessionToken).toBeUndefined();
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+  });
+
+  it('falls back to password sign-in when refreshing a persisted MFA session is rejected', async () => {
+    const { store, service } = setup('beszel', {
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const refreshesBefore = mock.state.beszelRefreshes;
+    mock.state.beszelTokenTtlSeconds = 60;
+    try {
+      await signInWithMfa(store, service);
+    } finally {
+      mock.state.beszelTokenTtlSeconds = 3600;
+    }
+    const token = (JSON.parse(store.getServiceSecrets(service.id).sessionToken!) as { token: string }).token;
+
+    clearBeszelSessionCache();
+    mock.state.beszelTokens = mock.state.beszelTokens.filter((value) => value !== token);
+    const restarted = createServiceAdapter(store, service);
+    await expect(restarted.ping()).rejects.toThrow(/multi-factor authentication code/i);
+    expect(store.getServiceSecrets(service.id).sessionToken).toBeUndefined();
+    expect(mock.state.beszelRefreshes).toBe(refreshesBefore);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
   });
 });
 

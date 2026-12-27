@@ -196,8 +196,19 @@ Audiobookshelf, Grimmory, Beszel and Uptime Kuma.
   through its API. Enter the server URL, for example
   `http://192.168.1.10:6060`. Hubblarr shows library counts, audiobook/ebook
   totals, books in progress, recently added titles and server health.
-- **Beszel:** create a user API key under **Settings → API keys** and enter the
-  hub root URL, for example `http://192.168.1.10:8090`.
+- **Beszel:** uses the email and password of a verified Beszel user account and
+  signs in through the hub API. Enter the hub root URL, for example
+  `http://192.168.1.10:8090`. Existing API-key connections keep working and
+  switch to password sign-in when you edit them and enter an email and
+  password; the stored API key is removed when the new credentials are saved.
+  If MFA is enabled, leave the MFA code blank and save or test once to send a
+  6-digit code to the account email, then enter it within three minutes and
+  test again. Background checks reuse the signed-in session without sending
+  codes. The gateway stores MFA sessions encrypted at rest and renews them
+  before they expire, so checks continue after a gateway restart without a new
+  code. Enter a fresh code from the Edit connection screen if the Beszel
+  session expires or is revoked, or after changing the hub URL, email or
+  password. Accounts with password sign-in disabled cannot use this flow.
 - **Uptime Kuma:** uses a published status page and needs no credential. Enter
   the status page URL, for example `http://192.168.1.10:3001/status/default`,
   or the hub root URL to use the `default` status page. Hubblarr shows monitor
@@ -227,4 +238,6 @@ not required to self-host Hubblarr.
 | Uptime Kuma says the status page was not found | Check the URL and slug. Monitors must be assigned to a published status page; `http://host:3001` uses the `default` slug. |
 | Audiobookshelf reports authentication failed | Generate a fresh API token under **Config → Users → your account** and paste it into the API token field. |
 | Grimmory rejects the username or password | Use a local Grimmory account with library access. Accounts restricted to OIDC-only sign-in need an admin-created local account or an account that can use password login. |
+| Beszel rejects the email or password | Use the email and password of a verified Beszel user. Accounts with password sign-in disabled cannot use this flow. Existing API-key connections keep working until edited with an email and password. |
+| Beszel asks for an MFA code | Leave the MFA code blank and test or save once to send a 6-digit code to the Beszel account email, then enter it within three minutes. Codes are single-use; if expired, clear it and test again to request a new one. MFA sessions are stored encrypted and renewed automatically, so a gateway restart keeps the connection working until the session expires or is revoked or its URL or credentials change. |
 | Admin console says not configured | Set `HUBBLARR_ADMIN_TOKEN` in `.env` and recreate the container. |

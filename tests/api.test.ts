@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockUpstream } from '../src/server/testing/mock-upstream';
-import { startMockUpstream } from '../src/server/testing/mock-upstream';
+import {
+  BESZEL_EMAIL,
+  BESZEL_MFA_EMAIL,
+  BESZEL_OTP_CODE,
+  BESZEL_PASSWORD,
+  startMockUpstream
+} from '../src/server/testing/mock-upstream';
 import { cache } from '../src/server/cache';
+import { clearBeszelSessionCache } from '../src/server/adapters/beszel';
 import {
   authed,
   createService,
@@ -155,6 +162,283 @@ describe('service configuration', () => {
     expect(stillSaved.json()).toMatchObject({ ok: false });
   });
 
+  it('signs in to Beszel with email and password, protects secrets and migrates API-key connections', async () => {
+    const legacy = test.context.store.createService({
+      name: 'Legacy Beszel',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
+      apiKey: 'test-api-key'
+    });
+    const legacyView = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${legacy.id}/integration`
+    });
+    expect(legacyView.statusCode).toBe(200);
+    expect(legacyView.json().health).toMatchObject({ status: 'ok', appName: 'Beszel', version: '0.21.2' });
+    expect(legacyView.json().metrics[0]).toEqual({ label: 'Systems up', value: '2/3' });
+
+    const keyOnly = await authed(test.app, cookie, {
+      method: 'POST',
+      url: '/api/services',
+      payload: {
+        name: 'Key only',
+        type: 'beszel',
+        baseUrl: `${mock.url}/beszel`,
+        apiKey: 'test-api-key'
+      }
+    });
+    expect(keyOnly.statusCode).toBe(400);
+
+    const loginsBefore = mock.state.beszelLogins;
+    const created = await createService(test.app, cookie, {
+      name: 'Beszel login',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
+      username: BESZEL_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    expect(created).toMatchObject({ username: BESZEL_EMAIL });
+
+    const list = await authed(test.app, cookie, { method: 'GET', url: '/api/services' });
+    expect(list.body).not.toContain(BESZEL_PASSWORD);
+    const detail = await authed(test.app, cookie, { method: 'GET', url: `/api/services/${created.id}` });
+    expect(detail.body).not.toContain(BESZEL_PASSWORD);
+    const createdSecrets = test.db.all<{ name: string; value: string }>(
+      'SELECT name, value FROM service_secrets WHERE service_id = ?',
+      created.id
+    );
+    const createdPassword = createdSecrets.find((row) => row.name === 'password');
+    expect(createdPassword).toBeDefined();
+    expect(createdSecrets.some((row) => row.name === 'api_key')).toBe(false);
+    expect(createdPassword!.value).not.toContain(BESZEL_PASSWORD);
+    expect(createdPassword!.value).not.toContain(BESZEL_EMAIL);
+
+    const tested = await authed(test.app, cookie, { method: 'POST', url: `/api/services/${created.id}/test` });
+    expect(tested.json()).toMatchObject({ ok: true, appName: 'Beszel', version: '0.21.2' });
+    expect(mock.state.beszelLogins).toBe(loginsBefore + 1);
+
+    const wrongDraft = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${created.id}/test`,
+      payload: { username: BESZEL_EMAIL, password: 'wrong-password' }
+    });
+    expect(wrongDraft.statusCode).toBe(200);
+    expect(wrongDraft.json()).toMatchObject({ ok: false });
+    expect(wrongDraft.json().message).toMatch(/rejected the email or password/i);
+    expect(wrongDraft.body).not.toContain('wrong-password');
+
+    const stillValid = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${created.id}/test`
+    });
+    expect(stillValid.json()).toMatchObject({ ok: true });
+
+    const usernameDraft = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${created.id}/test`,
+      payload: { username: 'admin', password: BESZEL_PASSWORD }
+    });
+    expect(usernameDraft.json()).toMatchObject({ ok: false });
+    expect(usernameDraft.json().message).toMatch(/rejected the email or password/i);
+    expect(usernameDraft.body).not.toContain(BESZEL_PASSWORD);
+
+    const migrated = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${legacy.id}`,
+      payload: { username: BESZEL_EMAIL, password: BESZEL_PASSWORD }
+    });
+    expect(migrated.statusCode).toBe(200);
+    expect(migrated.json()).toMatchObject({ id: legacy.id, username: BESZEL_EMAIL });
+    expect(migrated.body).not.toContain(BESZEL_PASSWORD);
+    const migratedSecrets = test.db.all<{ name: string; value: string }>(
+      'SELECT name, value FROM service_secrets WHERE service_id = ?',
+      legacy.id
+    );
+    expect(migratedSecrets.some((row) => row.name === 'password')).toBe(true);
+    expect(migratedSecrets.some((row) => row.name === 'api_key')).toBe(false);
+    const migratedTest = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${legacy.id}/test`
+    });
+    expect(migratedTest.json()).toMatchObject({ ok: true, appName: 'Beszel' });
+  });
+
+  it('supports Beszel MFA code challenges for owner tests without storing codes', async () => {
+    const mfa = await createService(test.app, cookie, {
+      name: 'Beszel MFA',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const otpBefore = mock.state.beszelOtpRequests;
+    const background = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${mfa.id}/integration`
+    });
+    expect(background.statusCode).toBe(200);
+    expect(background.json().health.status).toBe('error');
+    expect(background.json().health.message).toMatch(/multi-factor authentication code/i);
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore);
+
+    const draft = {
+      name: 'Beszel MFA',
+      baseUrl: `${mock.url}/beszel`,
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    };
+    const challenge = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${mfa.id}/test`,
+      payload: draft
+    });
+    expect(challenge.statusCode).toBe(200);
+    expect(challenge.json()).toMatchObject({ ok: false, mfaRequired: true });
+    expect(challenge.json().message).toMatch(/MFA code/i);
+    expect(challenge.json().mfaChallenge).toEqual({ otpId: mock.state.beszelOtpId });
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+    expect(challenge.body).not.toContain(BESZEL_PASSWORD);
+
+    const wrong = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${mfa.id}/test`,
+      payload: { ...draft, mfaCode: '000000', otpId: challenge.json().mfaChallenge.otpId }
+    });
+    expect(wrong.json()).toMatchObject({ ok: false });
+    expect(wrong.json().message).toMatch(/rejected the MFA code/i);
+    expect(wrong.body).not.toContain('000000');
+    expect(wrong.body).not.toContain(BESZEL_PASSWORD);
+
+    const verified = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${mfa.id}/test`,
+      payload: {
+        ...draft,
+        mfaCode: BESZEL_OTP_CODE,
+        otpId: challenge.json().mfaChallenge.otpId
+      }
+    });
+    expect(verified.json()).toMatchObject({ ok: true, appName: 'Beszel', version: '0.21.2' });
+
+    const view = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${mfa.id}/integration`
+    });
+    expect(view.statusCode).toBe(200);
+    expect(view.json().health).toMatchObject({ status: 'ok', appName: 'Beszel' });
+    expect(view.json().metrics[0]).toEqual({ label: 'Systems up', value: '2/3' });
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+
+    const stored = test.db.all<{ name: string; value: string }>(
+      'SELECT name, value FROM service_secrets WHERE service_id = ?',
+      mfa.id
+    );
+    expect(stored.map((row) => row.name).sort()).toEqual(['password', 'session_token', 'webhook_secret']);
+    const sessionRow = stored.find((row) => row.name === 'session_token')!;
+    const persisted = test.context.store.getServiceSecrets(mfa.id).sessionToken;
+    const persistedToken = (JSON.parse(persisted!) as { token: string }).token;
+    expect(sessionRow.value).not.toContain(persistedToken);
+    expect(sessionRow.value).not.toContain(BESZEL_OTP_CODE);
+    expect(sessionRow.value).not.toContain(BESZEL_PASSWORD);
+
+    clearBeszelSessionCache();
+    const afterRestart = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${mfa.id}/integration`
+    });
+    expect(afterRestart.json().health).toMatchObject({ status: 'ok', appName: 'Beszel' });
+    expect(afterRestart.json().metrics[0]).toEqual({ label: 'Systems up', value: '2/3' });
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+
+    const resaved = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${mfa.id}`,
+      payload: {
+        name: 'Beszel MFA',
+        baseUrl: `${mock.url}/beszel`,
+        username: BESZEL_MFA_EMAIL,
+        password: BESZEL_PASSWORD
+      }
+    });
+    expect(resaved.statusCode).toBe(200);
+    expect(resaved.body).not.toContain(BESZEL_PASSWORD);
+    expect(
+      test.db.all<{ value: string }>(
+        'SELECT value FROM service_secrets WHERE service_id = ? AND name = ?',
+        mfa.id,
+        'session_token'
+      )[0]?.value
+    ).toBe(sessionRow.value);
+
+    const otherDraft = await authed(test.app, cookie, {
+      method: 'POST',
+      url: `/api/services/${mfa.id}/test`,
+      payload: { username: BESZEL_EMAIL, password: BESZEL_PASSWORD }
+    });
+    expect(otherDraft.json()).toMatchObject({ ok: true, appName: 'Beszel' });
+    expect(
+      test.db.all<{ value: string }>(
+        'SELECT value FROM service_secrets WHERE service_id = ? AND name = ?',
+        mfa.id,
+        'session_token'
+      )[0]?.value
+    ).toBe(sessionRow.value);
+    clearBeszelSessionCache();
+    const stillPersisted = await authed(test.app, cookie, {
+      method: 'GET',
+      url: `/api/services/${mfa.id}/integration`
+    });
+    expect(stillPersisted.json().health).toMatchObject({ status: 'ok', appName: 'Beszel' });
+    expect(mock.state.beszelOtpRequests).toBe(otpBefore + 1);
+
+    const changed = await authed(test.app, cookie, {
+      method: 'PUT',
+      url: `/api/services/${mfa.id}`,
+      payload: { username: BESZEL_EMAIL }
+    });
+    expect(changed.statusCode).toBe(200);
+    const storedAfterChange = test.db.all<{ name: string; value: string }>(
+      'SELECT name, value FROM service_secrets WHERE service_id = ?',
+      mfa.id
+    );
+    expect(storedAfterChange.map((row) => row.name).sort()).toEqual(['password', 'webhook_secret']);
+    expect(storedAfterChange.some((row) => row.value.includes(BESZEL_OTP_CODE))).toBe(false);
+  });
+
+  it('keeps persisted Beszel sessions on unchanged credentials and clears them when the URL or credentials change', () => {
+    const store = test.context.store;
+    const service = store.createService({
+      name: 'Beszel sessions',
+      type: 'beszel',
+      baseUrl: `${mock.url}/beszel`,
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    const hasSession = () => store.getServiceSecrets(service.id).sessionToken !== undefined;
+
+    store.saveServiceSessionToken(service.id, 'persisted-session');
+    store.updateService(service.id, {
+      name: 'Renamed',
+      baseUrl: `${mock.url}/beszel`,
+      username: BESZEL_MFA_EMAIL,
+      password: BESZEL_PASSWORD
+    });
+    expect(hasSession()).toBe(true);
+
+    store.updateService(service.id, { baseUrl: `${mock.url}/beszel/` });
+    expect(hasSession()).toBe(true);
+    store.updateService(service.id, { baseUrl: `${mock.url}/beszel-alt` });
+    expect(hasSession()).toBe(false);
+
+    store.saveServiceSessionToken(service.id, 'persisted-session');
+    store.updateService(service.id, { username: BESZEL_EMAIL });
+    expect(hasSession()).toBe(false);
+
+    store.saveServiceSessionToken(service.id, 'persisted-session');
+    store.updateService(service.id, { password: 'new-password' });
+    expect(hasSession()).toBe(false);
+  });
+
   it('returns a structured failure for an unreachable service', async () => {
     const dead = await createService(test.app, cookie, {
       name: 'Offline',
@@ -199,7 +483,8 @@ describe('integration showcases', () => {
       name: 'Beszel',
       type: 'beszel',
       baseUrl: `${mock.url}/beszel`,
-      apiKey: 'test-api-key'
+      username: BESZEL_EMAIL,
+      password: BESZEL_PASSWORD
     });
     const uptimeKuma = await createService(test.app, cookie, {
       name: 'Uptime Kuma',

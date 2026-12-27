@@ -69,7 +69,7 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
             ServiceMeta(label: "Grimmory", shortLabel: "Books", group: .media, credential: .login,
                         hint: "Ebooks, comics and audiobooks", symbol: "books.vertical.fill", tint: .init(hex: 0xF16422))
         case .beszel:
-            ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .monitoring, credential: .apiKey,
+            ServiceMeta(label: "Beszel", shortLabel: "Servers", group: .monitoring, credential: .login,
                         hint: "Server monitoring", symbol: "waveform.path.ecg", tint: .init(hex: 0x4ED6A8))
         case .uptimeKuma:
             ServiceMeta(label: "Uptime Kuma", shortLabel: "Uptime", group: .monitoring, credential: .none,
@@ -100,10 +100,21 @@ enum ServiceType: String, Codable, CaseIterable, Sendable {
     var apiKeyHelp: String {
         switch self {
         case .audiobookshelf: "Config → Users → your account → API token"
-        case .beszel: "Settings → API keys → Create API key"
         case .jellyfin: "Dashboard → API Keys"
         default: "Settings → General → API key"
         }
+    }
+
+    var loginLabel: String {
+        self == .beszel ? "Email" : "Username"
+    }
+
+    var loginPlaceholder: String {
+        self == .beszel ? "you@example.com" : "admin"
+    }
+
+    var loginHint: String? {
+        self == .beszel ? "Use the email and password for your Beszel account." : nil
     }
 }
 
@@ -388,12 +399,18 @@ struct ServiceHealth: Codable, Sendable {
     }
 }
 
+struct ServiceMfaChallenge: Codable, Sendable, Equatable {
+    let otpId: String
+}
+
 struct ServiceTestResult: Codable, Sendable {
     let ok: Bool
     let appName: String?
     let version: String?
     let latencyMs: Int
     let message: String?
+    var mfaRequired: Bool? = nil
+    var mfaChallenge: ServiceMfaChallenge? = nil
 }
 
 struct ServiceInput: Encodable, Sendable {
@@ -416,6 +433,8 @@ struct ServicePatch: Encodable, Sendable {
     var password: String?
     var headers: [String: String]?
     var enabled: Bool?
+    var mfaCode: String? = nil
+    var otpId: String? = nil
 }
 
 // MARK: - Dashboard

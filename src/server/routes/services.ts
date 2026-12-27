@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { createServiceSchema, updateServiceSchema } from '../../shared/schemas';
+import { createServiceSchema, serviceTestSchema, updateServiceSchema } from '../../shared/schemas';
 import { toServiceSummary, normalizeBaseUrl } from '../store';
 import type { AppContext } from '../context';
 import { HttpError } from '../errors';
@@ -12,6 +12,7 @@ import {
   requireOwner
 } from '../http';
 import { fetchUpstreamImage } from '../adapters/http';
+import type { AdapterMfaOptions } from '../adapters/types';
 import type { ServiceRecord, ServiceSecrets } from '../store';
 import { ingestServiceEvent } from '../notifications';
 
@@ -96,8 +97,9 @@ export function registerServiceRoutes(app: FastifyInstance, context: AppContext)
 
     let draft = service;
     let secrets: ServiceSecrets | undefined;
+    let mfa: AdapterMfaOptions | undefined;
     if (hasDraft) {
-      const input = parse(updateServiceSchema, body);
+      const input = parse(serviceTestSchema, body);
       let baseUrl = service.baseUrl;
       if (input.baseUrl) {
         try {
@@ -120,15 +122,23 @@ export function registerServiceRoutes(app: FastifyInstance, context: AppContext)
         ...(input.password ? { password: input.password } : {}),
         ...(input.headers ? { headers: input.headers } : {})
       };
+      mfa = {
+        requestOtp: true,
+        ...(input.mfaCode ? { code: input.mfaCode } : {}),
+        ...(input.otpId ? { otpId: input.otpId } : {})
+      };
     }
 
-    const health = await healthFor(context, draft, secrets);
+    const health = await healthFor(context, draft, secrets, mfa ? { mfa } : undefined);
     return {
       ok: health.status === 'ok',
       appName: health.appName,
       version: health.version,
       latencyMs: health.latencyMs,
-      message: health.message
+      message: health.message,
+      ...(health.mfaRequired && health.mfaChallenge
+        ? { mfaRequired: true, mfaChallenge: health.mfaChallenge }
+        : {})
     };
   });
 

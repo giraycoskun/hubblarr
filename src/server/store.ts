@@ -49,6 +49,7 @@ export interface ServiceSecrets {
   password?: string;
   headers?: Record<string, string>;
   webhookSecret?: string;
+  sessionToken?: string;
 }
 
 interface ServiceRow {
@@ -376,11 +377,13 @@ export class Store {
   updateService(id: string, input: Partial<ServiceInput>): ServiceRecord {
     const current = this.getService(id);
     if (!current) throw new Error('Service not found');
+    const currentSecrets = this.getServiceSecrets(id);
     const baseUrl = input.baseUrl !== undefined ? normalizeBaseUrl(input.baseUrl) : current.baseUrl;
+    const username = input.username !== undefined ? input.username : current.username;
     const baseUrlChanged = baseUrl !== current.baseUrl;
-    const config = JSON.stringify({
-      username: input.username !== undefined ? input.username : current.username
-    });
+    const usernameChanged = username !== current.username;
+    const passwordChanged = Boolean(input.password) && input.password !== currentSecrets.password;
+    const config = JSON.stringify({ username });
     this.db.sqlite.exec('BEGIN IMMEDIATE');
     try {
       this.db.run(
@@ -397,9 +400,15 @@ export class Store {
         this.db.run('DELETE FROM notification_dedupe WHERE source_key LIKE ?', `library:${id}:%`);
       }
       if (input.apiKey) this.writeSecret(id, 'api_key', input.apiKey);
-      if (input.password) this.writeSecret(id, 'password', input.password);
+      if (input.password) {
+        this.writeSecret(id, 'password', input.password);
+        this.deleteSecret(id, 'api_key');
+      }
       if (input.headers) {
         this.writeSecret(id, 'headers', JSON.stringify(input.headers));
+      }
+      if (baseUrlChanged || usernameChanged || passwordChanged) {
+        this.deleteSecret(id, 'session_token');
       }
       this.db.sqlite.exec('COMMIT');
     } catch (error) {
@@ -411,7 +420,10 @@ export class Store {
 
   private writeSecrets(serviceId: string, input: ServiceInput): void {
     if (input.apiKey) this.writeSecret(serviceId, 'api_key', input.apiKey);
-    if (input.password) this.writeSecret(serviceId, 'password', input.password);
+    if (input.password) {
+      this.writeSecret(serviceId, 'password', input.password);
+      this.deleteSecret(serviceId, 'api_key');
+    }
     if (input.headers) this.writeSecret(serviceId, 'headers', JSON.stringify(input.headers));
   }
 
@@ -426,6 +438,10 @@ export class Store {
     );
   }
 
+  private deleteSecret(serviceId: string, name: string): void {
+    this.db.run('DELETE FROM service_secrets WHERE service_id = ? AND name = ?', serviceId, name);
+  }
+
   getServiceSecrets(serviceId: string): ServiceSecrets {
     const rows = this.db.all<SecretRow>('SELECT * FROM service_secrets WHERE service_id = ?', serviceId);
     const secret: ServiceSecrets = {};
@@ -434,6 +450,7 @@ export class Store {
       if (row.name === 'api_key') secret.apiKey = value;
       if (row.name === 'password') secret.password = value;
       if (row.name === 'webhook_secret') secret.webhookSecret = value;
+      if (row.name === 'session_token') secret.sessionToken = value;
       if (row.name === 'headers') {
         try {
           secret.headers = JSON.parse(value) as Record<string, string>;
@@ -451,6 +468,14 @@ export class Store {
     const token = randomToken(24);
     this.writeSecret(serviceId, 'webhook_secret', token);
     return token;
+  }
+
+  saveServiceSessionToken(serviceId: string, value: string): void {
+    this.writeSecret(serviceId, 'session_token', value);
+  }
+
+  clearServiceSessionToken(serviceId: string): void {
+    this.deleteSecret(serviceId, 'session_token');
   }
 
   deleteService(id: string): void {

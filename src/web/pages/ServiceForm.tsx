@@ -2,7 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FlaskConical, Save, ShieldCheck, Trash2, Webhook } from 'lucide-react';
-import type { ServiceInput, ServiceTestResult, ServiceType } from '../../shared/types';
+import type {
+  ServiceInput,
+  ServiceMfaChallenge,
+  ServiceTestResult,
+  ServiceType
+} from '../../shared/types';
 import { SERVICE_META } from '../../shared/types';
 import { api } from '../api';
 import { errorText } from '../lib';
@@ -42,6 +47,10 @@ export function ServiceForm() {
   const [apiKey, setApiKey] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaChallenge, setMfaChallenge] = useState<ServiceMfaChallenge | null>(
+    passedTestResult?.mfaChallenge ?? null
+  );
   const [enabled, setEnabled] = useState(true);
   const [headersText, setHeadersText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +61,8 @@ export function ServiceForm() {
 
   useEffect(() => {
     setTestResult(passedTestResult);
+    setMfaChallenge(passedTestResult?.mfaChallenge ?? null);
+    setMfaCode('');
   }, [location.key]);
 
   useEffect(() => {
@@ -100,6 +111,13 @@ export function ServiceForm() {
     };
   };
 
+  const mfaDraft = (): Partial<ServiceInput> => {
+    if (type !== 'beszel') return {};
+    const code = mfaCode.trim();
+    if (!code) return {};
+    return { mfaCode: code, ...(mfaChallenge ? { otpId: mfaChallenge.otpId } : {}) };
+  };
+
   const save = useMutation({
     mutationFn: async () => {
       const input = formInput();
@@ -107,7 +125,7 @@ export function ServiceForm() {
       if (input.enabled === false) return { saved, tested: false, result: null };
       let result: ServiceTestResult;
       try {
-        result = await api.testService(saved.id);
+        result = await api.testService(saved.id, { ...input, ...mfaDraft() });
       } catch (reason) {
         result = { ok: false, latencyMs: 0, message: errorText(reason) };
       }
@@ -118,7 +136,16 @@ export function ServiceForm() {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['service', saved.id] });
       void queryClient.invalidateQueries({ queryKey: ['service-test', saved.id] });
-      if (result) setTestResult(result);
+      if (result) {
+        setTestResult(result);
+        if (result.mfaRequired && result.mfaChallenge) {
+          setMfaChallenge(result.mfaChallenge);
+          setMfaCode('');
+        } else if (result.ok) {
+          setMfaChallenge(null);
+          setMfaCode('');
+        }
+      }
 
       if (!tested) {
         toast.show(editing ? 'Service updated' : `${saved.name} added`, 'success');
@@ -138,7 +165,7 @@ export function ServiceForm() {
           editing ? undefined : { replace: true, state: { testResult: result } }
         );
       } else {
-        toast.show(result?.message ?? 'Connection failed', 'error');
+        toast.show(result?.message ?? 'Connection failed', result?.mfaRequired ? 'default' : 'error');
         if (!editing) {
           navigate(`/settings/services/${saved.id}`, { replace: true, state: { testResult: result } });
         }
@@ -162,12 +189,19 @@ export function ServiceForm() {
   });
 
   const test = useMutation({
-    mutationFn: () => api.testService(id!, formInput()),
+    mutationFn: () => api.testService(id!, { ...formInput(), ...mfaDraft() }),
     onSuccess: (result) => {
       setTestResult(result);
+      if (result.mfaRequired && result.mfaChallenge) {
+        setMfaChallenge(result.mfaChallenge);
+        setMfaCode('');
+      } else if (result.ok) {
+        setMfaChallenge(null);
+        setMfaCode('');
+      }
       toast.show(
         result.ok ? `Connected to ${result.appName ?? 'service'}` : result.message ?? 'Connection failed',
-        result.ok ? 'success' : 'error'
+        result.ok ? 'success' : result.mfaRequired ? 'default' : 'error'
       );
     },
     onError: (reason) => setError(errorText(reason))
@@ -200,15 +234,16 @@ export function ServiceForm() {
     event.preventDefault();
     setError(null);
     const meta = SERVICE_META[type];
+    const hasSavedLogin = editing && Boolean(service.data?.username?.trim());
     if (meta.credential === 'apiKey' && !editing && !apiKey.trim()) {
       setError('An API key is required');
       return;
     }
     if (meta.credential === 'login' && !username.trim()) {
-      setError('A username is required');
+      setError(meta.loginLabel === 'Email' ? 'An email is required' : 'A username is required');
       return;
     }
-    if (meta.credential === 'login' && !editing && !password) {
+    if (meta.credential === 'login' && !password && !hasSavedLogin) {
       setError('A password is required');
       return;
     }
@@ -234,6 +269,10 @@ export function ServiceForm() {
   }
 
   const meta = SERVICE_META[type];
+  const loginLabel = meta.loginLabel ?? 'Username';
+  const loginPlaceholder = meta.loginPlaceholder ?? 'admin';
+  const hasSavedLogin = editing && Boolean(service.data?.username?.trim());
+  const legacyBeszel = editing && type === 'beszel' && !hasSavedLogin;
   const typeGroups = groupServices(TYPES, (option) => option);
 
   return (
@@ -269,6 +308,8 @@ export function ServiceForm() {
                         setApiKey('');
                         setUsername('');
                         setPassword('');
+                        setMfaCode('');
+                        setMfaChallenge(null);
                         setTestResult(null);
                         setChoosingType(false);
                       }}
@@ -345,14 +386,15 @@ export function ServiceForm() {
               <>
                 <div className="field-row">
                   <label className="field">
-                    <span>Username</span>
+                    <span>{loginLabel}</span>
                     <input
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
-                      autoComplete="username"
+                      autoComplete={type === 'beszel' ? 'email' : 'username'}
+                      inputMode={type === 'beszel' ? 'email' : undefined}
                       autoCapitalize="none"
                       spellCheck={false}
-                      placeholder="admin"
+                      placeholder={loginPlaceholder}
                     />
                   </label>
                   <label className="field">
@@ -362,11 +404,41 @@ export function ServiceForm() {
                       onChange={(event) => setPassword(event.target.value)}
                       type="password"
                       autoComplete="current-password"
-                      placeholder={editing ? 'Leave blank to keep' : 'Your password'}
+                      placeholder={hasSavedLogin ? 'Leave blank to keep' : 'Your password'}
                     />
                   </label>
                 </div>
-                {editing ? <p className="form-hint">Leave the password blank to keep the current one.</p> : null}
+                {meta.loginHint ? <p className="form-hint">{meta.loginHint}</p> : null}
+                {legacyBeszel ? (
+                  <p className="form-hint">
+                    This connection was saved with an API key. Enter your Beszel email and password to
+                    switch to password sign-in; the old key is removed when you save.
+                  </p>
+                ) : editing ? (
+                  <p className="form-hint">Leave the password blank to keep the current one.</p>
+                ) : null}
+                {type === 'beszel' ? (
+                  <label className="field">
+                    <span>MFA code (optional)</span>
+                    <input
+                      value={mfaCode}
+                      onChange={(event) =>
+                        setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      maxLength={6}
+                      placeholder="6-digit code from email"
+                    />
+                    <small>
+                      {mfaChallenge
+                        ? 'Code sent to your Beszel email. Enter the latest 6-digit code before it expires.'
+                        : 'If MFA is enabled, leave this blank and test or save to send a code to your Beszel email, then enter the 6-digit code here.'}
+                    </small>
+                  </label>
+                ) : null}
               </>
             ) : (
               <div className="credential-note">
@@ -401,7 +473,13 @@ export function ServiceForm() {
             {error ? <p className="form-error" role="alert">{error}</p> : null}
             {testResult ? (
               <div className={`test-result ${testResult.ok ? 'test-ok' : 'test-fail'}`}>
-                <strong>{testResult.ok ? 'Connection works' : 'Connection failed'}</strong>
+                <strong>
+                  {testResult.ok
+                    ? 'Connection works'
+                    : testResult.mfaRequired
+                      ? 'MFA code required'
+                      : 'Connection failed'}
+                </strong>
                 <span>
                   {testResult.ok
                     ? `${testResult.appName ?? meta.label}${testResult.version ? ` ${testResult.version}` : ''} · ${testResult.latencyMs} ms`

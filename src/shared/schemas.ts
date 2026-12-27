@@ -42,6 +42,11 @@ export const createServiceSchema = z
 
 export const updateServiceSchema = z.object(serviceFields).partial();
 
+export const serviceTestSchema = updateServiceSchema.extend({
+  mfaCode: z.string().trim().max(71).optional(),
+  otpId: z.string().trim().max(200).optional()
+});
+
 export const registerSchema = z.object({
   username: z
     .string()

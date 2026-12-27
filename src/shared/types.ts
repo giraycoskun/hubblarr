@@ -407,12 +407,18 @@ export interface ServiceOverview {
   stats: OverviewStat[];
 }
 
+export interface ServiceMfaChallenge {
+  otpId: string;
+}
+
 export interface ServiceTestResult {
   ok: boolean;
   appName?: string;
   version?: string;
   latencyMs: number;
   message?: string;
+  mfaRequired?: boolean;
+  mfaChallenge?: ServiceMfaChallenge;
 }
 
 export interface ServiceInput {
@@ -424,6 +430,8 @@ export interface ServiceInput {
   password?: string;
   headers?: Record<string, string>;
   enabled?: boolean;
+  mfaCode?: string;
+  otpId?: string;
 }
 
 export const SERVICE_META: Record<
@@ -435,6 +443,9 @@ export const SERVICE_META: Record<
     credential: 'apiKey' | 'login' | 'none';
     hint: string;
     apiKeyPlaceholder?: string;
+    loginLabel?: string;
+    loginPlaceholder?: string;
+    loginHint?: string;
     urlPlaceholder?: string;
   }
 > = {
@@ -524,9 +535,11 @@ export const SERVICE_META: Record<
     label: 'Beszel',
     shortLabel: 'Servers',
     group: 'monitoring',
-    credential: 'apiKey',
+    credential: 'login',
     hint: 'Server monitoring',
-    apiKeyPlaceholder: 'Settings → API keys → Create API key',
+    loginLabel: 'Email',
+    loginPlaceholder: 'you@example.com',
+    loginHint: 'Use the email and password for your Beszel account.',
     urlPlaceholder: 'http://192.168.1.10:8090'
   },
   'uptime-kuma': {

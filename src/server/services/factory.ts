@@ -9,13 +9,33 @@ import { QbittorrentAdapter } from '../adapters/qbittorrent';
 import { SeerrAdapter } from '../adapters/seerr';
 import { SabnzbdAdapter } from '../adapters/sabnzbd';
 import { UptimeKumaAdapter } from '../adapters/uptime-kuma';
-import type { ServiceAdapter } from '../adapters/types';
+import type { AdapterOptions, ServiceAdapter } from '../adapters/types';
 import type { ServiceRecord, ServiceSecrets, Store } from '../store';
+
+function beszelSessionPersistence(
+  store: Store,
+  service: ServiceRecord,
+  secrets: ServiceSecrets
+): (value: string | undefined) => void {
+  const saved = store.getService(service.id);
+  const savedSecrets = saved ? store.getServiceSecrets(service.id) : undefined;
+  const matchesSaved =
+    Boolean(saved && savedSecrets) &&
+    saved!.baseUrl === service.baseUrl &&
+    saved!.username === service.username &&
+    savedSecrets!.password === secrets.password;
+  return (value) => {
+    if (!matchesSaved) return;
+    if (value === undefined) store.clearServiceSessionToken(service.id);
+    else store.saveServiceSessionToken(service.id, value);
+  };
+}
 
 export function createServiceAdapter(
   store: Store,
   service: ServiceRecord,
-  secrets: ServiceSecrets = store.getServiceSecrets(service.id)
+  secrets: ServiceSecrets = store.getServiceSecrets(service.id),
+  options: AdapterOptions = {}
 ): ServiceAdapter {
   switch (service.type) {
     case 'sonarr':
@@ -38,7 +58,10 @@ export function createServiceAdapter(
     case 'grimmory':
       return new GrimmoryAdapter(service, secrets);
     case 'beszel':
-      return new BeszelAdapter(service, secrets);
+      return new BeszelAdapter(service, secrets, {
+        ...options,
+        persistSessionToken: beszelSessionPersistence(store, service, secrets)
+      });
     case 'uptime-kuma':
       return new UptimeKumaAdapter(service, secrets);
     default:

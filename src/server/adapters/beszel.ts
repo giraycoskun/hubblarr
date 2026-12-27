@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   IntegrationItem,
   IntegrationSection,
@@ -6,9 +7,10 @@ import type {
   OverviewStat
 } from '../../shared/types';
 import { formatBytes } from '../../shared/format';
-import { requestJson, withQuery } from './http';
+import { MfaRequiredError, UpstreamError } from '../errors';
+import { requestJson, upstreamHttpError, upstreamRequest, withQuery } from './http';
 import type { ServiceRecord, ServiceSecrets } from '../store';
-import type { AdapterPing, ServiceAdapter } from './types';
+import type { AdapterOptions, AdapterPing, ServiceAdapter } from './types';
 
 interface BeszelInfo {
   v?: string;
@@ -63,8 +65,74 @@ interface PocketBaseList<T> {
   totalItems?: number;
 }
 
+interface BeszelAuthResponse {
+  token?: unknown;
+  mfaId?: unknown;
+}
+
+interface BeszelSession {
+  token: string;
+  expiresAt: number;
+  issuedAt: number;
+  fromMfa: boolean;
+}
+
+interface PersistedBeszelSession {
+  token: string;
+  expiresAt: number;
+  issuedAt: number;
+  credentialTag: string;
+}
+
 const CONTAINER_LIMIT = 12;
 const LOAD_THRESHOLD = 90;
+const SESSION_REFRESH_MARGIN_MS = 30_000;
+const MAX_REFRESH_LEAD_MS = 24 * 60 * 60_000;
+const MIN_REFRESH_LEAD_MS = 60_000;
+const FALLBACK_SESSION_TTL_MS = 10 * 60_000;
+const BLOCKED_HEADERS = new Set(['host', 'content-length', 'connection', 'transfer-encoding']);
+const sessions = new Map<string, BeszelSession>();
+const pendingLogins = new Map<string, Promise<BeszelSession>>();
+
+export function clearBeszelSessionCache(): void {
+  sessions.clear();
+  pendingLogins.clear();
+}
+
+function refreshLeadMs(expiresAt: number, issuedAt: number): number {
+  const lifetime = Math.max(0, expiresAt - issuedAt);
+  return Math.min(MAX_REFRESH_LEAD_MS, Math.max(MIN_REFRESH_LEAD_MS, lifetime / 3));
+}
+
+function needsRefresh(session: Pick<BeszelSession, 'expiresAt' | 'issuedAt'>, now: number): boolean {
+  return session.expiresAt - now <= refreshLeadMs(session.expiresAt, session.issuedAt);
+}
+
+function isUsable(session: Pick<BeszelSession, 'expiresAt'>, now: number): boolean {
+  return session.expiresAt > now + SESSION_REFRESH_MARGIN_MS;
+}
+
+function sanitizeHeaders(headers: Record<string, string> | undefined): Record<string, string> {
+  if (!headers) return {};
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key]) => !BLOCKED_HEADERS.has(key.toLowerCase()))
+  );
+}
+
+function sessionExpiry(token: string, now: number): number {
+  const parts = token.split('.');
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as {
+        exp?: unknown;
+      };
+      if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) return payload.exp * 1000;
+    } catch {
+      // Opaque or malformed tokens fall back to a short in-memory lifetime.
+    }
+  }
+  return now + FALLBACK_SESSION_TTL_MS;
+}
 
 function average(values: number[]): number {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
@@ -112,26 +180,343 @@ function containerTone(container: BeszelContainer): IntegrationTone {
 export class BeszelAdapter implements ServiceAdapter {
   readonly type = 'beszel' as const;
   private readonly apiBase: string;
+  private readonly authMode: 'login' | 'apiKey';
+  private readonly loginKey?: string;
+  private readonly credentialTag?: string;
+  private persistedSessionToken?: string;
 
   constructor(
     private readonly service: ServiceRecord,
-    private readonly secrets: ServiceSecrets
+    private readonly secrets: ServiceSecrets,
+    private readonly options: AdapterOptions = {}
   ) {
-    if (!secrets.apiKey) throw new Error('API key is missing');
     this.apiBase = service.baseUrl.replace(/\/+$/, '');
+    this.persistedSessionToken = secrets.sessionToken;
+    if (service.username && secrets.password) {
+      this.authMode = 'login';
+      const passwordTag = createHash('sha256').update(secrets.password).digest('hex');
+      this.loginKey = `${service.id}:${this.apiBase}:${service.username}:${passwordTag}`;
+      this.credentialTag = createHash('sha256')
+        .update(`${this.apiBase}\n${service.username}\n${secrets.password}`)
+        .digest('hex');
+    } else if (!service.username && secrets.apiKey) {
+      this.authMode = 'apiKey';
+    } else if (service.username) {
+      throw new UpstreamError(service.name, undefined, 'Beszel password is required', 'auth');
+    } else {
+      throw new UpstreamError(service.name, undefined, 'Beszel email and password are required', 'auth');
+    }
   }
 
-  private get<T>(
+  private headers(token?: string): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...sanitizeHeaders(this.secrets.headers)
+    };
+  }
+
+  private tokenSession(
+    status: number,
+    data: BeszelAuthResponse | undefined,
+    fromMfa: boolean
+  ): BeszelSession {
+    if (!data || typeof data.token !== 'string' || !data.token) {
+      throw new UpstreamError(
+        this.service.name,
+        status,
+        'Beszel did not return a session token',
+        'invalid'
+      );
+    }
+    const now = Date.now();
+    return { token: data.token, expiresAt: sessionExpiry(data.token, now), issuedAt: now, fromMfa };
+  }
+
+  private persistSession(session: BeszelSession | undefined): void {
+    const next =
+      session?.fromMfa && this.credentialTag
+        ? JSON.stringify({
+            token: session.token,
+            expiresAt: session.expiresAt,
+            issuedAt: session.issuedAt,
+            credentialTag: this.credentialTag
+          } satisfies PersistedBeszelSession)
+        : undefined;
+    if (next === this.persistedSessionToken) return;
+    this.persistedSessionToken = next;
+    this.options.persistSessionToken?.(next);
+  }
+
+  private clearPersistedSession(token: string): void {
+    if (!this.persistedSessionToken) return;
+    try {
+      const parsed = JSON.parse(this.persistedSessionToken) as { token?: unknown };
+      if (parsed.token !== token) return;
+    } catch {
+      // Malformed payloads are safe to remove.
+    }
+    this.persistSession(undefined);
+  }
+
+  private loadPersistedSession(now: number): BeszelSession | undefined {
+    const raw = this.persistedSessionToken;
+    if (!raw) return undefined;
+    let parsed: Partial<PersistedBeszelSession>;
+    try {
+      const value = JSON.parse(raw) as unknown;
+      if (!value || typeof value !== 'object') throw new Error('Invalid persisted Beszel session');
+      parsed = value as Partial<PersistedBeszelSession>;
+    } catch {
+      this.persistSession(undefined);
+      return undefined;
+    }
+    const valid =
+      typeof parsed.token === 'string' &&
+      parsed.token.length > 0 &&
+      typeof parsed.expiresAt === 'number' &&
+      Number.isFinite(parsed.expiresAt) &&
+      typeof parsed.issuedAt === 'number' &&
+      Number.isFinite(parsed.issuedAt) &&
+      typeof parsed.credentialTag === 'string';
+    if (!valid) {
+      this.persistSession(undefined);
+      return undefined;
+    }
+    // Credential mismatches happen while testing unsaved draft credentials; leave the saved session alone.
+    if (parsed.credentialTag !== this.credentialTag) return undefined;
+    const session: BeszelSession = {
+      token: parsed.token!,
+      expiresAt: parsed.expiresAt!,
+      issuedAt: parsed.issuedAt!,
+      fromMfa: true
+    };
+    if (!isUsable(session, now)) {
+      this.persistSession(undefined);
+      return undefined;
+    }
+    return session;
+  }
+
+  private async requestOtpLogin(): Promise<BeszelSession> {
+    const response = await upstreamRequest(this.service.name, {
+      url: `${this.apiBase}/api/collections/users/request-otp`,
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: this.service.username })
+    });
+    if (!response.ok) {
+      if (response.status === 403) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Beszel does not allow one-time codes for this account',
+          'auth'
+        );
+      }
+      throw upstreamHttpError(this.service.name, response.status);
+    }
+    const data = response.json as { otpId?: unknown } | undefined;
+    if (!data || typeof data.otpId !== 'string' || !data.otpId) {
+      throw new UpstreamError(
+        this.service.name,
+        response.status,
+        'Beszel did not return an MFA challenge',
+        'invalid'
+      );
+    }
+    throw new MfaRequiredError(
+      this.service.name,
+      'Beszel sent a 6-digit MFA code to your email. Enter it in the MFA code field within 3 minutes, then test again.',
+      { otpId: data.otpId }
+    );
+  }
+
+  private async performOtpLogin(mfaId: string, otpId: string, code: string): Promise<BeszelSession> {
+    const response = await upstreamRequest(this.service.name, {
+      url: `${this.apiBase}/api/collections/users/auth-with-otp`,
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otpId, password: code, mfaId })
+    });
+    if (!response.ok) {
+      if (response.status === 429) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Too many incorrect MFA codes. Request a new code and try again shortly.',
+          'auth'
+        );
+      }
+      if (response.status === 400 || response.status === 401) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Beszel rejected the MFA code or it expired. Enter the latest code, or clear it and test again to send a new one.',
+          'auth'
+        );
+      }
+      if (response.status === 403) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Beszel does not allow one-time codes for this account',
+          'auth'
+        );
+      }
+      throw upstreamHttpError(this.service.name, response.status);
+    }
+    return this.tokenSession(response.status, response.json as BeszelAuthResponse | undefined, true);
+  }
+
+  private async performLogin(): Promise<BeszelSession> {
+    const mfa = this.options.mfa;
+    const response = await upstreamRequest(this.service.name, {
+      url: `${this.apiBase}/api/collections/users/auth-with-password`,
+      method: 'POST',
+      headers: { ...this.headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identity: this.service.username, password: this.secrets.password })
+    });
+    const data = response.json as BeszelAuthResponse | undefined;
+    if (data && typeof data.mfaId === 'string' && data.mfaId) {
+      if (mfa?.code && mfa.otpId) return this.performOtpLogin(data.mfaId, mfa.otpId, mfa.code);
+      if (!mfa?.requestOtp) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          "Beszel requires a multi-factor authentication code. Open this connection's edit page and test it to send and enter a code.",
+          'auth'
+        );
+      }
+      return this.requestOtpLogin();
+    }
+    if (!response.ok) {
+      if (response.status === 400 || response.status === 401) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Beszel rejected the email or password',
+          'auth'
+        );
+      }
+      if (response.status === 403) {
+        throw new UpstreamError(
+          this.service.name,
+          response.status,
+          'Beszel does not allow password sign-in for this account',
+          'auth'
+        );
+      }
+      throw upstreamHttpError(this.service.name, response.status);
+    }
+    return this.tokenSession(response.status, data, false);
+  }
+
+  private async refreshSession(session: BeszelSession): Promise<BeszelSession> {
+    const response = await upstreamRequest(this.service.name, {
+      url: `${this.apiBase}/api/collections/users/auth-refresh`,
+      method: 'POST',
+      headers: this.headers(session.token)
+    });
+    if (response.status === 401 || response.status === 403 || response.status === 404) {
+      this.clearPersistedSession(session.token);
+      const next = await this.performLogin();
+      this.persistSession(next);
+      return next;
+    }
+    if (!response.ok) throw upstreamHttpError(this.service.name, response.status);
+    const refreshed = this.tokenSession(
+      response.status,
+      response.json as BeszelAuthResponse | undefined,
+      true
+    );
+    this.persistSession(refreshed);
+    return refreshed;
+  }
+
+  private async session(): Promise<BeszelSession> {
+    const key = this.loginKey!;
+    const now = Date.now();
+    const cached = sessions.get(key);
+    let candidate: BeszelSession | undefined;
+    if (cached) {
+      if (!isUsable(cached, now)) {
+        sessions.delete(key);
+      } else if (!cached.fromMfa || !needsRefresh(cached, now)) {
+        return cached;
+      } else {
+        candidate = cached;
+        sessions.delete(key);
+      }
+    }
+    const pending = pendingLogins.get(key);
+    if (pending) return pending;
+    if (!candidate) {
+      const persisted = this.loadPersistedSession(now);
+      if (persisted) {
+        if (!needsRefresh(persisted, now)) {
+          sessions.set(key, persisted);
+          return persisted;
+        }
+        candidate = persisted;
+      }
+    }
+    const work = (candidate
+      ? this.refreshSession(candidate)
+      : this.performLogin().then((session) => {
+          this.persistSession(session);
+          return session;
+        })
+    )
+      .then((session) => {
+        sessions.set(key, session);
+        return session;
+      })
+      .finally(() => {
+        pendingLogins.delete(key);
+      });
+    pendingLogins.set(key, work);
+    return work;
+  }
+
+  private async get<T>(
     path: string,
     params?: Record<string, string | number | boolean | undefined>
   ): Promise<T> {
-    return requestJson<T>(this.service.name, {
+    if (this.authMode === 'apiKey') {
+      return requestJson<T>(this.service.name, {
+        url: withQuery(`${this.apiBase}${path}`, params ?? {}),
+        headers: this.headers(this.secrets.apiKey)
+      });
+    }
+    const key = this.loginKey!;
+    let session = await this.session();
+    let response = await upstreamRequest(this.service.name, {
       url: withQuery(`${this.apiBase}${path}`, params ?? {}),
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${this.secrets.apiKey!}`
-      }
+      headers: this.headers(session.token)
     });
+    if (response.status === 401) {
+      const current = sessions.get(key);
+      if (current?.token === session.token) {
+        sessions.delete(key);
+        if (session.fromMfa) this.clearPersistedSession(session.token);
+      }
+      session = await this.session();
+      response = await upstreamRequest(this.service.name, {
+        url: withQuery(`${this.apiBase}${path}`, params ?? {}),
+        headers: this.headers(session.token)
+      });
+    }
+    if (!response.ok) throw upstreamHttpError(this.service.name, response.status);
+    if (response.json === undefined) {
+      throw new UpstreamError(
+        this.service.name,
+        response.status,
+        'Beszel returned an unexpected response',
+        'invalid'
+      );
+    }
+    return response.json as T;
   }
 
   private list<T>(collection: string, perPage: number, sort?: string): Promise<PocketBaseList<T>> {

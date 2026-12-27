@@ -6,6 +6,13 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+### Changed
+
+- Beszel setup and editing now use the Beszel account email and password
+  instead of an API key, with support for entering the 6-digit email MFA code
+  when the account requires it. Existing API-key connections remain editable
+  and ask for an email and password to switch to password sign-in.
+
 ## [0.5.3] - 2026-12-24
 
 ### Added

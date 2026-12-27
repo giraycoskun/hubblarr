@@ -9,6 +9,19 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+### Changed
+
+- Beszel connections now sign in with the Beszel account email and password
+  instead of an API key, across the gateway, web app and native iOS app.
+  Accounts with email OTP MFA can request and enter a 6-digit code from the
+  connection form; the code is single-use and never stored. The gateway
+  encrypts MFA session tokens at rest, reuses them for background checks and
+  renews them before expiry, so connections keep working across gateway
+  restarts until the session expires or is revoked or the hub URL, email or
+  password changes. Password sign-in sessions stay in memory, and the password
+  is stored encrypted at rest. Existing API-key connections keep working and
+  switch to password sign-in when edited; the old key is removed.
+
 ## [0.5.3] - 2026-12-24
 
 ### Added
