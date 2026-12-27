@@ -6,6 +6,8 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-27
+
 ### Changed
 
 - Beszel setup and editing now use the Beszel account email and password

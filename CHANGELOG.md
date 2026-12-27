@@ -9,6 +9,8 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-27
+
 ### Changed
 
 - Beszel connections now sign in with the Beszel account email and password
