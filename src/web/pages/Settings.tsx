@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   ChevronRight,
@@ -16,7 +16,7 @@ import {
   Users
 } from 'lucide-react';
 import { api } from '../api';
-import { SERVICE_META } from '../../shared/types';
+import { SERVICE_META, type AuthStatus } from '../../shared/types';
 import { APP_PRERELEASE, APP_VERSION } from '../../shared/version';
 import { useAuth } from '../hooks';
 import { errorText } from '../lib';
@@ -105,6 +105,7 @@ function ChangePasswordSheet({ open, onClose }: { open: boolean; onClose: () => 
 
 export function SettingsPage() {
   const user = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -136,7 +137,14 @@ export function SettingsPage() {
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
-      queryClient.clear();
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'auth' });
+      queryClient.getMutationCache().clear();
+      queryClient.setQueryData<AuthStatus>(['auth'], (current) => ({
+        user: null,
+        pushEnabled: current?.pushEnabled ?? true,
+        deployment: current?.deployment ?? 'production'
+      }));
+      navigate('/', { replace: true });
     }
   });
 
