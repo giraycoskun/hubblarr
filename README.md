@@ -1,6 +1,6 @@
 # Hubblarr
 
-An iPhone-first web app and native iOS client for managing a self-hosted media stack. Hubblarr is a lightweight, self-hosted gateway plus an installable PWA and a SwiftUI app distributed through AltStore: no hosted control plane and no vendor account.
+An iPhone-first web app and native iOS client for managing a self-hosted media stack. Hubblarr is a lightweight, self-hosted gateway plus an installable PWA and a SwiftUI app distributed through SideStore (with an optional LiveContainer path): no hosted control plane and no vendor account.
 
 **Docs:** the [documentation source](docs/index.md) is built with Material for MkDocs, served by the gateway at `/docs`, and deployed to GitHub Pages from `main`.
 
@@ -25,7 +25,7 @@ An iPhone-first web app and native iOS client for managing a self-hosted media s
 - **Integrations:** Seerr request pipeline with approve/decline actions, read-only Sonarr and Radarr health, download queue, missing titles, recently added items, root-folder storage and server version showcases, Bazarr missing subtitles/providers/health, Prowlarr indexer/search/health metrics, a read-only Jellyfin server/library/session showcase, read-only Audiobookshelf library, audio-track and recently-added stats, read-only Grimmory library counts plus in-progress and recently-added books, read-only Beszel system/container monitoring with live CPU, memory, disk, uptime, health warnings and per-container load, and read-only Uptime Kuma status-page monitoring with monitor status, 24-hour uptime, response times, active incidents and scheduled maintenance, each linked from the dashboard. Audiobookshelf authenticates with a user API token from **Config → Users → your account**; enter the server URL, for example `http://192.168.1.10:13378`. Grimmory uses a local username and password and signs in through its API; enter the server URL, for example `http://192.168.1.10:6060`. Beszel signs in with the email and password of a Beszel user account, and supports the emailed 6-digit MFA code when MFA is enabled; enter the hub root URL, for example `http://192.168.1.10:8090`. MFA sessions are stored encrypted at rest and renewed before expiry, so background checks keep working across gateway restarts until the session expires or is revoked or the connection's URL or credentials change. Existing API-key connections keep working and switch to password sign-in when edited with an email and password. Uptime Kuma uses a published status page with no credentials: enter the status page URL, for example `http://192.168.1.10:3001/status/default`, or the hub root URL for the `default` slug.
 - **Notifications:** an in-app inbox with unread/read state, an app-icon badge and deep links, category-level in-app/push preferences, Web Push test delivery, background checks for Sonarr/Radarr media additions, deletions, upgrades and server access problems, and optional Sonarr/Radarr webhooks for grabs, imports, renames and health events. Service settings include a test-event button.
 - **PWA:** standalone Home Screen install, manifest and icons, offline app shell, update prompt and safe-area layout.
-- **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed AltStore/SideStore IPA; no paid Apple Developer account.
+- **Native iOS:** SwiftUI client for iPhone and iPad with Keychain session, Face ID lock, offline read cache, local alerts after background refresh, native navigation, authenticated image caching and the same core gateway features. Distributed as a self-signed SideStore IPA from an AltStore-format source, with an optional LiveContainer path; no paid Apple Developer account.
 
 ## Architecture
 
@@ -119,7 +119,7 @@ For main-branch webhook setup, see [Deployment](docs/deployment.md).
 
 ### Native iOS app
 
-The native SwiftUI app is distributed as an unsigned IPA for AltStore/SideStore. Add `https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json` as a source, or download `Hubblarr.ipa` from the latest `ios-v*` release, then sign it with your own Apple ID. Free accounts can sign three apps and must refresh every seven days. See [`ios/README.md`](ios/README.md) for build and release details.
+The native SwiftUI app is distributed as an unsigned IPA for SideStore. Follow SideStore's official [prerequisites](https://docs.sidestore.io/docs/installation/prerequisites) and [install guide](https://docs.sidestore.io/docs/installation/install) to set up LocalDevVPN and the initial iloader install on a computer; no AltServer is required. Add `https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json` (an AltStore-format source) in SideStore's **Sources** tab, or import `Hubblarr.ipa` from the latest `ios-v*` release, then sign it with your own Apple ID. Free accounts can sign three apps and must refresh every seven days. The optional [LiveContainer path](docs/native-ios.md#optional-livecontainer-path) covers running Hubblarr inside LiveContainer; it has not been tested there on a physical device. See [`ios/README.md`](ios/README.md) and [Native iOS](docs/native-ios.md) for build and release details.
 
 ### Installable PWA
 
@@ -153,7 +153,7 @@ xcodebuild test -project Hubblarr.xcodeproj -scheme Hubblarr \
 
 The test suite drives the real HTTP adapters against an in-process mock upstream and verifies upstream state changes, encrypted-at-rest credentials, CSRF, grants, webhook ingestion, background service/library monitoring, notification read state, category preferences, Seerr request actions and the Seerr/Sonarr/Radarr/Bazarr/Prowlarr/Jellyfin/Audiobookshelf/Grimmory/Beszel/Uptime Kuma integration showcases.
 
-GitHub Actions checks pushes and pull requests targeting `main` and `dev`. Komodo builds and deploys the gateway on signed pushes to `main`. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore source. See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
+GitHub Actions checks pushes and pull requests targeting `main` and `dev`. Komodo builds and deploys the gateway on signed pushes to `main`. `ios-vX.Y.Z` tags run the native tests, publish an unsigned IPA and update the AltStore-format source (`ios/altstore.json`). See [Deployment](docs/deployment.md) and [Native iOS](docs/native-ios.md).
 
 ## Documentation
 

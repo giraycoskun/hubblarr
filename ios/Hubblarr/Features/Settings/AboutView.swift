@@ -24,7 +24,7 @@ struct AboutView: View {
                         Text("Version \(app.appVersion)")
                             .font(.caption)
                             .foregroundStyle(AppTheme.textMuted)
-                        Text("Native SwiftUI client · self-signed AltStore build")
+                        Text("Native SwiftUI client · self-signed SideStore build")
                             .font(.caption2)
                             .foregroundStyle(AppTheme.textFaint)
                     }
@@ -57,7 +57,7 @@ struct AboutView: View {
                     GlassDivider().padding(.leading, 54)
                     linkRow(symbol: "book.closed.fill", title: "Documentation", subtitle: "Deployment, security and user stories", url: documentationURL)
                     GlassDivider().padding(.leading, 54)
-                    linkRow(symbol: "shippingbox.fill", title: "AltStore source", subtitle: "Add this URL in AltStore or SideStore", url: altStoreURL)
+                    linkRow(symbol: "shippingbox.fill", title: "SideStore source (AltStore-format)", subtitle: "Add this URL in SideStore or LiveContainer", url: altStoreURL)
                 }
                 .card(padding: 0)
 

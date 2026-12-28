@@ -2,8 +2,9 @@
 
 The native SwiftUI client for a self-hosted Hubblarr gateway. It talks only to
 your gateway, so the phone never receives Sonarr, Radarr or download-client API
-keys. Released as an **unsigned IPA** for AltStore and SideStore, signed with
-the user's own Apple ID.
+keys. Released as an **unsigned IPA** for SideStore from the existing
+AltStore-format source, signed with the user's own Apple ID. LiveContainer is an
+optional path; see below.
 
 ![Dashboard](altstore/screenshots/dashboard.png)
 
@@ -19,7 +20,7 @@ ios/
                             integrations and settings screens
     Resources/              Assets and Info.plist
   HubblarrTests/            Unit tests plus real gateway fixtures
-  altstore.json             AltStore/SideStore source
+  altstore.json             AltStore-format source (SideStore/LiveContainer)
   altstore/                 Source icon and screenshots
   project.yml               XcodeGen project definition
   Version.xcconfig          Marketing version and build number
@@ -101,23 +102,77 @@ session cookies, Keychain round-trip, cache fallback, error mapping, deep links
 and formatting. `xcodebuild -showBuildSettings` confirms
 `MARKETING_VERSION` comes from `Version.xcconfig`.
 
-## Install with AltStore or SideStore
+## Install with SideStore
 
-No paid Apple Developer account is required.
+No paid Apple Developer account is required. SideStore does not need AltServer.
 
-1. Install [AltStore](https://altstore.io/) (with AltServer on a Mac/PC) or
-   [SideStore](https://sidestore.io/).
-2. Add the source
+1. Follow SideStore's official
+   [prerequisites](https://docs.sidestore.io/docs/installation/prerequisites)
+   and [install guide](https://docs.sidestore.io/docs/installation/install):
+   install LocalDevVPN, then use [iloader](https://iloader.app/) on a computer
+   for the initial SideStore install only. On the device, trust the developer
+   app, enable Developer Mode, connect LocalDevVPN, open SideStore, sign in and
+   tap the **7 DAYS** counter next to SideStore in **My Apps** to finish setup.
+2. Open SideStore's **Sources** tab, tap **+**, and add
    `https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json`
-   or download `Hubblarr.ipa` from the latest GitHub release.
-3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your
-   Apple ID.
-4. Keep Background App Refresh enabled so AltStore can renew the seven-day
-   free-account signature.
+   (the existing AltStore-format source; SideStore is compatible with
+   AltSources). Or download `Hubblarr.ipa` from the latest GitHub release and
+   import it with **+** in **My Apps**.
+3. Choose **Hubblarr** and sign in with your Apple ID. Keep LocalDevVPN
+   connected while installing, updating or refreshing apps in SideStore.
+4. Keep Background App Refresh enabled so SideStore can renew the seven-day
+   free-account signature; refresh manually in **My Apps** if automatic refresh
+   did not run.
 
-Free Apple IDs can sign at most three sideloaded apps. A build expires after
-seven days unless AltStore refreshes it. Refresh before it expires to keep the
-app and its Keychain session.
+Free Apple Accounts can sign at most three sideloaded apps at a time (including
+SideStore) and 10 different App IDs per week. A build expires after seven days
+unless SideStore refreshes it. Refresh before it expires to keep the app and its
+Keychain session. A paid Apple Developer account removes the three-app limit and
+extends the profile to 365 days. The pairing file may need to be recreated with
+iloader after an iOS update or reset; see
+[SideStore's pairing guide](https://docs.sidestore.io/docs/advanced/pairing-file).
+
+### Optional LiveContainer path
+
+[LiveContainer](https://livecontainer.github.io/docs/installation) is an
+optional open-source app launcher that runs guest apps inside its own container.
+It can avoid the three-app free-account limit, but it is not required for the
+direct SideStore install. **Hubblarr has not been tested inside LiveContainer on
+a physical device.**
+
+- **LiveContainer + SideStore (one free slot):** Download the official
+  `LiveContainer+SideStore.ipa` from
+  [LiveContainer Releases](https://github.com/LiveContainer/LiveContainer/releases)
+  and install it with [iloader](https://iloader.app/) (choose
+  **LiveContainer+SideStore**; use the latest iloader),
+  [Impactor](https://github.com/khcrysalis/Impactor), or an existing SideStore.
+  Complete the
+  [official post-install setup](https://livecontainer.github.io/docs/installation/lc_sidestore):
+  open the built-in SideStore, sign in, connect LocalDevVPN, tap **Refresh All**
+  in **My Apps**, quit SideStore, open LiveContainer, then use
+  **Settings → Import Certificate from SideStore** and verify **JIT-Less Mode
+  Diagnose**. Add the Hubblarr source in LiveContainer's **Sources** tab or
+  import `Hubblarr.ipa` with **+**.
+- **Standalone LiveContainer:** Install the official `LiveContainer.ipa` through
+  SideStore (SideStore 0.6.2+ for JIT-Less signing), then follow the
+  [standalone guide](https://livecontainer.github.io/docs/installation/standalone):
+  Settings → Import Certificate from SideStore, then check **JIT-Less Mode
+  Diagnose**. Add the Hubblarr source in **Sources** or import `Hubblarr.ipa`
+  with **+**.
+- **Limits to expect:** LiveContainer guest apps generally cannot use widgets,
+  plugins or extensions, and paid-account-only entitlements such as push
+  notifications, Siri and iCloud are not supported. Adding a guest app to the
+  Home Screen needs a Shortcut using LiveContainer's **Launch App** action
+  (iOS 16+, LiveContainer 3.6.65+). In LiveContainer 3.8.0+, enable per-app
+  **Fix Local Notifications** if notification permission is missing; newer
+  builds also add **Fix Background Processing Tasks**. Hubblarr's Face ID lock,
+  local alerts/background refresh, `hubblarr://` deep links and Keychain session
+  persistence inside LiveContainer are unverified on a device.
+
+Use only official open-source builds from LiveContainer's GitHub releases.
+LiveContainer warns that third-party closed-source builds can access container
+data including credentials, and explicitly does not support Sideloadly,
+i4/3u Tools, NB Tool or most online signers for installing LiveContainer.
 
 ## Release a new version
 
@@ -148,13 +203,13 @@ the absence of `_CodeSignature`, updates `altstore.json` on `main` with a
 GitHub release, and publishes it last so immutable-release protection locks a
 complete release.
 
-AltStore source updates need a token with write access to `main`. If branch
-protection blocks `GITHUB_TOKEN`, allow the Actions bot to push that one file
-or move the source update to a small dedicated workflow. To resume an
-interrupted draft release without moving its tag, run the `iOS release`
-workflow manually from `main` with the `ios-vX.Y.Z` tag as input. A published
-release is immutable; if it is incomplete, bump the version and publish a new
-tag.
+AltStore-format source updates (`ios/altstore.json`) need a token with write
+access to `main`. If branch protection blocks `GITHUB_TOKEN`, allow the Actions
+bot to push that one file or move the source update to a small dedicated
+workflow. To resume an interrupted draft release without moving its tag, run the
+`iOS release` workflow manually from `main` with the `ios-vX.Y.Z` tag as input.
+A published release is immutable; if it is incomplete, bump the version and
+publish a new tag.
 
 ## Limitations
 
@@ -169,6 +224,10 @@ tag.
   gateway or a VPN. HTTP is accepted only for a local/trusted network.
 - **The gateway must be reachable.** The app is a client, not a second copy of
   the media stack.
+- **LiveContainer is untested with Hubblarr.** SideStore is the documented
+  install path. The optional LiveContainer path has the guest-app limits noted
+  above, and Hubblarr's behavior inside LiveContainer has not been verified on a
+  physical device.
 
 ## Security notes
 

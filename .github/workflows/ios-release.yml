@@ -196,7 +196,7 @@ jobs:
           {
             echo "## Hubblarr for iOS v$VERSION"
             echo
-            echo "Unsigned IPA for **AltStore**, **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
+            echo "Unsigned IPA for **SideStore** (with an optional **LiveContainer** path) or a self-signed Xcode build. The existing AltStore-format source remains compatible with SideStore, LiveContainer and AltStore. No paid Apple Developer account is required."
             echo
             echo "### What's new"
             echo
@@ -204,13 +204,15 @@ jobs:
             echo
             echo "### Install"
             echo
-            echo "1. Install [AltStore](https://altstore.io/) (or [SideStore](https://sidestore.io/)) and keep AltServer available for refreshes."
-            echo "2. Download \`Hubblarr.ipa\` below, or add the AltStore source:"
+            echo "1. Set up [SideStore](https://sidestore.io/) following its official [prerequisites](https://docs.sidestore.io/docs/installation/prerequisites) and [install guide](https://docs.sidestore.io/docs/installation/install): LocalDevVPN plus an initial install with iloader (no AltServer required)."
+            echo "2. In SideStore's **Sources** tab, tap **+** and add the AltStore-format source:"
             echo "   \`https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json\`"
-            echo "3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your Apple ID."
-            echo "4. Keep Background App Refresh enabled so AltStore can renew the 7-day free-account signature."
+            echo "3. Choose **Hubblarr** and sign in with your Apple ID. Or download \`Hubblarr.ipa\` below and import it with **+** in **My Apps**."
+            echo "4. Keep LocalDevVPN connected while installing or refreshing, and keep Background App Refresh enabled so SideStore can renew the 7-day free-account signature."
             echo
-            echo "Free Apple IDs can sign at most three sideloaded apps, and builds expire after seven days unless refreshed. Local notifications are used instead of APNs because a self-signed build cannot use a push entitlement."
+            echo "**Optional LiveContainer path:** install the official \`LiveContainer+SideStore.ipa\` with iloader, import the SideStore certificate, then add the same source in LiveContainer's Sources tab or import \`Hubblarr.ipa\`. Hubblarr inside LiveContainer has not been tested on a physical device; see the [iOS install guide](https://github.com/giraycoskun/hubblarr/blob/main/docs/native-ios.md#optional-livecontainer-path) for guest-app limitations."
+            echo
+            echo "Free Apple Accounts can sign at most three sideloaded apps (including SideStore) and 10 different App IDs per week, and builds expire after seven days unless refreshed. Local notifications are used instead of APNs because a self-signed build cannot use a push entitlement."
             echo
             echo "### Build details"
             echo

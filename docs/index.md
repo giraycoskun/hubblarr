@@ -25,14 +25,16 @@ Hubblarr is an iPhone-first web app and native SwiftUI client backed by a self-h
 
 Hubblarr gives you two clients for the same self-hosted gateway. Install the
 PWA directly from your gateway URL, or install the native SwiftUI app through
-AltStore/SideStore using your own Apple ID.
+SideStore using your own Apple ID. LiveContainer is an optional way to run the
+app inside a container; it is not needed for the direct SideStore install and is
+not yet device-tested with Hubblarr.
 
 ```mermaid
 flowchart TB
     URL["Open Hubblarr gateway HTTPS URL<br/>in Safari or Chrome"]
     URL --> PWA["Installable PWA<br/>Add to Home Screen · Install app"]
-    SRC["AltStore source JSON or unsigned IPA"] --> ALT["AltStore / SideStore"]
-    ALT --> SIGN["Self-sign with your own Apple ID"]
+    SRC["AltStore-format source JSON or unsigned IPA"] --> SS["SideStore<br/>optional LiveContainer path"]
+    SS --> SIGN["Self-sign with your own Apple ID"]
     SIGN --> IOS["Native SwiftUI app<br/>Face ID · Keychain · offline reads"]
     PWA -->|"HTTPS session cookie + Web Push"| GW["Hubblarr gateway<br/>encrypted upstream credentials · webhooks"]
     IOS -->|"HTTPS session cookie"| GW
@@ -42,7 +44,7 @@ flowchart TB
 | Client | Install | Best for | Guide |
 | --- | --- | --- | --- |
 | **Installable PWA** | Open the HTTPS gateway URL → **Add to Home Screen** or **Install app** | Fastest setup, Android/desktop and iPhone/iPad, automatic updates through the service worker | [PWA setup](pwa.md) |
-| **Native iOS via AltStore** | Add the [AltStore source](https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json) → install the unsigned IPA → self-sign with a free Apple ID | Face ID lock, Keychain session, native navigation, offline read cache and local alerts; requires AltStore/SideStore and a seven-day refresh | [Native iOS](native-ios.md) |
+| **Native iOS via SideStore** | Follow [SideStore setup](https://docs.sidestore.io/docs/installation/install) with iloader and LocalDevVPN → add the [AltStore-format source](https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json) → self-sign with a free Apple ID. Optional [LiveContainer path](native-ios.md#optional-livecontainer-path) | Face ID lock, Keychain session, native navigation, offline read cache and local alerts; needs SideStore and a seven-day refresh. LiveContainer is optional and not yet device-tested with Hubblarr | [Native iOS](native-ios.md) |
 
 ## Why it exists
 
@@ -51,7 +53,7 @@ Most media-stack apps are native clients that connect directly from your phone t
 - The web and native clients only talk to **your** Hubblarr gateway.
 - The gateway holds the upstream credentials, encrypted at rest.
 - The gateway does the server-side work: queuing, webhooks, retries and Web Push.
-- Install the PWA from Safari on iPhone/iPad or Chrome on Android with **Add to Home Screen**, or the native SwiftUI app through AltStore/SideStore. There is no App Store listing.
+- Install the PWA from Safari on iPhone/iPad or Chrome on Android with **Add to Home Screen**, or the native SwiftUI app through SideStore (optionally inside LiveContainer). There is no App Store listing.
 
 This gives you one stable private endpoint for the phone and a smaller credential surface on the device. The tradeoff is that you must run the gateway on your LAN or behind a VPN/reverse proxy.
 
@@ -69,7 +71,7 @@ This gives you one stable private endpoint for the phone and a smaller credentia
 | Operator console | Token-protected `/admin` with signup/activity analytics, integration requests and user administration |
 | Notifications | In-app inbox, unread badge, deep links, category preferences, Web Push test delivery, Sonarr/Radarr webhooks |
 | PWA | Standalone install, offline app shell, update prompt, safe-area layout |
-| Native iOS | SwiftUI app for iPhone/iPad, Keychain session, Face ID lock, offline read cache, local alerts, self-signed AltStore release |
+| Native iOS | SwiftUI app for iPhone/iPad, Keychain session, Face ID lock, offline read cache, local alerts, self-signed SideStore release (AltStore-format source) |
 
 ## Architecture
 

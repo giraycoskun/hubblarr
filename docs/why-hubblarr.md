@@ -8,7 +8,7 @@ This comparison uses the public product pages available on **1 December 2026**. 
 
 - **Helmarr** is a native app for iPhone, iPad and Mac that connects to the services you run.
 - **Dasharr** is a native iOS and Android app that connects directly to your services over your network, with a free tier and a Premium tier.
-- **Hubblarr** offers a browser-installed PWA and a SwiftUI app sideloaded through AltStore/SideStore. Both talk only to *your* Hubblarr gateway; the gateway talks to the media services and keeps the upstream credentials.
+- **Hubblarr** offers a browser-installed PWA and a SwiftUI app sideloaded through SideStore (optionally inside LiveContainer). Both talk only to *your* Hubblarr gateway; the gateway talks to the media services and keeps the upstream credentials.
 
 Hubblarr is therefore a different trust and deployment model, not a clone of either native app.
 
@@ -17,7 +17,7 @@ Hubblarr is therefore a different trust and deployment model, not a clone of eit
 | Dimension | Hubblarr | Helmarr | Dasharr |
 | --- | --- | --- | --- |
 | Delivery | PWA from Safari plus a self-signed native iOS app, both against a self-hosted gateway | Native iOS, iPadOS and macOS app | Native iOS and Android app |
-| Install source | [PWA setup](pwa.md) from your HTTPS URL → Add to Home Screen; [IPA via AltStore/SideStore](native-ios.md) | Apple App Store | App Store / Google Play |
+| Install source | [PWA setup](pwa.md) from your HTTPS URL → Add to Home Screen; [IPA via SideStore](native-ios.md) (optional LiveContainer path) | Apple App Store | App Store / Google Play |
 | Connection path | Phone → your gateway → Sonarr/Radarr/etc. | Native app → services (per public description) | Native app → services over the local network |
 | Upstream credentials | Encrypted in the gateway's SQLite database with AES-256-GCM | Managed by the native app on the Apple device; see vendor privacy policy | On-device secure storage (Keychain/Keystore) |
 | Vendor account | None; local owner/member accounts | No vendor account described on the public site | Public FAQ says no account is needed |
@@ -26,7 +26,7 @@ Hubblarr is therefore a different trust and deployment model, not a clone of eit
 | Remote access | Gateway must be reachable over HTTPS/VPN | Use the vendor's supported network setup | Public FAQ recommends a VPN or reverse proxy |
 | Native widgets / Siri | **Not available** in the self-signed native build or PWA; Face ID, Keychain and local alerts are native | Helmarr advertises native dashboard widgets | Native platform capabilities; check vendor docs |
 | Offline behaviour | PWA caches the app shell; native app caches last successful reads. Writes need the gateway in both. | Native app caching rules | Native app caching rules |
-| Updates | You deploy the gateway; the PWA updates through its service worker; the native app updates through AltStore/SideStore | App Store updates | App Store / Play updates |
+| Updates | You deploy the gateway; the PWA updates through its service worker; the native app updates through SideStore (or LiveContainer) | App Store updates | App Store / Play updates |
 | Source and licensing | Open source under the GNU AGPL-3.0-only; modified network deployments must offer their source | Public source is not linked from the vendor site; app-store terms apply | Public source is not linked from the vendor site; free tier plus Premium |
 | Cost model | No vendor subscription; you pay for your own server | Check the current App Store listing | Free tier; Premium subscription/lifetime options |
 
@@ -77,6 +77,6 @@ If widgets, Siri or a zero-server setup matter more than self-hosting and centra
 - [Helmarr privacy policy](https://helmarr.com/privacy.html) — local app data and direct service connections.
 - [Dasharr](https://dasharr.com/) — native iOS/Android app; free and Premium tiers; direct local-network connections; Keychain/Keystore storage.
 - [Hubblarr technical plan](technical-plan.md) — architecture, trust boundaries and delivery plan.
-- [Hubblarr native iOS client](native-ios.md) — SwiftUI architecture, AltStore distribution and limitations.
+- [Hubblarr native iOS client](native-ios.md) — SwiftUI architecture, SideStore distribution, optional LiveContainer path and limitations.
 
 Hubblarr is an independent project. It is not affiliated with or endorsed by Helmarr, Dasharr, Sonarr, Radarr or any other integrated service.

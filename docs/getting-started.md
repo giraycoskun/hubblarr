@@ -90,7 +90,7 @@ The web client is an installable Progressive Web App served by your gateway. No 
 
 Web Push on iPhone requires an installed Home Screen web app and a user permission prompt; Android Chrome supports Web Push from the installed app. Delivery timing is controlled by iOS and Focus settings. The native iOS app receives the same inbox notifications as local alerts after its background refresh.
 
-See [PWA setup](pwa.md) for platform-specific install steps, updates, troubleshooting and the comparison with the native client. To use the native iOS app through AltStore instead, see [Native iOS](native-ios.md).
+See [PWA setup](pwa.md) for platform-specific install steps, updates, troubleshooting and the comparison with the native client. To use the native iOS app through SideStore (or optionally LiveContainer) instead, see [Native iOS](native-ios.md).
 
 ## Development
 

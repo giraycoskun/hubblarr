@@ -74,18 +74,19 @@ flowchart TD
 Both clients use the same gateway API and show the same library, downloads,
 inbox and integrations. Choose based on how you want to install and run the app:
 
-| | Installable PWA | Native iOS via AltStore |
+| | Installable PWA | Native iOS via SideStore |
 | --- | --- | --- |
-| Setup | Open the HTTPS URL and add it to the Home Screen | Add the AltStore/SideStore source and self-sign the IPA with your Apple ID |
-| Updates | Automatic through the service worker on reload | Install a new release or refresh the signature through AltStore |
-| Notifications | Web Push from the gateway | Local alerts after an iOS background refresh; no APNs in the free-signed build |
+| Setup | Open the HTTPS URL and add it to the Home Screen | Set up SideStore with iloader and LocalDevVPN, add the AltStore-format source and self-sign the IPA with your Apple ID; optionally run it inside LiveContainer |
+| Updates | Automatic through the service worker on reload | Install a new release or refresh the signature through SideStore (or through LiveContainer's built-in SideStore) |
+| Notifications | Web Push from the gateway | Local alerts after an iOS background refresh; no APNs in the free-signed build. Local alerts inside LiveContainer are unverified. |
 | Device features | Browser sandbox, standalone layout, push alerts | Keychain session, Face ID lock, native navigation, haptics, offline read cache |
 | Platforms | iPhone, iPad, Android and desktop browsers | iPhone and iPad, iOS 17+ |
-| Extra requirements | HTTPS origin | AltStore or SideStore plus a free Apple ID; seven-day signature refresh and three-app free-account limit |
+| Extra requirements | HTTPS origin | SideStore with LocalDevVPN plus a free Apple ID; initial computer install with iloader; seven-day signature refresh and three-app free-account limit (LiveContainer + SideStore uses one slot; standalone LiveContainer adds a slot) |
 
-The native client also needs AltStore/SideStore setup. See
-[Native iOS](native-ios.md) for the full architecture, AltStore explanation,
-production release flow and resource links.
+The native client uses SideStore for the direct install and documents
+LiveContainer as an optional path. See [Native iOS](native-ios.md) for the full
+architecture, SideStore and LiveContainer explanation, production release flow
+and resource links.
 
 ## Troubleshooting
 
@@ -103,5 +104,5 @@ production release flow and resource links.
 
 - [Getting started](getting-started.md) — run the demo, configure the gateway and deploy with Docker.
 - [Deployment](deployment.md) covers the Komodo webhook and iOS releases.
-- [Native iOS](native-ios.md) — AltStore/SideStore self-signing, architecture and release flow.
+- [Native iOS](native-ios.md) — SideStore self-signing, optional LiveContainer path, architecture and release flow.
 - [Security](security.md) — session, credentials and network boundaries.

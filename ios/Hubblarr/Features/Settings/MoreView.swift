@@ -110,7 +110,7 @@ struct MoreView: View {
                         SettingsLinkRow(
                             symbol: "info.circle.fill",
                             title: "About Hubblarr",
-                            subtitle: "Version, source, AltStore and privacy"
+                            subtitle: "Version, source, SideStore and privacy"
                         )
                     }
                     .buttonStyle(.plain)

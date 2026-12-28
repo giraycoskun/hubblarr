@@ -221,7 +221,7 @@ Give household members access to selected services in `/admin`. Then install a
 client:
 
 - [PWA setup](pwa.md) for the installable web app.
-- [Native iOS](native-ios.md) for the AltStore/SideStore build.
+- [Native iOS](native-ios.md) for the SideStore build and optional LiveContainer path.
 
 For a full variable reference see [Getting started](getting-started.md). The
 maintainer's CI/CD pipeline is described in [Deployment](deployment.md); it is

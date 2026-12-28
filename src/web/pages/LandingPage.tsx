@@ -53,8 +53,10 @@ const GITHUB_URL = 'https://github.com/giraycoskun/hubblarr';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/giraycoskun/';
 const EMAIL_URL = 'mailto:giraycoskun.dev@gmail.com';
 const DEMO_URL = 'https://hubblarr.vps.giraycoskun.dev';
-const ALTSTORE_SOURCE_URL = 'https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json';
+const IOS_SOURCE_URL = 'https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json';
 const RELEASES_URL = 'https://github.com/giraycoskun/hubblarr/releases';
+const SIDESTORE_DOCS_URL = 'https://docs.sidestore.io/docs/installation/install';
+const LIVECONTAINER_DOCS_URL = 'https://livecontainer.github.io/docs/installation';
 const PWA_DOCS_URL = '/docs/pwa/';
 const IOS_DOCS_URL = '/docs/native-ios/';
 const SELF_HOST_DOCS_URL = '/docs/self-hosting/';
@@ -98,7 +100,7 @@ const GALLERY_SHOTS = [
   },
   {
     id: 'native',
-    kicker: 'SwiftUI · AltStore',
+    kicker: 'SwiftUI · SideStore',
     title: 'The native iOS experience',
     description:
       'Face ID lock, Keychain session, offline reads and local alerts against the same private gateway.',
@@ -385,7 +387,7 @@ export function LandingPage({
           <div className="landing-section-head">
             <div>
               <p className="eyebrow">Two clients, one gateway</p>
-              <h2 id="install-options">Install the PWA or go native with AltStore.</h2>
+              <h2 id="install-options">Install the PWA or go native with SideStore.</h2>
             </div>
             <a className="landing-docs-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
               <BookOpen size={16} aria-hidden="true" />
@@ -429,21 +431,24 @@ export function LandingPage({
                   <Download size={20} aria-hidden="true" />
                 </span>
                 <div>
-                  <span className="landing-client-kicker">Native SwiftUI · self-signed alternative</span>
-                  <h3>iOS via AltStore</h3>
+                  <span className="landing-client-kicker">Native SwiftUI · self-signed via SideStore</span>
+                  <h3>iOS via SideStore</h3>
                 </div>
               </div>
               <p>
-                Prefer a native app? Add the Hubblarr source to AltStore or SideStore, then install
-                the unsigned IPA signed with your own Apple ID. No paid Apple Developer account is
-                required. Includes Face ID lock, Keychain session, offline reads and local alerts.
+                Prefer a native app? Set up SideStore with iloader and LocalDevVPN (no AltServer),
+                add the source below or import the unsigned IPA, and sign it with your own Apple ID
+                (no paid Apple Developer account required). The direct install adds Face ID lock,
+                Keychain session, offline reads and local alerts. LiveContainer is an optional path
+                for the 3-app free-account limit; Hubblarr inside it is untested on a physical
+                device.
               </p>
               <div className="landing-source-block">
-                <span>AltStore / SideStore source URL</span>
-                <code>{ALTSTORE_SOURCE_URL}</code>
+                <span>SideStore / LiveContainer source URL (AltStore-format)</span>
+                <code>{IOS_SOURCE_URL}</code>
               </div>
               <div className="landing-client-links">
-                <a href={ALTSTORE_SOURCE_URL} target="_blank" rel="noreferrer">
+                <a href={IOS_SOURCE_URL} target="_blank" rel="noreferrer">
                   Open source JSON
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
@@ -452,14 +457,22 @@ export function LandingPage({
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
                 <a href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
-                  AltStore and self-signing guide
+                  iOS setup guide
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <a href={SIDESTORE_DOCS_URL} target="_blank" rel="noreferrer">
+                  SideStore install guide
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <a href={LIVECONTAINER_DOCS_URL} target="_blank" rel="noreferrer">
+                  LiveContainer docs
                   <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
               </div>
             </article>
           </div>
 
-          <div className="landing-flow" aria-label="PWA and AltStore installation alternatives">
+          <div className="landing-flow" aria-label="PWA and SideStore installation alternatives">
             <div className="landing-flow-lane">
               <div className="landing-flow-lane-head">
                 <span className="landing-flow-tag">PWA</span>
@@ -475,13 +488,13 @@ export function LandingPage({
             </div>
             <div className="landing-flow-lane">
               <div className="landing-flow-lane-head">
-                <span className="landing-flow-tag landing-flow-tag-ios">iOS alternative</span>
-                <strong>AltStore self-signing</strong>
+                <span className="landing-flow-tag landing-flow-tag-ios">iOS · SideStore</span>
+                <strong>Self-signing, with optional LiveContainer</strong>
               </div>
               <div className="landing-flow-track">
-                <span className="landing-flow-node">AltStore source</span>
+                <span className="landing-flow-node">AltStore-format source or IPA</span>
                 <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node">Unsigned IPA</span>
+                <span className="landing-flow-node">SideStore or LiveContainer</span>
                 <span className="landing-flow-arrow" aria-hidden="true">→</span>
                 <span className="landing-flow-node">Own Apple ID</span>
                 <span className="landing-flow-arrow" aria-hidden="true">→</span>

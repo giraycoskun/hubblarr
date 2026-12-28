@@ -71,7 +71,7 @@ tags, so either client can ship independently.
    ```
 
 6. Verify the Komodo deployment from the main push. For iOS, check the
-   release asset and AltStore source. Gateway tags only mark versions.
+   release asset and AltStore-format source. Gateway tags only mark versions.
 
 ## Native iOS releases
 
@@ -88,9 +88,10 @@ git push origin ios-v0.2.0
 `.github/workflows/ios-release.yml` validates the tag is on `main`, runs the
 Swift tests, archives without code signing, verifies the unsigned IPA, updates
 `ios/altstore.json` on `main` with a `[skip ci]` commit, attaches the IPA and
-AltStore source to a draft GitHub release and publishes it last so GitHub's
-immutable-release protection locks a complete release. The stable AltStore
-source is:
+the AltStore-format source (`altstore.json`) to a draft GitHub release and
+publishes it last so GitHub's immutable-release protection locks a complete
+release. The stable AltStore-format source, used by SideStore and LiveContainer
+and still compatible with AltStore, is:
 
 ```text
 https://raw.githubusercontent.com/giraycoskun/hubblarr/main/ios/altstore.json

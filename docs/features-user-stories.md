@@ -163,7 +163,7 @@ These are proposed Hubblarr requirements, not claims about Helmarr.
 
 ## Native widgets and Siri are accepted parity exceptions
 
-**Accepted scope decision:** Hubblarr now has a native SwiftUI client in addition to the PWA. The client is sideloaded through AltStore/SideStore as a self-signed IPA and uses the same gateway. Home/Lock Screen widgets and Siri/App Intents remain accepted exceptions for this distribution because free provisioning cannot provide a durable App Group or APNs entitlement. IOS-01 and IOS-02 retain the original parity goals for traceability. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
+**Accepted scope decision:** Hubblarr now has a native SwiftUI client in addition to the PWA. The client is sideloaded through SideStore (with an optional LiveContainer path) as a self-signed IPA and uses the same gateway. Home/Lock Screen widgets and Siri/App Intents remain accepted exceptions for this distribution because free provisioning cannot provide a durable App Group or APNs entitlement. IOS-01 and IOS-02 retain the original parity goals for traceability. In-app cards, Web Push and supported badges remain required; manual Shortcuts recipes are optional future work.
 
 Sources: [App Store widgets and Siri/Shortcuts](https://apps.apple.com/us/app/helmarr/id1638624921), per-service widget descriptions and [Helmarr privacy policy](https://helmarr.com/privacy.html).
 
