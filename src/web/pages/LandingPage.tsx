@@ -57,6 +57,9 @@ const IOS_SOURCE_URL = 'https://raw.githubusercontent.com/giraycoskun/hubblarr/m
 const RELEASES_URL = 'https://github.com/giraycoskun/hubblarr/releases';
 const SIDESTORE_DOCS_URL = 'https://docs.sidestore.io/docs/installation/install';
 const LIVECONTAINER_DOCS_URL = 'https://livecontainer.github.io/docs/installation';
+const ALTSTORE_URL = 'https://altstore.io/';
+const ILOADER_URL = 'https://iloader.app/';
+const ILOADERX_URL = 'https://iamgasgass.github.io/iLoaderX/';
 const PWA_DOCS_URL = '/docs/pwa/';
 const IOS_DOCS_URL = '/docs/native-ios/';
 const SELF_HOST_DOCS_URL = '/docs/self-hosting/';
@@ -447,6 +450,21 @@ export function LandingPage({
                 <span>SideStore / LiveContainer source URL (AltStore-format)</span>
                 <code>{IOS_SOURCE_URL}</code>
               </div>
+              <p className="landing-alternatives">
+                <strong>Alternatives:</strong>{' '}
+                <a href={ALTSTORE_URL} target="_blank" rel="noreferrer">
+                  AltStore
+                </a>{' '}
+                with AltServer,{' '}
+                <a href={ILOADER_URL} target="_blank" rel="noreferrer">
+                  iloader
+                </a>{' '}
+                desktop setup, or{' '}
+                <a href={ILOADERX_URL} target="_blank" rel="noreferrer">
+                  iLoader X
+                </a>{' '}
+                on-device bootstrapper (iOS 17.4+).
+              </p>
               <div className="landing-client-links">
                 <a href={IOS_SOURCE_URL} target="_blank" rel="noreferrer">
                   Open source JSON

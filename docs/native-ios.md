@@ -74,6 +74,31 @@ Because free self-signing cannot provide a durable App Group or APNs
 entitlement, the native build intentionally ships without widgets, Siri/App
 Intents and APNs. The gateway still handles webhooks and Web Push for the PWA.
 
+### Alternative installers
+
+Hubblarr keeps the same `Hubblarr.ipa` and AltStore-format source, so other
+installers that accept AltStore sources or the unsigned IPA can use the same
+files:
+
+- **AltStore Classic with AltServer.** [AltStore](https://altstore.io/) can add
+  the same AltStore-format source or import `Hubblarr.ipa`. It requires
+  AltServer on a Mac or PC to install and refresh apps; SideStore replaces that
+  dependency with on-device refresh.
+- **iloader.** The desktop companion used in the SideStore setup above.
+  [iloader](https://iloader.app/) can install SideStore or
+  LiveContainer + SideStore and import any IPA. Use the latest iloader for the
+  LiveContainer + SideStore build.
+- **iLoader X.** [iLoader X](https://iamgasgass.github.io/iLoaderX/) is a
+  third-party, open-source on-device installer for iOS 17.4+ (a fork of
+  SideInstaller, not affiliated with SideStore, LiveContainer or AltStore). Its
+  official site says it installs SideStore, LiveContainer + SideStore, AltStore
+  or a custom IPA, and supports AltStore-style sources. On iOS 27 it pairs the
+  device with itself; on iOS 17.4-26 you need a pairing file and a loopback VPN
+  such as Clash Mi or WireGuard (or a direct connection with a lockdown pairing
+  file). Its [install guide](https://iamgasgass.github.io/iLoaderX/install.html)
+  covers the siboot X and IPA routes. Hubblarr has not been tested with iLoader X
+  on a physical device.
+
 ## Optional LiveContainer path
 
 [LiveContainer](https://livecontainer.github.io/docs/installation) is a separate,
@@ -349,7 +374,10 @@ sideloading.
 | SideStore FAQ | [FAQ](https://docs.sidestore.io/docs/faq) | Free-account limits, refresh and known behavior |
 | SideStore troubleshooting | [Troubleshooting](https://docs.sidestore.io/docs/troubleshooting) | Pairing, VPN, installation and login issues |
 | SideStore source code | [SideStore/SideStore](https://github.com/SideStore/SideStore) | Open-source client |
+| AltStore Classic | [altstore.io](https://altstore.io/) | AltStore with AltServer; reads the same AltStore-format source |
 | iloader | [iloader.app](https://iloader.app/) | Desktop installer for the initial SideStore install |
+| iLoader X | [iLoader X](https://iamgasgass.github.io/iLoaderX/) | Third-party on-device installer for SideStore, LiveContainer, AltStore or a custom IPA (iOS 17.4+) |
+| iLoader X source code | [iamgasgass/iLoaderX](https://github.com/iamgasgass/iLoaderX) | Open-source fork of SideInstaller |
 | LiveContainer installation | [Installation](https://livecontainer.github.io/docs/installation) | Standalone and LiveContainer + SideStore variants |
 | LiveContainer + SideStore | [LiveContainer + SideStore](https://livecontainer.github.io/docs/installation/lc_sidestore) | Built-in SideStore install, certificate import and refresh |
 | Standalone LiveContainer | [Standalone LiveContainer](https://livecontainer.github.io/docs/installation/standalone) | Installing LiveContainer through SideStore or AltStore |

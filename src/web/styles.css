@@ -5397,6 +5397,28 @@ textarea::placeholder {
   word-break: break-all;
 }
 
+.landing-client-card .landing-alternatives {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.landing-alternatives strong {
+  color: var(--muted-2);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.landing-alternatives a {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.landing-alternatives a:hover {
+  text-decoration: underline;
+}
+
 .landing-client-links {
   display: flex;
   flex-wrap: wrap;
