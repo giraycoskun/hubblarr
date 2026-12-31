@@ -1,0 +1,24 @@
+name: Notify apps workspace
+on:
+  push:
+    branches: [main, master]
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    if: github.repository_owner == 'giraycoskun' && (github.event_name == 'release' || github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ secrets.CATALOG_NOTIFY_ID }}
+          private-key: ${{ secrets.CATALOG_NOTIFY_PRIVATE_KEY }}
+          owner: giraycoskun
+          repositories: apps
+          permission-contents: write
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api -X POST repos/giraycoskun/apps/dispatches -f event_type=app-updated -f "client_payload[repo]=$GITHUB_REPOSITORY"
