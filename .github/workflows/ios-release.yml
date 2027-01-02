@@ -7,15 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing ios-vX.Y.Z tag to build and publish"
+        description: "Existing ios-vX.Y.Z tag on main"
         required: true
         type: string
+      dry_run:
+        description: "Test and package without creating a release or changing AltStore"
+        type: boolean
+        default: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: ios-release
+  group: ios-release-${{ inputs.dry_run && 'test' || 'publish' }}
   cancel-in-progress: false
 
 env:
@@ -29,29 +33,34 @@ jobs:
     name: Validate release tag
     if: github.repository == 'giraycoskun/hubblarr'
     runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
     timeout-minutes: 10
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Check out the tagged commit
+      - name: Fetch main and release tags
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref }}
+          ref: refs/heads/main
+          persist-credentials: false
 
       - name: Require a semantic iOS tag on main
+        id: tag
         run: |
           set -euo pipefail
           if [[ ! "$RELEASE_TAG" =~ ^ios-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Use a release tag such as ios-v1.2.3." >&2
             exit 1
           fi
-          git fetch origin main
           TAG_COMMIT="$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")"
           if ! git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
             echo "The tag must point to a commit on main." >&2
             exit 1
           fi
+          git checkout --detach "$TAG_COMMIT"
+          echo "commit=$TAG_COMMIT" >> "$GITHUB_OUTPUT"
 
       - name: Require matching version and changelog
         run: |
@@ -66,9 +75,13 @@ jobs:
           python3 ios/scripts/extract-changelog.py "$VERSION" ios/CHANGELOG.md > /dev/null
 
   build:
-    name: Test, archive and publish
+    name: Test and package on Apple silicon
     needs: validate
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, mac-m3, ios]
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.ipa.outputs.sha }}
+      size: ${{ steps.ipa.outputs.size }}
     timeout-minutes: 45
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -76,8 +89,8 @@ jobs:
       - name: Check out the tagged commit
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.validate.outputs.commit }}
+          persist-credentials: false
 
       - name: Resolve release metadata
         id: release
@@ -97,12 +110,8 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
 
-      - name: Install XcodeGen
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-          xcodegen --version
+      - name: Check XcodeGen
+        run: xcodegen --version
 
       - name: Generate the Xcode project
         working-directory: ios
@@ -137,6 +146,7 @@ jobs:
             -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ArchiveData" \
             -archivePath "$RUNNER_TEMP/$APP_NAME.xcarchive" \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
@@ -186,11 +196,36 @@ jobs:
           path: ${{ steps.ipa.outputs.path }}
           retention-days: 30
 
+  release:
+    name: Verify artifact and publish unless dry run
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hubblarr-ios-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/ipa
+      - name: Verify downloaded IPA and extract changelog
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          EXPECTED_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED_SHA  $RUNNER_TEMP/ipa/$APP_NAME.ipa" | sha256sum --check
+          python3 ios/scripts/extract-changelog.py "$VERSION" ios/CHANGELOG.md > "$RUNNER_TEMP/changelog.md"
+
       - name: Compose release notes
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          SIZE: ${{ steps.ipa.outputs.size }}
-          SHA: ${{ steps.ipa.outputs.sha }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SIZE: ${{ needs.build.outputs.size }}
+          SHA: ${{ needs.build.outputs.sha }}
         run: |
           set -euo pipefail
           {
@@ -225,10 +260,11 @@ jobs:
 
       - name: Stage the draft GitHub release
         id: stage
+        if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && !inputs.dry_run)
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
-          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           STATE="$(gh release view "$TAG" --json isDraft,assets 2>/dev/null || true)"
@@ -258,16 +294,16 @@ jobs:
         if: steps.stage.outputs.action == 'stage'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: gh release upload "$TAG" "$RUNNER_TEMP/ipa/$APP_NAME.ipa" --clobber
 
       - name: Update the AltStore source on main
         if: steps.stage.outputs.action == 'stage'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-          TAG: ${{ steps.release.outputs.tag }}
-          SIZE: ${{ steps.ipa.outputs.size }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          SIZE: ${{ needs.build.outputs.size }}
         run: |
           set -euo pipefail
           git fetch origin main
@@ -309,5 +345,5 @@ jobs:
         if: steps.stage.outputs.action == 'stage'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: gh release edit "$TAG" --draft=false --latest
