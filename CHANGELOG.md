@@ -9,6 +9,33 @@ The project follows semantic versioning. Gateway/PWA releases use tags named
 
 ## [Unreleased]
 
+## [0.5.5] - 2027-01-02
+
+### Added
+
+- The landing page iOS card now leads with SideStore and lists AltStore with
+  AltServer, the iloader desktop setup and the iLoader X on-device bootstrapper
+  as alternatives, plus the optional LiveContainer path. The iOS install guide
+  and README document each installer and its caveats.
+
+### Changed
+
+- Production and development dependencies are updated to clear the remaining
+  audit findings: the Fastify static dependency tree, Vite 8.4.6 with
+  plugin-react 6.4.0, Vitest 5.1.2, tsup 9.0.0 with esbuild 0.28.2, and a glob
+  15.0.20 override. `npm audit` reports 0 vulnerabilities for production and
+  development dependencies.
+- The iOS release workflow builds and verifies the unsigned IPA on the
+  self-hosted Apple silicon Mac runner, runs simulator tests on GitHub's macOS
+  runner, supports a non-publishing dry run, and uses SideStore-first install
+  notes on iOS releases.
+- Pushes to `main` now notify the apps workspace of app updates.
+
+### Fixed
+
+- Signing out now returns to the landing page instead of keeping the
+  signed-in screen visible.
+
 ## [0.5.4] - 2026-12-27
 
 ### Changed

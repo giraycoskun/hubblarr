@@ -6,6 +6,18 @@ uses semantic versioning and publishes releases from tags named
 
 ## [Unreleased]
 
+## [0.5.5] - 2027-01-02
+
+### Changed
+
+- The About and More screens now describe the self-signed build as a SideStore
+  build and point to the SideStore/LiveContainer source. The iOS install guide
+  and release notes cover SideStore first, with LiveContainer, AltStore,
+  iloader and iLoader X options and their caveats.
+- iOS releases are built and verified on the self-hosted Apple silicon Mac
+  runner with simulator tests on GitHub's macOS runner, and support a
+  non-publishing dry run from the workflow.
+
 ## [0.5.4] - 2026-12-27
 
 ### Changed
