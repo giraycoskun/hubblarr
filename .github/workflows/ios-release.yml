@@ -74,9 +74,55 @@ jobs:
           fi
           python3 ios/scripts/extract-changelog.py "$VERSION" ios/CHANGELOG.md > /dev/null
 
-  build:
-    name: Test and package on Apple silicon
+  test:
+    name: Run iOS simulator tests
     needs: validate
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Set up XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Run unit tests
+        env:
+          DERIVED: ${{ runner.temp }}/DerivedData
+        run: |
+          set -euo pipefail
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && !found {print $2; found=1}')"
+          if [[ -z "$DEVICE_ID" ]]; then
+            echo "No available iPhone simulator on this runner." >&2
+            exit 1
+          fi
+          xcodebuild test \
+            -project ios/Hubblarr.xcodeproj \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=-
+
+  build:
+    name: Archive and package on Apple silicon
+    needs: [validate, test]
     runs-on: [self-hosted, macOS, ARM64, mac-m3, ios]
     outputs:
       version: ${{ steps.release.outputs.version }}
@@ -108,7 +154,6 @@ jobs:
       - name: Show toolchain
         run: |
           xcodebuild -version
-          xcrun simctl list runtimes
 
       - name: Check XcodeGen
         run: xcodegen --version
@@ -117,31 +162,13 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Run unit tests
-        env:
-          DERIVED: ${{ runner.temp }}/DerivedData
-        run: |
-          set -euo pipefail
-          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
-          if [[ -z "$DEVICE_ID" ]]; then
-            echo "No available iPhone simulator on this runner." >&2
-            exit 1
-          fi
-          xcodebuild test \
-            -project ios/Hubblarr.xcodeproj \
-            -scheme "$SCHEME" \
-            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-            -derivedDataPath "$DERIVED" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=-
-
       - name: Archive without signing
         env:
           VERSION: ${{ steps.release.outputs.version }}
           BUILD_NUMBER: ${{ steps.release.outputs.build_number }}
         run: |
           set -euo pipefail
-          xcodebuild archive \
+          xcodebuild archive -jobs 2 \
             -project ios/Hubblarr.xcodeproj \
             -scheme "$SCHEME" \
             -configuration Release \
