@@ -27,6 +27,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.5/Hubblarr.ipa",
+          "size": 1329795,
+          "version": "0.5.5",
+          "date": "2027-01-02T12:15:59Z",
+          "localizedDescription": "The About and More screens now describe the self-signed build as a SideStore\nbuild and point to the SideStore/LiveContainer source. The iOS install guide\nand release notes cover SideStore first, with LiveContainer, AltStore,\niloader and iLoader X options and their caveats.\niOS releases are built and verified on the self-hosted Apple silicon Mac\nrunner with simulator tests on GitHub's macOS runner, and support a\nnon-publishing dry run from the workflow.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/hubblarr/releases/download/ios-v0.5.4/Hubblarr.ipa",
           "size": 1329744,
           "version": "0.5.4",
